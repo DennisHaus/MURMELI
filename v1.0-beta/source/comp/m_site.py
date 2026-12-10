@@ -1,0 +1,1003 @@
+
+
+DESCRIPTIONS = {
+    "terrain": (
+        "Terrain mesh (List Access): sets the area when\n"
+        "'area' is empty and the heights for 'drape'."),
+    "area": (
+        "Closed curve or rectangle in the model: the plan\n"
+        "covers its bounding box (optional)."),
+    "origin": (
+        "LV95 coordinates of the model origin, e.g. the\n"
+        "'shift' of the LAS import. Not needed when the model\n"
+        "is in LV95 (E 2'xxx'xxx, N 1'xxx'xxx)."),
+    "source": (
+        "0 = swisstopo base map: swissTLM3D and the buildings\n"
+        "    of the official survey (default)\n"
+        "1 = OpenStreetMap\n"
+        "2 = swisstopo, and OpenStreetMap for the classes\n"
+        "    swisstopo has nothing of (often gardens, trees)"),
+    "drape": (
+        "True = outlines draped on the terrain.\n"
+        "False = flat at the lowest point, for a plan\n"
+        "(default)."),
+    "crown": "Crown diameter of single trees in m (default 6).",
+    "layer": "Parent layer for 'bake' (default 'Site plan').",
+    "bake": (
+        "Connect a Button: bakes outlines and solid hatches\n"
+        "into one Rhino layer per class."),
+    "outlines": (
+        "Closed outlines per class (tree, one branch per\n"
+        "class in the order of 'names', bottom to top)."),
+    "names": "Class of every branch of 'outlines'.",
+    "colors": "Colour of every class (for Custom Preview).",
+    "centrelines": (
+        "Centre lines of roads, paths, rail and streams\n"
+        "(tree, branches in this order)."),
+    "trees": "Single trees as crown circles.",
+}
+OUTPUT_NAMES = ["outlines", "names", "colors", "centrelines",
+                "trees", "info"]
+# drawing order, bottom to top: name, colour
+CLASSES = [
+    ("Field", (240, 232, 206)),
+    ("Meadow", (224, 232, 202)),
+    ("Gardens and parks", (206, 224, 184)),
+    ("Orchards and vineyards", (216, 222, 176)),
+    ("Wetland", (202, 222, 214)),
+    ("Rock and scree", (216, 212, 206)),
+    ("Glacier", (234, 242, 248)),
+    ("Shrubs", (172, 194, 152)),
+    ("Forest", (128, 156, 118)),
+    ("Water", (156, 192, 222)),
+    ("Paths and tracks", (238, 232, 220)),
+    ("Roads and squares", (218, 212, 202)),
+    ("Rail", (150, 146, 140)),
+    ("Buildings", (62, 62, 66)),
+]
+CI = {n: k for k, (n, _) in enumerate(CLASSES)}
+TREES = ("Trees", (98, 128, 90))
+LINE_KINDS = ["Roads", "Paths", "Rail", "Streams"]
+BASE_VT = ("https://vectortiles.geo.admin.ch/tiles/"
+           "ch.swisstopo.base.vt/v1.0.0/{}/{}/{}.pbf")
+OVERPASS = ["https://overpass-api.de/api/interpreter",
+            "https://overpass.kumi.systems/api/interpreter"]
+# road widths in m, by OpenMapTiles / OSM class
+WIDTH = {
+    "motorway": 11.0, "trunk": 9.0, "primary": 8.0,
+    "secondary": 7.0, "tertiary": 6.0, "minor": 5.0,
+    "unclassified": 5.0, "residential": 5.0,
+    "living_street": 4.5, "pedestrian": 4.0, "service": 3.5,
+    "track": 3.0, "path": 1.5, "footway": 1.5, "cycleway": 2.0,
+    "bridleway": 1.5, "steps": 2.0, "trail": 1.0,
+}
+PATHS = {"track", "path", "footway", "cycleway", "bridleway",
+         "steps", "trail"}
+STREAM_W = {"river": 10.0, "canal": 8.0, "stream": 1.5,
+            "ditch": 1.0, "drain": 1.0}
+
+
+# ================================================ LV95 <-> WGS84
+
+def wgs84_to_lv95(lon, lat):
+    """Rigorous: WGS84 -> CH1903+ datum shift, Bessel, Swiss
+    oblique Mercator (swisstopo formulas), a few cm."""
+    lon = np.radians(np.asarray(lon, float))
+    lat = np.radians(np.asarray(lat, float))
+    a1, e21 = 6378137.0, 0.00669437999013
+    N = a1 / np.sqrt(1 - e21 * np.sin(lat) ** 2)
+    X = N * np.cos(lat) * np.cos(lon) - 674.374
+    Y = N * np.cos(lat) * np.sin(lon) - 15.056
+    Z = N * (1 - e21) * np.sin(lat) - 405.346
+    a, e2 = 6377397.155, 0.006674372230614
+    lam = np.arctan2(Y, X)
+    p = np.hypot(X, Y)
+    phi = np.arctan2(Z, p * (1 - e2))
+    for _ in range(6):
+        Nb = a / np.sqrt(1 - e2 * np.sin(phi) ** 2)
+        phi = np.arctan2(Z + e2 * Nb * np.sin(phi), p)
+    e = math.sqrt(e2)
+    phi0 = math.radians(46 + 57 / 60.0 + 8.66 / 3600.0)
+    lam0 = math.radians(7 + 26 / 60.0 + 22.5 / 3600.0)
+    R = a * math.sqrt(1 - e2) / (1 - e2 * math.sin(phi0) ** 2)
+    al = math.sqrt(1 + e2 / (1 - e2) * math.cos(phi0) ** 4)
+    b0 = math.asin(math.sin(phi0) / al)
+    K = (math.log(math.tan(math.pi / 4 + b0 / 2))
+         - al * math.log(math.tan(math.pi / 4 + phi0 / 2))
+         + al * e / 2 * math.log((1 + e * math.sin(phi0))
+                                 / (1 - e * math.sin(phi0))))
+    S = (al * np.log(np.tan(np.pi / 4 + phi / 2))
+         - al * e / 2 * np.log((1 + e * np.sin(phi))
+                               / (1 - e * np.sin(phi))) + K)
+    b = 2 * (np.arctan(np.exp(S)) - np.pi / 4)
+    l = al * (lam - lam0)
+    lb = np.arctan(np.sin(l) / (math.sin(b0) * np.tan(b)
+                                + math.cos(b0) * np.cos(l)))
+    bb = np.arcsin(math.cos(b0) * np.sin(b)
+                   - math.sin(b0) * np.cos(b) * np.cos(l))
+    E = R * lb + 2600000.0
+    Nn = R / 2 * np.log((1 + np.sin(bb)) / (1 - np.sin(bb))) \
+        + 1200000.0
+    return E, Nn
+
+
+def lv95_to_wgs84(e, n):
+    """swisstopo approximation (about 1 m), for tile ranges."""
+    y = (e - 2600000.0) / 1e6
+    x = (n - 1200000.0) / 1e6
+    lam = (2.6779094 + 4.728982 * y + 0.791484 * y * x
+           + 0.1306 * y * x * x - 0.0436 * y ** 3)
+    phi = (16.9023892 + 3.238272 * x - 0.270978 * y * y
+           - 0.002528 * x * x - 0.0447 * y * y * x - 0.0140 * x ** 3)
+    return lam * 100.0 / 36.0, phi * 100.0 / 36.0
+
+
+# ======================================================= network
+
+def get_url(url, data=None):
+    import urllib.request
+    import gzip
+    req = urllib.request.Request(url, data=data, headers={
+        "User-Agent": "MURMELI Grasshopper plug-in",
+        "Accept-Encoding": "gzip"})
+    with urllib.request.urlopen(req, timeout=90) as r:
+        b = r.read()
+    if b[:2] == b"\x1f\x8b":
+        b = gzip.decompress(b)
+    return b
+
+
+# ===================================================== MVT (pbf)
+
+def pb_iter(buf):
+    """Fields of a protobuf message: (number, wire, value)."""
+    i, n = 0, len(buf)
+    while i < n:
+        key, i = varint(buf, i)
+        f, wt = key >> 3, key & 7
+        if wt == 0:
+            v, i = varint(buf, i)
+        elif wt == 2:
+            ln, i = varint(buf, i)
+            v = buf[i:i + ln]
+            i += ln
+        elif wt == 1:
+            v = buf[i:i + 8]
+            i += 8
+        elif wt == 5:
+            v = buf[i:i + 4]
+            i += 4
+        else:
+            raise ValueError("bad protobuf wire type")
+        yield f, wt, v
+
+
+def varint(buf, i):
+    r, sh = 0, 0
+    while True:
+        b = buf[i]
+        i += 1
+        r |= (b & 0x7F) << sh
+        if b < 0x80:
+            return r, i
+        sh += 7
+
+
+def packed(buf):
+    out, i = [], 0
+    while i < len(buf):
+        v, i = varint(buf, i)
+        out.append(v)
+    return out
+
+
+def pb_value(buf):
+    import struct
+    for f, wt, v in pb_iter(buf):
+        if f == 1:
+            return v.decode("utf-8", "replace")
+        if f == 2:
+            return struct.unpack("<f", v)[0]
+        if f == 3:
+            return struct.unpack("<d", v)[0]
+        if f in (4, 5):
+            return v
+        if f == 6:
+            return (v >> 1) ^ -(v & 1)
+        if f == 7:
+            return bool(v)
+    return None
+
+
+def mvt_geometry(cmds):
+    """-> list of parts, each a list of (x, y) in tile units."""
+    parts, cur = [], []
+    x = y = 0
+    i = 0
+    while i < len(cmds):
+        c = cmds[i]
+        i += 1
+        cid, cnt = c & 7, c >> 3
+        if cid == 7:
+            if cur:
+                cur.append(cur[0])
+            continue
+        for _ in range(cnt):
+            dx, dy = cmds[i], cmds[i + 1]
+            i += 2
+            x += (dx >> 1) ^ -(dx & 1)
+            y += (dy >> 1) ^ -(dy & 1)
+            if cid == 1:
+                if cur:
+                    parts.append(cur)
+                cur = [(x, y)]
+            else:
+                cur.append((x, y))
+    if cur:
+        parts.append(cur)
+    return parts
+
+
+def mvt_decode(buf, want):
+    """-> {layer: [(props, type, parts)], ...}, extent."""
+    out, ext = {}, 4096
+    for f, wt, lay in pb_iter(buf):
+        if f != 3:
+            continue
+        name, keys, vals, feats = None, [], [], []
+        for f2, wt2, v in pb_iter(lay):
+            if f2 == 1:
+                name = v.decode()
+            elif f2 == 2:
+                feats.append(v)
+            elif f2 == 3:
+                keys.append(v.decode())
+            elif f2 == 4:
+                vals.append(pb_value(v))
+            elif f2 == 5:
+                ext = v
+        if name not in want:
+            continue
+        res = out.setdefault(name, [])
+        for ft in feats:
+            tags, typ, geo = [], 0, []
+            for f3, wt3, v in pb_iter(ft):
+                if f3 == 2:
+                    tags = packed(v)
+                elif f3 == 3:
+                    typ = v
+                elif f3 == 4:
+                    geo = packed(v)
+            props = {keys[tags[k]]: vals[tags[k + 1]]
+                     for k in range(0, len(tags) - 1, 2)}
+            res.append((props, typ, mvt_geometry(geo)))
+    return out, ext
+
+
+def ring_area(P):
+    P = np.asarray(P, float)
+    return 0.5 * float(np.sum(P[:-1, 0] * P[1:, 1]
+                              - P[1:, 0] * P[:-1, 1]))
+
+
+def mvt_polygons(parts):
+    """Rings -> polygons [outer, holes...] (MVT: outer rings
+    have positive area in tile units, y down)."""
+    polys = []
+    for P in parts:
+        if len(P) < 4:
+            continue
+        a = ring_area(P)
+        if a > 0:
+            polys.append([P])
+        elif a < 0 and polys:
+            polys[-1].append(P)
+    return polys
+
+
+# ===================================================== clipping
+
+def clip_ring(P, lo, hi):
+    """Sutherland-Hodgman against a box -> closed ring or None."""
+    P = [tuple(p) for p in P]
+    if len(P) > 1 and P[0] == P[-1]:
+        P = P[:-1]
+    for ax, lim, keep_lo in ((0, lo[0], True), (0, hi[0], False),
+                             (1, lo[1], True), (1, hi[1], False)):
+        if not P:
+            return None
+        Q = []
+        for k in range(len(P)):
+            a, b = P[k - 1], P[k]
+            ina = a[ax] >= lim if keep_lo else a[ax] <= lim
+            inb = b[ax] >= lim if keep_lo else b[ax] <= lim
+            if inb:
+                if not ina:
+                    Q.append(cut(a, b, ax, lim))
+                Q.append(b)
+            elif ina:
+                Q.append(cut(a, b, ax, lim))
+        P = Q
+    if len(P) < 3:
+        return None
+    return np.array(P + [P[0]], float)
+
+
+def cut(a, b, ax, lim):
+    t = (lim - a[ax]) / (b[ax] - a[ax])
+    return (a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1]))
+
+
+def clip_line(P, lo, hi):
+    """Liang-Barsky per segment -> list of polylines."""
+    P = np.asarray(P, float)
+    runs, cur = [], []
+    for a, b in zip(P[:-1], P[1:]):
+        d = b - a
+        t0, t1 = 0.0, 1.0
+        ok = True
+        for p_, q_ in ((-d[0], a[0] - lo[0]), (d[0], hi[0] - a[0]),
+                       (-d[1], a[1] - lo[1]), (d[1], hi[1] - a[1])):
+            if abs(p_) < 1e-15:
+                if q_ < 0:
+                    ok = False
+                    break
+                continue
+            r = q_ / p_
+            if p_ < 0:
+                t0 = max(t0, r)
+            else:
+                t1 = min(t1, r)
+            if t0 > t1:
+                ok = False
+                break
+        if not ok:
+            if len(cur) > 1:
+                runs.append(np.array(cur))
+            cur = []
+            continue
+        A, B = a + t0 * d, a + t1 * d
+        if cur and np.hypot(*(np.array(cur[-1]) - A)) > 1e-9:
+            if len(cur) > 1:
+                runs.append(np.array(cur))
+            cur = []
+        if not cur:
+            cur = [tuple(A)]
+        cur.append(tuple(B))
+        if t1 < 1.0:
+            runs.append(np.array(cur))
+            cur = []
+    if len(cur) > 1:
+        runs.append(np.array(cur))
+    return runs
+
+
+def band(P, width):
+    """Polyline -> closed outline at 'width' with round ends."""
+    P = np.asarray(P, float)
+    keep = np.r_[True, np.hypot(*np.diff(P, axis=0).T) > 1e-6]
+    P = P[keep]
+    if P.shape[0] < 2:
+        return None
+    h = width / 2.0
+    d = np.diff(P, axis=0)
+    d /= np.hypot(d[:, 0], d[:, 1])[:, None]
+    n = np.column_stack([-d[:, 1], d[:, 0]])      # left normal
+    nv = np.vstack([n[:1], n[:-1] + n[1:], n[-1:]])
+    nv /= np.maximum(np.hypot(nv[:, 0], nv[:, 1]), 1e-12)[:, None]
+    ns = np.vstack([n[:1], n])
+    cosv = np.abs(np.sum(nv * ns, axis=1))
+    k = h / np.maximum(cosv, 0.5)                 # mitre, capped
+    L = P + nv * k[:, None]
+    R = P - nv * k[:, None]
+    t = np.linspace(0, math.pi, 9)[1:-1]
+    ae = math.atan2(n[-1, 1], n[-1, 0]) - t
+    ab = math.atan2(n[0, 1], n[0, 0]) + math.pi - t
+    ce = P[-1] + h * np.column_stack([np.cos(ae), np.sin(ae)])
+    cb = P[0] + h * np.column_stack([np.cos(ab), np.sin(ab)])
+    ring = np.vstack([L, ce, R[::-1], cb])
+    return np.vstack([ring, ring[:1]])
+
+
+# ============================================= swisstopo tiles
+
+def vt_class(layer, p, typ):
+    """base.vt feature -> (class name or None, width or 0,
+    centre-line kind or None)."""
+    c = str(p.get("class", ""))
+    sc_ = str(p.get("subclass", ""))
+    if layer == "building":
+        return (None if c == "underground" else "Buildings"), 0, None
+    if layer == "water":
+        return "Water", 0, None
+    if layer == "landcover":
+        if sc_ in ("park", "allotments", "golf_course"):
+            return "Gardens and parks", 0, None
+        if sc_ in ("orchard", "vineyard", "plant_nursery"):
+            return "Orchards and vineyards", 0, None
+        if sc_ in ("scrub", "woody_plant"):
+            return "Shrubs", 0, None
+        return {"farmland": "Field", "grass": "Meadow",
+                "wood": "Forest", "wetland": "Wetland",
+                "rock": "Rock and scree", "ice": "Glacier"}.get(
+                    c), 0, None
+    if layer == "landuse":
+        if c == "parking":
+            return "Roads and squares", 0, None
+        if c in ("pitch", "sports", "recreation", "camp_site"):
+            return "Gardens and parks", 0, None
+        return None, 0, None
+    if str(p.get("brunnel", "")) == "tunnel":
+        return None, 0, None
+    if layer == "waterway":
+        if c in ("riverbank", "shoreline",
+                 "shoreline_changing_level", "pressurised"):
+            return None, 0, None
+        wd = p.get("width")
+        try:
+            wd = float(wd)
+        except (TypeError, ValueError):
+            wd = STREAM_W.get(c, 1.5)
+        return "Water", max(wd, 0.5), "Streams"
+    if layer == "transportation":
+        if c.endswith("_construction") or c.startswith("mask"):
+            return None, 0, None
+        if typ == 3:
+            return "Roads and squares", 0, None
+        if c in ("rail", "transit"):
+            if sc_ in ("tram", "subway"):
+                return None, 0, None
+            return "Rail", 4.0, "Rail"
+        if sc_ == "steps":
+            return "Paths and tracks", 2.0, "Paths"
+        if c in PATHS:
+            return "Paths and tracks", WIDTH.get(c, 1.5), "Paths"
+        if c in WIDTH:
+            return "Roads and squares", WIDTH[c], "Roads"
+    return None, 0, None
+
+
+def tile_xy(lon, lat, z):
+    n = 2 ** z
+    x = (lon + 180.0) / 360.0 * n
+    y = (1 - math.asinh(math.tan(math.radians(lat))) / math.pi) \
+        / 2 * n
+    return x, y
+
+
+def swisstopo(bb, log):
+    """Features in LV95 box bb = (e0, n0, e1, n1)."""
+    corners = [lv95_to_wgs84(e, n) for e in (bb[0], bb[2])
+               for n in (bb[1], bb[3])]
+    z = 14
+    while True:
+        xs = [tile_xy(lo, la, z) for lo, la in corners]
+        x0 = int(min(x for x, _ in xs))
+        x1 = int(max(x for x, _ in xs))
+        y0 = int(min(y for _, y in xs))
+        y1 = int(max(y for _, y in xs))
+        if (x1 - x0 + 1) * (y1 - y0 + 1) <= 64 or z <= 11:
+            break
+        z -= 1
+    if z < 14:
+        log.append("large area: swisstopo tiles at zoom {} "
+                   "(less detail)".format(z))
+    want = ("building", "water", "landcover", "landuse",
+            "waterway", "transportation", "landcover_pt")
+    feats = []
+    nt = 0
+    for tx in range(x0, x1 + 1):
+        for ty in range(y0, y1 + 1):
+            buf = get_url(BASE_VT.format(z, tx, ty))
+            nt += 1
+            lays, ext = mvt_decode(buf, want)
+
+            def to_lv(P, tx=tx, ty=ty, ext=ext):
+                P = np.asarray(P, float)
+                n2 = 2.0 ** z
+                lon = (tx + P[:, 0] / ext) / n2 * 360.0 - 180.0
+                yy = (ty + P[:, 1] / ext) / n2
+                lat = np.degrees(np.arctan(np.sinh(
+                    math.pi * (1 - 2 * yy))))
+                E, N = wgs84_to_lv95(lon, lat)
+                return np.column_stack([E, N])
+            box = ((0.0, 0.0), (float(ext), float(ext)))
+            for lname, items in lays.items():
+                for props, typ, parts in items:
+                    if lname == "landcover_pt":
+                        if str(props.get("class")) == "tree":
+                            for P in parts:
+                                feats.append(("tree", None, None,
+                                              to_lv(P)))
+                        continue
+                    cls, wd, kind = vt_class(lname, props, typ)
+                    if cls is None:
+                        continue
+                    if typ == 3:
+                        for poly in mvt_polygons(parts):
+                            rings = [clip_ring(r, *box)
+                                     for r in poly]
+                            if rings[0] is None:
+                                continue
+                            rings = [to_lv(r) for r in rings
+                                     if r is not None]
+                            feats.append(("poly", cls, None, rings))
+                    elif typ == 2 and wd > 0:
+                        for P in parts:
+                            for run in clip_line(P, *box):
+                                feats.append(("line", cls,
+                                              (wd, kind),
+                                              to_lv(run)))
+    log.append("swisstopo base map: {} tile(s) at zoom {}".format(
+        nt, z))
+    return feats
+
+
+# ============================================= OpenStreetMap
+
+def osm_class(t, area):
+    """OSM tags -> (class, width, kind) like vt_class."""
+    if t.get("tunnel") in ("yes", "culvert", "building_passage") \
+            or t.get("location") == "underground":
+        return None, 0, None
+    b = t.get("building")
+    if b and b != "no" and area:
+        return "Buildings", 0, None
+    lu, na = t.get("landuse"), t.get("natural")
+    le = t.get("leisure")
+    if area:
+        if lu in ("farmland",):
+            return "Field", 0, None
+        if lu in ("meadow", "grass", "village_green") or \
+                na == "grassland":
+            return "Meadow", 0, None
+        if lu in ("orchard", "vineyard", "plant_nursery"):
+            return "Orchards and vineyards", 0, None
+        if lu in ("allotments", "recreation_ground") or le in (
+                "park", "garden", "playground", "pitch",
+                "golf_course", "sports_centre"):
+            return "Gardens and parks", 0, None
+        if lu == "forest" or na == "wood":
+            return "Forest", 0, None
+        if na in ("scrub", "heath"):
+            return "Shrubs", 0, None
+        if na == "wetland":
+            return "Wetland", 0, None
+        if na in ("bare_rock", "scree", "shingle"):
+            return "Rock and scree", 0, None
+        if na == "glacier":
+            return "Glacier", 0, None
+        if na == "water" or lu in ("basin", "reservoir") or \
+                t.get("waterway") == "riverbank":
+            return "Water", 0, None
+        if t.get("amenity") == "parking" or \
+                t.get("area:highway") or (
+                    t.get("highway") and t.get("area") == "yes"):
+            return "Roads and squares", 0, None
+        if t.get("place") == "square":
+            return "Roads and squares", 0, None
+        return None, 0, None
+    wd = None
+    try:
+        wd = float(str(t.get("width", "")).split()[0])
+    except (ValueError, IndexError):
+        pass
+    ww = t.get("waterway")
+    if ww in STREAM_W:
+        return "Water", wd or STREAM_W[ww], "Streams"
+    rw = t.get("railway")
+    if rw in ("rail", "narrow_gauge", "light_rail"):
+        return "Rail", 4.0, "Rail"
+    hw = t.get("highway")
+    if hw:
+        base = hw.replace("_link", "")
+        if base in PATHS:
+            return "Paths and tracks", wd or WIDTH.get(base, 1.5), \
+                "Paths"
+        if base in WIDTH:
+            return "Roads and squares", wd or WIDTH[base], "Roads"
+    return None, 0, None
+
+
+def join_ways(ways):
+    """Member ways -> closed rings (lists of (lon, lat))."""
+    ways = [list(w) for w in ways if len(w) > 1]
+    rings = []
+    while ways:
+        cur = ways.pop(0)
+        changed = True
+        while cur[0] != cur[-1] and changed:
+            changed = False
+            for k, w in enumerate(ways):
+                if w[0] == cur[-1]:
+                    cur += w[1:]
+                elif w[-1] == cur[-1]:
+                    cur += w[::-1][1:]
+                elif w[-1] == cur[0]:
+                    cur = w[:-1] + cur
+                elif w[0] == cur[0]:
+                    cur = w[::-1][:-1] + cur
+                else:
+                    continue
+                ways.pop(k)
+                changed = True
+                break
+        if cur[0] == cur[-1] and len(cur) > 3:
+            rings.append(cur)
+    return rings
+
+
+def overpass_query(bb):
+    corners = [lv95_to_wgs84(e, n) for e in (bb[0], bb[2])
+               for n in (bb[1], bb[3])]
+    s_ = min(la for _, la in corners) - 0.0005
+    n_ = max(la for _, la in corners) + 0.0005
+    w_ = min(lo for lo, _ in corners) - 0.0005
+    e_ = max(lo for lo, _ in corners) + 0.0005
+    b = "({:.6f},{:.6f},{:.6f},{:.6f})".format(s_, w_, n_, e_)
+    keys = ["building", "landuse", "natural", "leisure",
+            "waterway", "highway", "railway", "amenity",
+            "area:highway", "place"]
+    q = "[out:json][timeout:90];("
+    for k in keys:
+        q += 'way["{}"]{};'.format(k, b)
+        q += 'relation["{}"]["type"="multipolygon"]{};'.format(k, b)
+    q += 'node["natural"="tree"]{};'.format(b)
+    q += ");out geom;"
+    return q
+
+
+def osm(bb, log):
+    import json
+    import urllib.parse
+    data = urllib.parse.urlencode(
+        {"data": overpass_query(bb)}).encode()
+    js, err = None, None
+    for url in OVERPASS:
+        try:
+            js = json.loads(get_url(url, data).decode("utf-8"))
+            break
+        except Exception as e:
+            err = e
+    if js is None:
+        raise ValueError("Overpass not reachable ({})".format(err))
+
+    def to_lv(ll):
+        A = np.array(ll, float)
+        E, N = wgs84_to_lv95(A[:, 0], A[:, 1])
+        return np.column_stack([E, N])
+    feats = []
+    for el in js.get("elements", []):
+        t = el.get("tags") or {}
+        if el["type"] == "node":
+            if t.get("natural") == "tree":
+                d = None
+                try:
+                    d = float(str(t.get("diameter_crown", ""))
+                              .split()[0])
+                except (ValueError, IndexError):
+                    pass
+                feats.append(("tree", None, d,
+                              to_lv([(el["lon"], el["lat"])])))
+            continue
+        if el["type"] == "way":
+            ll = [(q["lon"], q["lat"]) for q in el.get(
+                "geometry", [])]
+            if len(ll) < 2:
+                continue
+            closed = ll[0] == ll[-1] and len(ll) > 3
+            lin = t.get("highway") or t.get("railway") or \
+                t.get("waterway") in STREAM_W
+            area = closed and (not lin or t.get("area") == "yes"
+                               or bool(t.get("area:highway")))
+            cls, wd, kind = osm_class(t, area)
+            if cls is None:
+                continue
+            if area:
+                feats.append(("poly", cls, None, [to_lv(ll)]))
+            elif wd:
+                feats.append(("line", cls, (wd, kind), to_lv(ll)))
+            continue
+        if el["type"] == "relation":
+            cls, _, _ = osm_class(t, True)
+            if cls is None:
+                continue
+            outer, inner = [], []
+            for m in el.get("members", []):
+                g_ = m.get("geometry")
+                if m.get("type") != "way" or not g_:
+                    continue
+                ll = [(q["lon"], q["lat"]) for q in g_]
+                (inner if m.get("role") == "inner"
+                 else outer).append(ll)
+            rings_o = join_ways(outer)
+            rings_i = [to_lv(r) for r in join_ways(inner)]
+            for ro in rings_o:
+                P = to_lv(ro)
+                holes = [h for h in rings_i
+                         if inside(h[0], P)]
+                feats.append(("poly", cls, None, [P] + holes))
+    log.append("OpenStreetMap: {} elements".format(
+        len(js.get("elements", []))))
+    return feats
+
+
+def inside(p, P):
+    x, y = p
+    xs, ys = P[:, 0], P[:, 1]
+    c = ((ys[:-1] > y) != (ys[1:] > y)) & (
+        x < (xs[1:] - xs[:-1]) * (y - ys[:-1])
+        / np.where(ys[1:] != ys[:-1], ys[1:] - ys[:-1], 1e-12)
+        + xs[:-1])
+    return bool(np.count_nonzero(c) % 2)
+
+
+# ======================================================= Rhino
+
+def densify(P, step):
+    out = [P[:1]]
+    for a, b in zip(P[:-1], P[1:]):
+        k = max(1, int(math.ceil(np.hypot(*(b - a)) / step)))
+        t = np.linspace(0, 1, k + 1)[1:, None]
+        out.append(a + t * (b - a))
+    return np.vstack(out)
+
+
+def to_curve(P, zfun, step):
+    if zfun is not None:
+        P = densify(P, step)
+        z = zfun(P)
+    else:
+        z = np.zeros(P.shape[0])
+    return rg.PolylineCurve([rg.Point3d(x, y, h) for (x, y), h in
+                             zip(P.tolist(), z.tolist())])
+
+
+def lift(c, zfun, step, tol_):
+    """Merged flat curve -> at the plan height or draped."""
+    if zfun is None:
+        return c
+    ok, pl = c.TryGetPolyline()
+    if not ok:
+        pc = c.ToPolyline(0, 0, 0.0, 0.0, 0.0, tol_, 0.0,
+                          step if step < 1e8 else 0.0, True)
+        pl = pc.ToPolyline() if pc is not None else None
+    if pl is None:
+        return c
+    P = np.array([[q.X, q.Y] for q in pl])
+    return to_curve(P, zfun, step)
+
+
+def merge(outers, holes, tol_):
+    """Boolean union of the outer rings, minus the holes, so
+    tile seams and overlapping road pieces disappear.
+    -> curves or None (then the pieces stay as they are)."""
+    if len(outers) < 2 or len(outers) > 3000:
+        return None
+    try:
+        U = rg.Curve.CreateBooleanUnion(outers, tol_)
+        if not U:
+            return None
+        U = list(U)
+        if holes:
+            res = []
+            for u in U:
+                D = rg.Curve.CreateBooleanDifference(u, holes, tol_)
+                res += list(D) if D else [u]
+            U = res
+        return U
+    except Exception:
+        return None
+
+
+def bake_all(groups, trees, parent):
+    """Layers with colours, outlines and solid hatches."""
+    doc_ = Rhino.RhinoDoc.ActiveDoc
+    if doc_ is None:
+        raise ValueError("no Rhino document")
+
+    def layer_(name, rgb, par=None):
+        full = (parent + "::" + name) if par is not None else name
+        idx = doc_.Layers.FindByFullPath(full, -1)
+        if idx < 0:
+            L = Rhino.DocObjects.Layer()
+            L.Name = name
+            L.Color = sd.Color.FromArgb(*rgb)
+            if par is not None:
+                L.ParentLayerId = doc_.Layers[par].Id
+            idx = doc_.Layers.Add(L)
+        return idx
+    top = layer_(parent, (0, 0, 0))
+    hp = doc_.HatchPatterns.FindName("Solid")
+    hidx = hp.Index if hp is not None else 0
+    t_ = doc_.ModelAbsoluteTolerance
+    n = 0
+    for (name, rgb), crvs, units in groups + [
+            (TREES, trees, [[c] for c in trees])]:
+        if not crvs:
+            continue
+        li = layer_(name, rgb, top)
+        at = Rhino.DocObjects.ObjectAttributes()
+        at.LayerIndex = li
+        for c in crvs:
+            doc_.Objects.AddCurve(c, at)
+            n += 1
+        for u in units:
+            for h in rg.Hatch.Create(u, hidx, 0.0, 1.0, t_) or []:
+                doc_.Objects.AddHatch(h, at)
+    doc_.Views.Redraw()
+    return n
+
+
+# ======================================================== main
+
+def model_box(log):
+    """Plan box in model units and the terrain (or None)."""
+    crvs = [c for c in load_curves("area")]
+    mesh = load_surface("terrain")
+    lo = hi = None
+    if crvs:
+        bbs = [c.GetBoundingBox(True) for c in crvs]
+        lo = (min(b.Min.X for b in bbs), min(b.Min.Y for b in bbs))
+        hi = (max(b.Max.X for b in bbs), max(b.Max.Y for b in bbs))
+    elif mesh is not None:
+        b = mesh.GetBoundingBox(True)
+        lo, hi = (b.Min.X, b.Min.Y), (b.Max.X, b.Max.Y)
+    return lo, hi, mesh
+
+
+def main():
+    out = dict.fromkeys(OUTPUT_NAMES)
+    log = []
+    lo, hi, mesh = model_box(log)
+    if lo is None:
+        remark("Connect a terrain or draw an area.")
+        out["info"] = "No area."
+        return out
+    s = m_per_unit()
+    org = load_points("origin")
+    if org:
+        ox, oy = org[0].X, org[0].Y
+    elif 2.4e6 < lo[0] * s < 2.9e6 and 1.0e6 < lo[1] * s < 1.4e6:
+        ox = oy = 0.0
+    else:
+        error("Give 'origin' (LV95 of the model origin, e.g. the "
+              "'shift' of the LAS import), or work in LV95.")
+        out["info"] = "No origin."
+        return out
+    bb = (ox + lo[0] * s, oy + lo[1] * s,
+          ox + hi[0] * s, oy + hi[1] * s)
+    if not (2.4e6 < bb[0] < 2.9e6 and 1.0e6 < bb[1] < 1.4e6):
+        error("The area is not in Switzerland (LV95 {:.0f}, {:.0f})"
+              ". Check 'origin'.".format(bb[0], bb[1]))
+        return out
+    src = min(2, max(0, get_opt("source", 0, int)))
+    import scriptcontext as sc
+    key = "murmeli_site_{}_{:.0f}_{:.0f}_{:.0f}_{:.0f}".format(
+        src, *bb)
+    feats = sc.sticky.get(key)
+    if feats is None:
+        try:
+            if src == 1:
+                feats = osm(bb, log)
+            else:
+                feats = swisstopo(bb, log)
+                if src == 2:
+                    have = {f[1] if f[0] != "tree" else "tree"
+                            for f in feats}
+                    extra = [f for f in osm(bb, log) if (
+                        f[1] if f[0] != "tree" else "tree")
+                        not in have]
+                    log.append("OSM added {} features".format(
+                        len(extra)))
+                    feats = feats + extra
+        except Exception as e:
+            error("Map data not loaded: {}".format(e))
+            return out
+        sc.sticky[key] = feats
+    else:
+        log.append("map data from the cache")
+    # ---- to model units, clipped to the box
+    box = (lo, hi)
+
+    def mod(P):
+        P = np.asarray(P, float)
+        return np.column_stack([(P[:, 0] - ox) / s,
+                                (P[:, 1] - oy) / s])
+    polys = {n: [] for n, _ in CLASSES}
+    cl = {k: [] for k in LINE_KINDS}
+    pts = []
+    crown = max(0.5, get_opt("crown", 6.0, float))
+    for typ, cls, extra, geo in feats:
+        if typ == "tree":
+            p = mod(geo)[0]
+            if lo[0] <= p[0] <= hi[0] and lo[1] <= p[1] <= hi[1]:
+                pts.append((p, (extra or crown) / 2.0 / s))
+        elif typ == "poly":
+            rings = [clip_ring(mod(r), *box) for r in geo]
+            if rings[0] is None:
+                continue
+            polys[cls].append([r for r in rings if r is not None])
+        else:
+            wd, kind = extra
+            for run in clip_line(mod(geo), *box):
+                cl[kind].append(run)
+                b_ = band(run, wd / s)
+                if b_ is not None:
+                    r_ = clip_ring(b_, *box)
+                    if r_ is not None:
+                        polys[cls].append([r_])
+    # ---- heights
+    zfun = None
+    step = 2.0 / s
+    if mesh is not None:
+        V, T = mesh_tris(mesh)
+        idx = TriIndex(V, T)
+        zmin = float(V[:, 2].min())
+        if get_opt("drape", False, bool):
+            def zfun(P):
+                z = idx.height_at(P)
+                return np.where(np.isnan(z), zmin, z) + 0.05 / s
+        else:
+            def zfun(P):
+                return np.full(P.shape[0], zmin)
+            step = 1e9
+    t_ = tol()
+    groups, names, cols, branches = [], [], [], []
+    stat = []
+    for name, rgb in CLASSES:
+        pl = polys[name]
+        # merge flat (Boolean needs planar curves), then lift
+        flat_o = [to_curve(p[0], None, step) for p in pl]
+        flat_h = [to_curve(h, None, step) for p in pl
+                  for h in p[1:]]
+        m = merge(flat_o, flat_h, t_) if pl else None
+        if m is not None:
+            crvs = [lift(c, zfun, step, t_) for c in m]
+            units = [crvs]
+        else:
+            crvs, units = [], []
+            for p in pl:
+                u = [to_curve(r, zfun, step) for r in p]
+                crvs += u
+                units.append(u)
+        groups.append(((name, rgb), crvs, units))
+        names.append(name)
+        cols.append(sd.Color.FromArgb(*rgb))
+        branches.append(crvs)
+        if crvs:
+            stat.append("{} {}".format(name, len(pl)))
+    trees = []
+    a = np.linspace(0, 2 * math.pi, 33)
+    for p, r in pts:
+        P = np.column_stack([p[0] + r * np.cos(a),
+                             p[1] + r * np.sin(a)])
+        trees.append(to_curve(P, zfun, 1e9 if zfun is None
+                              else step))
+    out["outlines"] = tree_of(branches)
+    out["names"] = names
+    out["colors"] = cols
+    out["centrelines"] = tree_of([[to_curve(P, zfun, step)
+                                   for P in cl[k]]
+                                  for k in LINE_KINDS])
+    out["trees"] = trees
+    lines = []
+    if get_opt("bake", False, bool):
+        parent = str(globals().get("layer") or "").strip() or \
+            "Site plan"
+        try:
+            nb = bake_all(groups, trees, parent)
+            lines.append("baked {} curves into '{}'".format(
+                nb, parent))
+        except Exception as e:
+            error("Bake failed: {}".format(e))
+    out["info"] = "\n".join(
+        log + ["area {:.0f} x {:.0f} m".format(
+            bb[2] - bb[0], bb[3] - bb[1]),
+            ", ".join(stat) or "no features in the area",
+            "{} single trees".format(len(trees))] + lines +
+        ["time: {:.1f} s".format(time.time() - T0)])
+    return out
+
+
+safe_run(main, "Site Plan", DESCRIPTIONS)

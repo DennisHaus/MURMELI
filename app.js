@@ -194,7 +194,8 @@
   const search = $("#componentSearch");
   let activeCat = "all";
 
-  $("#componentCount").textContent = `${C.components.length} components in 4 tabs`;
+  $("#componentCount").textContent =
+    `${C.components.length} components in 4 tabs · ${C.beta.components.length - 1} in 1.0 beta`;
 
   function renderComponents() {
     const q = search.value.trim().toLowerCase();
@@ -242,6 +243,57 @@
   renderComponents();
 
 
+  /* 4b  1.0 BETA LIBRARY --------------------------------------------------- */
+
+  const B = C.beta;
+  const bList = $("#betaList");
+  const bEmpty = $("#betaEmpty");
+  const bSearch = $("#betaSearch");
+  let bTab = "all";
+
+  function renderBeta() {
+    const q = bSearch.value.trim().toLowerCase();
+    const items = B.components.filter((c) =>
+      (bTab === "all" || String(c.tab) === bTab) &&
+      (!q || (c.name + " " + c.text + " " + c.section).toLowerCase().includes(q))
+    );
+    bList.innerHTML = items.map((c) => {
+      const fileName = c.file.split("/").pop();
+      return `
+      <li class="component">
+        <img class="component-icon" src="./assets/icons-1.0/${encodeURIComponent(c.icon)}"
+             alt="" width="24" height="24" loading="lazy" />
+        <span class="component-name">${escapeHtml(c.name)}<em>${escapeHtml(c.num)}</em>
+          <span class="component-section">${escapeHtml(B.tabs[c.tab])}${c.section ? " · " + escapeHtml(c.section) : ""}</span></span>
+        <span class="component-text">${escapeHtml(c.text)}</span>
+        <span class="component-files">
+          <a class="file-chip" href="${repoRaw(c.file)}" download
+             title="Download ${escapeHtml(fileName)}"
+             aria-label="Download ${escapeHtml(c.name)} (${escapeHtml(fileName)})">
+            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"
+                 stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v12"/><path d="m18 11-6 6-6-6"/><path d="M5 21h14"/></svg>
+            .ghuser</a>
+        </span>
+      </li>`;
+    }).join("");
+    bEmpty.classList.toggle("hidden", items.length > 0);
+  }
+
+  $$("#beta [data-btab]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      bTab = btn.dataset.btab;
+      $$("#beta [data-btab]").forEach((b) => {
+        b.classList.toggle("is-active", b === btn);
+        b.setAttribute("aria-selected", b === btn ? "true" : "false");
+      });
+      renderBeta();
+    });
+  });
+
+  bSearch.addEventListener("input", renderBeta);
+  renderBeta();
+
+
   /* 5  GEODATA TABLE, RELEASE FACTS --------------------------------------- */
 
   $("#datasetTable tbody").innerHTML = C.datasets.map((d) => `
@@ -255,7 +307,7 @@
   const r = C.release;
   $("#releaseFacts").innerHTML = [
     ["Stable", `${r.stable}, ${r.stableDate}`],
-    ["Beta", `${r.beta}, ${r.betaDate}`],
+    ["Beta", `${r.beta}, ${r.betaDate}, ${r.betaRhino}`],
     ["Rhino", r.rhino],
     ["License", r.license],
     ["Cost", r.cost]

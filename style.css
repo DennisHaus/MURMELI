@@ -829,6 +829,21 @@ a { color: inherit; }
   font-weight: 500;
 }
 
+.component-icon {
+  width: 24px;
+  height: 24px;
+  align-self: start;
+  opacity: 0.92;
+}
+
+.component-section {
+  display: block;
+  margin-top: 4px;
+  color: var(--muted-dark);
+  font-size: 9.5px;
+  font-weight: 500;
+}
+
 .component-text {
   color: #bdbdbd;
   font-size: 11.5px;

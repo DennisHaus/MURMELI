@@ -8,7 +8,7 @@ From swisstopo LiDAR to 3D-printed formworks, sand models and back to digital an
 **Paper:** [Hybrid Terrain Modeling (JoDLA 2026)](https://dennishaus.github.io/overview/hub.html?kind=writing&read=hybrid-terrain-modeling) · doi:[10.14627/537770039](https://doi.org/10.14627/537770039)
 **Video:** https://youtu.be/fldxn9C9Zao
 
-Latest release: v0.8 (14 April 2026), v0.9 beta (19 May 2026). Rhino 7 and Rhino 8. MIT license, free.
+Latest release: v0.8 (14 April 2026, Rhino 7 and Rhino 8) and v1.0 beta (10 December 2026, Rhino 8, 66 components, in [`v1.0-beta/`](v1.0-beta)). MIT license, free.
 
 ---
 
@@ -19,6 +19,8 @@ Latest release: v0.8 (14 April 2026), v0.9 beta (19 May 2026). Rhino 7 and Rhino
 | **Installer** (all components in one file) | [`Installer_Murmeli_v0.8.ghuser`](https://github.com/DennisHaus/MURMELI/raw/main/Installer_Murmeli_v0.8.ghuser) |
 | Everything as ZIP | [main.zip](https://github.com/DennisHaus/MURMELI/archive/refs/heads/main.zip) |
 | Documentation (PDF) | [`250818_Documentation.pdf`](250818_Documentation.pdf) |
+| **Installer 1.0 beta** (Rhino 8, 66 components) | [`v1.0-beta/MURMELI_1.0_beta_Installer.ghuser`](https://github.com/DennisHaus/MURMELI/raw/main/v1.0-beta/MURMELI_1.0_beta_Installer.ghuser) |
+| Documentation 1.0 beta (PDF, 11 pages) | [`v1.0-beta/MURMELI_1.0_beta_Documentation.pdf`](v1.0-beta/MURMELI_1.0_beta_Documentation.pdf) |
 | Python components (.ghpy) | [`ComponentLibraries/`](ComponentLibraries) |
 | User objects (.ghuser) | [`UserObjects/`](UserObjects) |
 
@@ -37,7 +39,18 @@ Latest release: v0.8 (14 April 2026), v0.9 beta (19 May 2026). Rhino 7 and Rhino
 
 Rhino 8 uses the IronPython plug-in. Reading `.laz` files needs Rhino 8 and the `lasrz`, `laszip` and `laspy` packages.
 
-## Components
+## MURMELI 1.0 beta
+
+Version 1.0 rebuilds the plug-in as 66 Python 3 components for
+Rhino 8 in six tabs: 0 Installer, 1 Import, 2 Tools, 3 Analysis,
+4 Design, 5 Export. Drag the installer onto the Grasshopper
+canvas, set `install` to True and restart Rhino. Version 0.8
+keeps its own tab; `remove_old` moves its files into a backup
+folder. All components, the documentation, both icon sets and
+the source code are in [`v1.0-beta/`](v1.0-beta), described in
+[`v1.0-beta/README.md`](v1.0-beta/README.md).
+
+## Components (v0.8)
 
 | Tab | Component | File | Notes |
 |---|---|---|---|
@@ -70,6 +83,9 @@ style.css                    Website styles
 app.js                       Website script
 content.js                   All website text, components and file links
 assets/figures/              Figures from the paper
+assets/icons-1.0/            Icons of the 1.0 components (website)
+v1.0-beta/                   MURMELI 1.0 beta: installer, documentation,
+                             user objects, icons, source
 ComponentLibraries/          Python components (.ghpy)
 UserObjects/                 Grasshopper user objects (.ghuser)
 Installer_Murmeli_v0.8.ghuser

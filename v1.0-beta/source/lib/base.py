@@ -1,0 +1,750 @@
+
+import math
+import time
+import ctypes
+import heapq
+import os
+
+import System
+from System.Runtime.InteropServices import GCHandle
+from System.Runtime.InteropServices import GCHandleType
+from System.Collections.Generic import IEnumerable
+import System.Drawing as sd
+import Rhino
+import Rhino.Geometry as rg
+import Grasshopper as gh
+
+import numpy as np
+from scipy import ndimage
+
+LEVEL = gh.Kernel.GH_RuntimeMessageLevel
+COMP = ghenv.Component
+T0 = time.time()
+OUTPUT_NAMES = ["info"]
+COMMON_DESCRIPTIONS = {}
+
+# ======================================================= messages
+
+def warn(msg):
+    COMP.AddRuntimeMessage(LEVEL.Warning, msg)
+
+
+def error(msg):
+    COMP.AddRuntimeMessage(LEVEL.Error, msg)
+
+
+def remark(msg):
+    COMP.AddRuntimeMessage(LEVEL.Remark, msg)
+
+
+def set_descriptions(label, own):
+    d_all = dict(COMMON_DESCRIPTIONS)
+    d_all.update(own)
+    params = list(COMP.Params.Input) + list(COMP.Params.Output)
+    for p in params:
+        key = p.NickName.lower()
+        d = d_all.get(key) or d_all.get(p.Name.lower())
+        if d and p.Description != d:
+            p.Description = d
+    COMP.Message = label
+
+
+def get_opt(name, default, cast):
+    v = globals().get(name, None)
+    if isinstance(v, (list, tuple)):
+        v = v[0] if v else None
+    if v is None:
+        return default
+    try:
+        return cast(v)
+    except Exception:
+        return default
+
+
+def get_list(name):
+    v = globals().get(name, None)
+    if v is None:
+        return []
+    if isinstance(v, (list, tuple)):
+        return [x for x in v if x is not None]
+    try:
+        return [x for x in v if x is not None]
+    except TypeError:
+        return [v]
+
+
+def doc():
+    return Rhino.RhinoDoc.ActiveDoc
+
+
+def m_per_unit():
+    d = doc()
+    if d is None:
+        return 1.0
+    return Rhino.RhinoMath.UnitScale(
+        d.ModelUnitSystem, Rhino.UnitSystem.Meters)
+
+
+def tol():
+    d = doc()
+    return d.ModelAbsoluteTolerance if d else 0.001
+
+
+# ================================================ .NET <-> numpy
+
+def pts_to_np(arr):
+    """Point3d[] -> (n, 3) float64 in one memory copy."""
+    n = len(arr)
+    out = np.empty((n, 3), dtype=np.float64)
+    if n == 0:
+        return out
+    h = GCHandle.Alloc(arr, GCHandleType.Pinned)
+    try:
+        src = h.AddrOfPinnedObject().ToInt64()
+        ctypes.memmove(out.ctypes.data, src, out.nbytes)
+    finally:
+        h.Free()
+    return out
+
+
+def np_to_net(a, net_type):
+    a = np.ascontiguousarray(a)
+    n = a.shape[0]
+    out = System.Array.CreateInstance(net_type, n)
+    if n == 0:
+        return out
+    h = GCHandle.Alloc(out, GCHandleType.Pinned)
+    try:
+        dst = h.AddrOfPinnedObject().ToInt64()
+        ctypes.memmove(dst, a.ctypes.data, a.nbytes)
+    finally:
+        h.Free()
+    return out
+
+
+def subset_colors(colors, idx):
+    """Colour subset; copies contiguous runs in one go."""
+    idx = np.asarray(idx, dtype=np.int64)
+    out = System.Array.CreateInstance(sd.Color, int(idx.size))
+    if idx.size == 0:
+        return out
+    cut = np.flatnonzero(np.diff(idx) != 1) + 1
+    starts = np.concatenate([[0], cut])
+    ends = np.concatenate([cut, [idx.size]])
+    for a, b in zip(starts.tolist(), ends.tolist()):
+        System.Array.Copy(colors, int(idx[a]), out, int(a),
+                          int(b - a))
+    return out
+
+
+def make_cloud(xyz, colors=None, idx=None):
+    """numpy points (+ .NET colours, optional subset) -> cloud."""
+    pc = rg.PointCloud()
+    pa = np_to_net(np.asarray(xyz, dtype=np.float64), rg.Point3d)
+    if colors is None or len(colors) == 0:
+        pc.AddRange(pa)
+        return pc
+    ca = colors if idx is None else subset_colors(colors, idx)
+    try:
+        add = pc.AddRange.Overloads[
+            IEnumerable[rg.Point3d], IEnumerable[sd.Color]]
+        add(pa, ca)
+    except Exception:
+        pc = rg.PointCloud()
+        for i in range(len(pa)):
+            pc.Add(pa[i], ca[i])
+    return pc
+
+
+def build_mesh(verts, faces, argb=None):
+    """verts (n, 3), faces (k, 4) int (triangle: d = c)."""
+    m = rg.Mesh()
+    m.Vertices.UseDoublePrecisionVertices = True
+    pa = np_to_net(np.asarray(verts, np.float64), rg.Point3d)
+    fa = np_to_net(np.asarray(faces, np.int32).reshape(-1, 4),
+                   rg.MeshFace)
+    try:
+        add = m.Vertices.AddVertices.Overloads[
+            IEnumerable[rg.Point3d]]
+        add(pa)
+    except Exception:
+        for p in pa:
+            m.Vertices.Add(p)
+    try:
+        m.Faces.AddFaces(fa)
+    except Exception:
+        for f in fa:
+            m.Faces.AddFace(f)
+    if argb is not None and len(argb) == len(verts):
+        a = np.asarray(argb).astype(np.int64) & 0xFFFFFFFF
+        a = a.astype(np.uint32).view(np.int32)
+        cols = [sd.Color.FromArgb(int(v)) for v in a.tolist()]
+        m.VertexColors.SetColors(System.Array[sd.Color](cols))
+    m.Normals.ComputeNormals()
+    return m
+
+
+# ============================================== reading geometry
+
+def find_param(name):
+    for p in COMP.Params.Input:
+        if p.NickName.lower() == name or p.Name.lower() == name:
+            return p
+    return None
+
+
+def raw_items(name):
+    """Values on an input wire, unwrapped from Grasshopper goo."""
+    p = find_param(name)
+    out = []
+    if p is not None:
+        for goo in p.VolatileData.AllData(True):
+            if goo is None:
+                continue
+            val = None
+            for get in (lambda: goo.Value,
+                        lambda: goo.ScriptVariable()):
+                try:
+                    val = get()
+                    break
+                except Exception:
+                    continue
+            out.append(val if val is not None else goo)
+    if not out:
+        out = get_list(name)
+    return out
+
+
+def resolve(g):
+    """GUIDs, document objects and blocks -> geometry list."""
+    d = doc()
+    if g is None:
+        return []
+    if isinstance(g, (list, tuple)):
+        res = []
+        for x in g:
+            res += resolve(x)
+        return res
+    if isinstance(g, Rhino.DocObjects.RhinoObject):
+        return resolve(g.Geometry)
+    if isinstance(g, System.Guid):
+        obj = d.Objects.FindId(g) if d else None
+        return resolve(obj.Geometry) if obj else []
+    if isinstance(g, rg.InstanceReferenceGeometry):
+        idef = d.InstanceDefinitions.FindId(g.ParentIdefId) \
+            if d else None
+        if idef is None:
+            return []
+        res = []
+        for o in idef.GetObjects():
+            for x in resolve(o.Geometry):
+                x = x.Duplicate() if hasattr(x, "Duplicate") else x
+                if hasattr(x, "Transform"):
+                    x.Transform(g.Xform)
+                res.append(x)
+        return res
+    return [g]
+
+
+def to_meshes(g, fine=True):
+    if isinstance(g, rg.Mesh):
+        return [g.DuplicateMesh()]
+    mp = rg.MeshingParameters.QualityRenderMesh if fine \
+        else rg.MeshingParameters.Default
+    if isinstance(g, rg.Extrusion):
+        g = g.ToBrep()
+    if isinstance(g, rg.Surface):
+        g = rg.Brep.CreateFromSurface(g)
+    if isinstance(g, rg.SubD):
+        m = rg.Mesh.CreateFromSubD(g, 3)
+        return [m] if m else []
+    if isinstance(g, rg.Brep):
+        parts = rg.Mesh.CreateFromBrep(g, mp)
+        return list(parts) if parts else []
+    return []
+
+
+def join_meshes(ms):
+    m = rg.Mesh()
+    m.Vertices.UseDoublePrecisionVertices = True
+    for x in ms:
+        m.Append(x)
+    return m
+
+
+def load_mesh(name, fine=True):
+    ms = []
+    for g in resolve(raw_items(name)):
+        ms += to_meshes(g, fine)
+    ms = [m for m in ms if m is not None and m.IsValid]
+    return join_meshes(ms) if ms else None
+
+
+def to_point(g):
+    if isinstance(g, rg.Point3d):
+        return g
+    if isinstance(g, rg.Point):
+        return g.Location
+    if isinstance(g, rg.Point3f):
+        return rg.Point3d(g.X, g.Y, g.Z)
+    return None
+
+
+def load_points(name):
+    pts = []
+    for g in resolve(raw_items(name)):
+        p = to_point(g)
+        if p is not None:
+            pts.append(p)
+    return pts
+
+
+def load_curves(name):
+    out = []
+    for g in resolve(raw_items(name)):
+        if isinstance(g, rg.Curve):
+            out.append(g)
+        elif isinstance(g, rg.Polyline):
+            out.append(rg.PolylineCurve(g))
+        elif isinstance(g, rg.Line):
+            out.append(rg.LineCurve(g))
+    return out
+
+
+# ================================================= mesh refining
+
+def triangles(faces):
+    q = faces[:, 2] != faces[:, 3]
+    tri = faces[:, :3]
+    extra = faces[q][:, [0, 2, 3]]
+    return np.vstack([tri, extra])
+
+
+def auto_res(xyz):
+    w = np.ptp(xyz[:, 0]) or 1.0
+    d = np.ptp(xyz[:, 1]) or 1.0
+    spacing = math.sqrt(w * d / max(1, xyz.shape[0]))
+    return max(spacing * 2.0, max(w, d) / 2000.0)
+
+
+def load_cloud(name):
+    """Point clouds and points from an input -> numpy + colours."""
+    items = resolve(raw_items(name))
+    clouds = [g for g in items if isinstance(g, rg.PointCloud)]
+    pts = [p for p in (to_point(g) for g in items) if p is not None]
+    if not clouds and not pts:
+        return None, None
+    xyzs = [pts_to_np(c.GetPoints()) for c in clouds]
+    if pts:
+        xyzs.append(np.array([[p.X, p.Y, p.Z] for p in pts]))
+    xyz = np.vstack(xyzs)
+    colors = None
+    if clouds and not pts and all(c.ContainsColors for c in clouds):
+        if len(clouds) == 1:
+            colors = clouds[0].GetColors()
+        else:
+            cols = []
+            for c in clouds:
+                cols += list(c.GetColors())
+            colors = System.Array[sd.Color](cols)
+    return xyz, colors
+
+
+# ================================================== ground filter
+
+def ground_filter(xyz, cell=1.0, window=20.0, slope=0.15, dh=0.3,
+                  dh_max=3.0):
+    """Morphological ground filter (after Zhang et al. 2003).
+
+    Lowest point per cell, opened with growing windows; cells
+    that stick out more than the slope allows are not ground.
+    -> boolean mask of ground points."""
+    x0, y0 = xyz[:, 0].min(), xyz[:, 1].min()
+    ix = ((xyz[:, 0] - x0) / cell).astype(np.int64)
+    iy = ((xyz[:, 1] - y0) / cell).astype(np.int64)
+    nx, ny = ix.max() + 1, iy.max() + 1
+    k = iy * nx + ix
+    zmin = np.full(nx * ny, np.inf)
+    np.minimum.at(zmin, k, xyz[:, 2])
+    z = zmin.reshape(ny, nx)
+    empty = ~np.isfinite(z)
+    if empty.all():
+        return np.ones(xyz.shape[0], dtype=bool)
+    if empty.any():
+        idx = ndimage.distance_transform_edt(
+            empty, return_distances=False, return_indices=True)
+        z = z[idx[0], idx[1]]
+    ground = ~empty
+    surf = z.copy()
+    w_prev, w = 0, 1
+    while (2 * w + 1) * cell <= window * 1.5:
+        opened = ndimage.grey_opening(surf, size=(2 * w + 1,
+                                                  2 * w + 1))
+        thr = min(dh_max, slope * (w - w_prev) * cell * 2 + dh)
+        ground &= (surf - opened) <= thr
+        surf = opened
+        w_prev, w = w, w * 2
+    gz = np.where(ground, z, np.nan)
+    if np.isnan(gz).any() and ground.any():
+        idx = ndimage.distance_transform_edt(
+            np.isnan(gz), return_distances=False,
+            return_indices=True)
+        gz = gz[idx[0], idx[1]]
+        gz = ndimage.uniform_filter(gz, size=3)
+    # bilinear ground height at every point
+    r = (xyz[:, 1] - y0) / cell - 0.5
+    c = (xyz[:, 0] - x0) / cell - 0.5
+    zg = ndimage.map_coordinates(gz, [r, c], order=1, mode="nearest")
+    return (xyz[:, 2] - zg) <= dh
+
+
+# ===================================================== geometry
+
+def curve_polyline(crv, step):
+    """Curve -> (m, 3) numpy points, roughly 'step' apart."""
+    length = crv.GetLength()
+    n = int(min(4000, max(16, length / max(step, 1e-9))))
+    pl = None
+    try:
+        pc = crv.ToPolyline(tol(), 0.02, 0.0, length / n)
+        if pc is not None:
+            pl = pc.ToPolyline()
+    except Exception:
+        pl = None
+    if pl is None or pl.Count < 2:
+        ts = crv.DivideByCount(n, True)
+        pts = [crv.PointAt(t) for t in ts]
+        if crv.IsClosed:
+            pts.append(pts[0])
+    else:
+        pts = list(pl)
+    return np.array([[p.X, p.Y, p.Z] for p in pts])
+
+
+def seg_nearest(xy, poly, chunk=2000000):
+    """XY distance to a polyline, and the polyline z there."""
+    a = poly[:-1]
+    b = poly[1:]
+    ab = b[:, :2] - a[:, :2]
+    l2 = np.maximum((ab ** 2).sum(1), 1e-18)
+    n = xy.shape[0]
+    m = a.shape[0]
+    step = max(1, chunk // max(1, m))
+    dist = np.empty(n)
+    zt = np.empty(n)
+    for s in range(0, n, step):
+        p = xy[s:s + step]
+        ap = p[:, None, :] - a[None, :, :2]
+        t = np.clip((ap * ab[None]).sum(2) / l2[None], 0, 1)
+        q = a[None, :, :2] + t[..., None] * ab[None]
+        d2 = ((p[:, None, :] - q) ** 2).sum(2)
+        k = d2.argmin(1)
+        r = np.arange(p.shape[0])
+        dist[s:s + step] = np.sqrt(d2[r, k])
+        tk = t[r, k]
+        zt[s:s + step] = a[k, 2] + tk * (b[k, 2] - a[k, 2])
+    return dist, zt
+
+
+def in_poly(xy, poly, chunk=2000000):
+    """Even-odd point-in-polygon test (closed polyline)."""
+    a = poly[:-1, :2]
+    b = poly[1:, :2]
+    n = xy.shape[0]
+    step = max(1, chunk // max(1, a.shape[0]))
+    res = np.zeros(n, dtype=bool)
+    for s in range(0, n, step):
+        p = xy[s:s + step]
+        ya = a[None, :, 1]
+        yb = b[None, :, 1]
+        py = p[:, None, 1]
+        cond = (ya > py) != (yb > py)
+        with np.errstate(divide="ignore", invalid="ignore"):
+            xi = a[None, :, 0] + (py - ya) * (
+                b[None, :, 0] - a[None, :, 0]) / (yb - ya)
+        cross = cond & (p[:, None, 0] < xi)
+        res[s:s + step] = (cross.sum(1) % 2) == 1
+    return res
+
+
+def bbox_near(xy, poly, pad):
+    lo = poly[:, :2].min(0) - pad
+    hi = poly[:, :2].max(0) + pad
+    return ((xy[:, 0] >= lo[0]) & (xy[:, 0] <= hi[0])
+            & (xy[:, 1] >= lo[1]) & (xy[:, 1] <= hi[1]))
+
+
+def cos_ramp(d, length):
+    """1 at d <= 0, smooth cosine down to 0 at d >= length."""
+    if length <= 0:
+        return (d <= 0).astype(float)
+    t = np.clip(d / length, 0.0, 1.0)
+    return 0.5 * (1.0 + np.cos(np.pi * t))
+
+
+def smoothstep(t):
+    t = np.clip(t, 0.0, 1.0)
+    return t * t * (3 - 2 * t)
+
+
+def region_weight(xy, curves, fade, step, outside=False):
+    """Weight 0..1 of a region given by closed curves.
+
+    outside = False: 1 deep inside, fading to 0 at the curve.
+    outside = True: 1 inside up to the curve, fading to 0 at
+    the distance 'fade' outside it."""
+    if not curves:
+        return np.ones(xy.shape[0])
+    w = np.zeros(xy.shape[0])
+    for c in curves:
+        if not c.IsClosed:
+            warn("A boundary curve is not closed and was skipped.")
+            continue
+        poly = curve_polyline(c, step)
+        near = bbox_near(xy, poly, fade if outside else 0.0)
+        if not near.any():
+            continue
+        sub = xy[near]
+        ins = in_poly(sub, poly)
+        if fade > 0:
+            d, _ = seg_nearest(sub, poly)
+            if outside:
+                wi = np.where(ins, 1.0, smoothstep(1.0 - d / fade))
+            else:
+                wi = np.where(ins, smoothstep(d / fade), 0.0)
+        else:
+            wi = ins.astype(float)
+        w[near] = np.maximum(w[near], wi)
+    return w
+
+
+def region_rects(curves, pad):
+    """Bounding rectangles of closed curves (for refinement)."""
+    if not curves:
+        return None
+    out = []
+    for c in curves:
+        b = c.GetBoundingBox(True)
+        out.append((b.Min.X - pad, b.Min.Y - pad,
+                    b.Max.X + pad, b.Max.Y + pad))
+    return out
+
+
+# ========================================================= raster
+
+class Raster(object):
+    """Regular grid of heights (cell centers)."""
+
+    def __init__(self, lo, hi, cell, max_cells=1500000):
+        w = max(hi[0] - lo[0], cell)
+        d = max(hi[1] - lo[1], cell)
+        if (w / cell) * (d / cell) > max_cells:
+            cell = math.sqrt(w * d / max_cells)
+        self.cell = cell
+        self.nx = int(math.ceil(w / cell)) + 1
+        self.ny = int(math.ceil(d / cell)) + 1
+        self.x0 = lo[0]
+        self.y0 = lo[1]
+        self.z = np.full((self.ny, self.nx), np.nan)
+
+    def xs(self):
+        return self.x0 + np.arange(self.nx) * self.cell
+
+    def ys(self):
+        return self.y0 + np.arange(self.ny) * self.cell
+
+    def ij(self, xy):
+        """Fractional (row, col) of XY coordinates."""
+        return ((xy[:, 1] - self.y0) / self.cell,
+                (xy[:, 0] - self.x0) / self.cell)
+
+    def from_points(self, xyz):
+        r, c = self.ij(xyz)
+        r = np.clip(np.rint(r).astype(np.int64), 0, self.ny - 1)
+        c = np.clip(np.rint(c).astype(np.int64), 0, self.nx - 1)
+        k = r * self.nx + c
+        s = np.bincount(k, weights=xyz[:, 2],
+                        minlength=self.nx * self.ny)
+        n = np.bincount(k, minlength=self.nx * self.ny)
+        with np.errstate(invalid="ignore", divide="ignore"):
+            self.z = (s / n).reshape(self.ny, self.nx)
+        return self
+
+    def from_mesh(self, mesh):
+        rh = globals().get("raster_heights")
+        if rh is not None:
+            V, T = mesh_tris(mesh)
+            z = rh(V, T, self.x0, self.y0, self.cell, self.nx,
+                   self.ny)
+            self.z = np.where(np.isnan(z), self.z, z)
+            return self
+        top = mesh.GetBoundingBox(True).Max.Z + 10.0
+        ray_fn = rg.Intersect.Intersection.MeshRay
+        down = -rg.Vector3d.ZAxis
+        mb = mesh.GetBoundingBox(True)
+        xs = self.xs().tolist()
+        for j, y in enumerate(self.ys().tolist()):
+            if y < mb.Min.Y - self.cell or y > mb.Max.Y + self.cell:
+                continue
+            for i, x in enumerate(xs):
+                if x < mb.Min.X - self.cell or \
+                        x > mb.Max.X + self.cell:
+                    continue
+                ray = rg.Ray3d(rg.Point3d(x, y, top), down)
+                t = ray_fn(mesh, ray)
+                if t >= 0:
+                    self.z[j, i] = top - t
+        return self
+
+    def filled(self):
+        """NaN cells take the value of the nearest valid cell."""
+        nan = np.isnan(self.z)
+        if not nan.any() or nan.all():
+            return self.z.copy()
+        idx = ndimage.distance_transform_edt(
+            nan, return_distances=False, return_indices=True)
+        return self.z[idx[0], idx[1]]
+
+    def sample(self, grid, xy, order=1):
+        r, c = self.ij(xy)
+        return ndimage.map_coordinates(grid, [r, c], order=order,
+                                       mode="nearest")
+
+
+# ================================================ inside tests
+
+def mesh_tris(mesh):
+    """Rhino mesh -> (V (n,3), T (k,3)) numpy, triangulated."""
+    xyz = pts_to_np(mesh.Vertices.ToPoint3dArray())
+    try:
+        f = np.array(list(mesh.Faces.ToIntArray(False)),
+                     dtype=np.int64).reshape(-1, 4)
+    except Exception:
+        f = np.array([[x.A, x.B, x.C, x.D] for x in mesh.Faces],
+                     dtype=np.int64)
+    return xyz, triangles(f)
+
+
+
+def load_surface(name, cell=0.0):
+    """Mesh from meshes/Breps, or a grid mesh from point clouds."""
+    items = resolve(raw_items(name))
+    clouds = [g for g in items if isinstance(g, rg.PointCloud)]
+    pts = [p for p in (to_point(g) for g in items) if p is not None]
+    ms = []
+    for g in items:
+        ms += to_meshes(g, True)
+    ms = [m for m in ms if m is not None and m.IsValid]
+    if ms:
+        m = join_meshes(ms)
+        m.Normals.ComputeNormals()
+        return m
+    if not clouds and not pts:
+        return None
+    xyzs = [pts_to_np(c.GetPoints()) for c in clouds]
+    if pts:
+        xyzs.append(np.array([[p.X, p.Y, p.Z] for p in pts]))
+    xyz = np.vstack(xyzs)
+    lo, hi = xyz[:, :2].min(0), xyz[:, :2].max(0)
+    if cell <= 0:
+        cell = max(auto_res(xyz), max(hi - lo) / 600.0)
+    ras = Raster(lo, hi, cell, max_cells=1500000).from_points(xyz)
+    z = ras.z
+    ok = ~np.isnan(z)
+    # close small gaps only (holes up to 2 cells)
+    near = ndimage.binary_closing(ok, iterations=2)
+    z = np.where(near, ras.filled(), np.nan)
+    ok = ~np.isnan(z)
+    X, Y = np.meshgrid(ras.xs(), ras.ys())
+    v = np.column_stack([X.ravel(), Y.ravel(),
+                         np.nan_to_num(z).ravel()])
+    idx = np.arange(z.size).reshape(z.shape)
+    q = ok[:-1, :-1] & ok[:-1, 1:] & ok[1:, 1:] & ok[1:, :-1]
+    f = np.column_stack([idx[:-1, :-1][q], idx[:-1, 1:][q],
+                         idx[1:, 1:][q], idx[1:, :-1][q]])
+    m = build_mesh(v, f)
+    m.Vertices.CullUnused()
+    remark("Point cloud converted to a {:.2f} grid mesh.".format(
+        ras.cell))
+    return m
+
+def gh_safe(v):
+    """Make a value safe for a Python 3 output.
+
+    Rhino 8 unpacks everything iterable on the way out: a point
+    cloud would arrive downstream as a list of its points.
+    Clouds are wrapped as GH_PointCloud, polylines become curves
+    and numpy values plain Python values.
+    """
+    if v is None:
+        return None
+    if isinstance(v, np.ndarray):
+        return [gh_safe(x) for x in v.tolist()]
+    if isinstance(v, np.generic):
+        return v.item()
+    if isinstance(v, (list, tuple)):
+        return [gh_safe(x) for x in v]
+    if isinstance(v, rg.PointCloud):
+        return gh.Kernel.Types.GH_PointCloud(v)
+    if isinstance(v, rg.Polyline):
+        return rg.PolylineCurve(v)
+    return v
+
+
+def publish(out):
+    g = globals()
+    for k in OUTPUT_NAMES:
+        g[k] = gh_safe(out.get(k))
+
+
+def safe_run(fn, label, own):
+    try:
+        set_descriptions(label, own)
+    except Exception:
+        pass
+    try:
+        publish(fn())
+    except Exception as e:
+        error("Unexpected error: {}".format(e))
+        publish({"info": "Error: {}".format(e)})
+
+
+
+def free_path(path):
+    """'path' if it can be written; when the file is open in a
+    viewer (locked on Windows) the next free name_2, name_3 ..."""
+    def ok(p):
+        if not os.path.exists(p):
+            return True
+        try:
+            with open(p, "ab"):
+                pass
+            return True
+        except Exception:
+            return False
+    if ok(path):
+        return path
+    stem, ext = os.path.splitext(path)
+    if stem.endswith(".copc"):
+        stem, ext = stem[:-5], ".copc" + ext
+    for k in range(2, 1000):
+        p = "{}_{}{}".format(stem, k, ext)
+        if ok(p):
+            return p
+    return path
+
+
+def hide_once(names):
+    """Turn the preview of these outputs off the first time the
+    component runs; afterwards the user's choice stays."""
+    try:
+        import scriptcontext as sc
+        key = "murmeli_hidden_" + str(ghenv.Component.InstanceGuid)
+        if sc.sticky.get(key):
+            return
+        for p in ghenv.Component.Params.Output:
+            if p.Name in names:
+                p.Hidden = True
+        sc.sticky[key] = True
+    except Exception:
+        pass

@@ -55,6 +55,7 @@
             <a class="button" data-href="paperReader" target="_blank" rel="noopener"
                title="Read the paper in the research hub">Read Paper</a>
             <button id="openReadme" class="button" type="button">Read Me</button>
+            <a class="button" href="#beta" title="MURMELI 1.0 beta for Rhino 8">1.0 beta</a>
           </div>
           <div class="topbar-row">
             <a class="button" data-href="github" target="_blank" rel="noopener"
@@ -88,6 +89,7 @@
           <li><a href="#intro"><span>Introduction</span><small>What Murmeli is</small></a></li>
           <li><a href="#method"><span>Method</span><small>Fig. 1</small></a></li>
           <li><a href="#plugin"><span>Plug-in</span><small>Fig. 2</small></a></li>
+          <li><a href="#beta"><span>1.0 beta</span><small>66 components, Rhino 8</small></a></li>
           <li><a href="#geodata"><span>Geodata</span><small>swisstopo</small></a></li>
           <li><a href="#precision"><span>Precision</span><small>Scale calculator</small></a></li>
           <li><a href="#studio"><span>In the studio</span><small>Fig. 3, 5</small></a></li>
@@ -134,6 +136,7 @@
           <div class="hero-actions">
               <a class="button button-primary" data-repo-file="installer" download>Download installer</a>
               <a class="button" href="#plugin">See all components</a>
+              <a class="button" href="#beta">Try 1.0 beta</a>
               <a class="button" href="#method">How the method works</a>
             </div>
         </div>
@@ -232,6 +235,83 @@
 
             <ul id="componentList" class="component-list"></ul>
             <p id="componentEmpty" class="empty-state hidden">
+              No component matches. Clear the search or pick another tab.
+            </p>
+          </div>
+        </section>
+
+
+        <!-- 1.0 BETA ----------------------------------------------------- -->
+        <section id="beta" class="block">
+          <header class="block-head">
+            <h2>Murmeli 1.0 beta</h2>
+            <p class="block-intro">
+              Version 1.0 rebuilds Murmeli as 66 Python 3 components for Rhino 8,
+              in six tabs: Installer, Import, Tools, Analysis, Design and Export.
+              It downloads swisstopo data for an area you draw, prepares
+              print-ready tiles and moulds, analyses water, soil and change over
+              time, edits the terrain directly as point cloud or mesh, and exports
+              plans as PDF and analyses as video. It runs in Rhino 8 only; version
+              0.8 stays available for Rhino 7. This is a beta, so things can still
+              change. Please report problems.
+            </p>
+          </header>
+
+          <div class="downloads">
+            <a class="download-main" data-repo-file="betaInstaller" download>
+              <span class="download-kind">Installer 1.0 beta</span>
+              <strong>MURMELI 1.0 beta</strong>
+              <span class="download-meta">MURMELI_1.0_beta_Installer.ghuser, installs all 66 components (Rhino 8)</span>
+            </a>
+            <div class="download-list">
+              <a class="download-item" data-repo-file="betaDocumentation" target="_blank" rel="noopener">
+                <strong>Documentation 1.0 beta</strong><span>PDF, 11 pages</span>
+              </a>
+              <a class="download-item" data-href="betaFolder" target="_blank" rel="noopener">
+                <strong>All 1.0 files</strong><span>User objects, icons, source code</span>
+              </a>
+            </div>
+          </div>
+
+          <div class="install">
+            <div class="install-col">
+              <h3>Install</h3>
+              <ol class="steps">
+                <li>Drag the installer onto the Grasshopper canvas.</li>
+                <li>Connect a Boolean Toggle to “install” and set it to True.</li>
+                <li>Restart Rhino. The components appear in the tab MURMELI.</li>
+              </ol>
+            </div>
+            <div class="install-col">
+              <h3>Next to 0.8</h3>
+              <p class="prose">
+                Version 0.8 keeps its own tab, Murmeli. With “remove_old” set to
+                True, the installer moves the 0.8 files into a backup folder.
+                Nothing is deleted. “icons” picks the ribbon icons: 0 follows
+                Rhino (white in dark mode), 1 black, 2 white.
+              </p>
+            </div>
+          </div>
+
+          <div class="library">
+            <div class="library-bar">
+              <div class="filter-group" role="tablist" aria-label="1.0 tab">
+                <button type="button" class="seg is-active" data-btab="all">All</button>
+                <button type="button" class="seg" data-btab="0">0</button>
+                <button type="button" class="seg" data-btab="1">1 Import</button>
+                <button type="button" class="seg" data-btab="2">2 Tools</button>
+                <button type="button" class="seg" data-btab="3">3 Analysis</button>
+                <button type="button" class="seg" data-btab="4">4 Design</button>
+                <button type="button" class="seg" data-btab="5">5 Export</button>
+              </div>
+              <label class="search">
+                <span class="visually-hidden">Search 1.0 components</span>
+                <input id="betaSearch" type="search" placeholder="Search 1.0 components" autocomplete="off" />
+              </label>
+            </div>
+
+            <ul id="betaList" class="component-list"></ul>
+            <p id="betaEmpty" class="empty-state hidden">
               No component matches. Clear the search or pick another tab.
             </p>
           </div>
@@ -451,6 +531,12 @@
               </a>
               <a class="download-item" data-repo-file="documentation" target="_blank" rel="noopener">
                 <strong>Documentation</strong><span>PDF, 2 pages</span>
+              </a>
+              <a class="download-item" data-repo-file="betaInstaller" download>
+                <strong>Installer 1.0 beta</strong><span>Rhino 8, 66 components</span>
+              </a>
+              <a class="download-item" data-repo-file="betaDocumentation" target="_blank" rel="noopener">
+                <strong>Documentation 1.0 beta</strong><span>PDF, 11 pages</span>
               </a>
               <a class="download-item" data-href="componentsFolder" target="_blank" rel="noopener">
                 <strong>ComponentLibraries</strong><span>.ghpy files on GitHub</span>

@@ -1,0 +1,30 @@
+"""
+MURMELI 1 Import - SWISSTOPO DOWNLOAD
+Rhino 8 Grasshopper Script component (Python 3)
+
+Downloads the swisstopo tiles for an area directly from the
+federal STAC API (data.geo.admin.ch): swissSURFACE3D (LiDAR,
+newest tiles as .copc.laz), swissALTI3D (elevation model) or
+swissBUILDINGS3D (buildings). Draw the area in your model, or
+press 'browse' and draw it on the swisstopo map in
+your web browser. The newest tile of
+every 1 km square is taken, zip files are unpacked. Connect
+'files' to the matching import and 'shift' to its 'origin'.
+
+INPUTS
+  area      List Access, Curve   outline(s) of the area (optional)
+  browse    bool   Button: choose the area on the swisstopo map
+  origin    Point3d  LV95 point at the model origin (the 'shift'
+                     of an import); empty = automatic
+  product   int    0 swissSURFACE3D, 1 swissALTI3D,
+                   2 swissBUILDINGS3D
+  folder    str    where the files are saved
+  download  bool   Button: start the download
+  collection str   other STAC collection id (optional)
+  ortho     bool   also save the SWISSIMAGE orthophoto of every
+                   tile next to it; the imports then colour the
+                   points with it, offline (default False)
+  pixel     float  orthophoto pixel in m (default 0.25)
+OUTPUTS
+  files, tiles, area_out, shift, info
+"""

@@ -1,0 +1,360 @@
+# MURMELI 1.0 beta
+
+Rhino 8 Grasshopper plug-in for terrain work in landscape
+architecture: Swiss geodata import, tools, analysis, terrain
+design and 3D printing. All components are Python 3 scripts for
+the Rhino 8 Script Editor, delivered as Grasshopper user objects
+that install by copying.
+
+## Installing
+
+With the installer (Rhino 8)
+1. Drag `MURMELI_1.0_beta_Installer.ghuser` onto the Grasshopper
+   canvas.
+2. Connect a Boolean Toggle to `install` and set it to True.
+   With `remove_old` set to True, the files of MURMELI 0.8 / 0.9
+   (tab "Murmeli") are moved into the folder
+   `MURMELI_0.x_backup` next to the User Object folder. Nothing
+   is deleted.
+3. Restart Rhino. The components appear in the tab MURMELI,
+   subtabs 0 Installer to 5 Export. The installer puts a copy of
+   itself into 0 Installer, for later updates.
+
+The installer writes the components into the subfolder
+`MURMELI` of the User Object folder (Windows and macOS). Files
+that are already up to date are left alone; `overwrite` = False
+keeps files you changed yourself. Components that were renamed
+since an earlier 1.0 (e.g. Form Point, now Relative Point) are
+moved to `MURMELI_0.x_backup/MURMELI_previous`. Running the
+installer also installs numpy, scipy and laspy.
+
+By hand: copy all files from `UserObjects/` (or
+`UserObjects_white/` for white icons in dark mode) into the Grasshopper
+User Object folder (File > Special Folders > User Object Folder)
+and restart Rhino.
+
+The first run of a component installs any Python packages still
+missing (lazrs for .laz and .copc.laz, pyorbbecsdk2 for the
+Astra 2). This takes a minute once. Components that were placed
+on a canvas before an update keep their old inputs: replace them
+with fresh ones from the tab.
+
+## Contents
+
+```
+MURMELI_1.0_beta_Installer.ghuser    installs everything in one step
+MURMELI_1.0_beta_Documentation.pdf   all components, A4, 11 pages
+MURMELI_1.0_overview.png             all icons by tab
+icons/              one icon per component (svg, png 24 and 48,
+                    black and white)
+UserObjects/        66 .ghuser files, black icons
+UserObjects_white/  the same with white icons (dark mode)
+source/             the code everything is built from: lib/
+                    (shared modules), comp/ (one file per
+                    component), assemble.py, userobjects/
+                    (builds the .ghuser files)
+```
+
+## Components
+
+| Tab | Key | Component |
+|---|---|---|
+| 0 Installer | 00 | MURMELI Installer |
+| 1 Import: swisstopo | 01 | swisstopo Download, area drawn in the model or on the swisstopo map |
+| | 59 | Site Plan: layers for a Situationsplan from the swisstopo base map or OpenStreetMap, with bake |
+| 1 Import: files | 03 | LAS / LAZ / COPC (swissSURFACE3D, also the new .copc.laz) |
+| | 04 | XYZ (swissALTI3D) |
+| | 05 | DXF (swissBUILDINGS3D) |
+| 1 Import: scan | 06 | Astra 2 Scan (live point cloud) |
+| 2 Tools: colour | 02 | swisstopo SWISSIMAGE: colours clouds and meshes with the orthophoto |
+| 2 Tools: points | 08 / 09 | Point Combiner / Point Thinner |
+| | 10 | Ground Filter |
+| | 11 | Point Cloud Clipper |
+| | 12 / 13 | Point z-Value Max / Min |
+| 2 Tools: meshes | 14 / 15 | Cloud to Mesh (grid or TIN) / Mesh to Cloud |
+| | 16 / 17 | Mesh Clipper / Mesh Flipper |
+| | 18 / 19 | Mesh to Brep / Mesh to df |
+| 2 Tools: position | 07 | Scan Alignment: places a scan of a physical model on the terrain |
+| | 20 / 21 | Shift to Zero / Shift Z to Zero |
+| 2 Tools: print | 22 | Print Tiles: positives and moulds that fit the printer |
+| | 23 | Print Check: watertight, manifold, normals; quick fix or ShrinkWrap |
+| 3 Analysis: lines | 24 | Contours (joined, smoothed, minor and major) |
+| | 25 | Hachures: flowline strokes after Lehmann, Imhof and Samsonov |
+| | 26 / 27 | Section / Section Series, with a thin sectional cloud |
+| 3 Analysis: surface | 28 | Slope Analysis (aspect, sun at a chosen place, arrows, contours) |
+| | 29 | Terrain Classes |
+| | 30 | Viewshed |
+| | 31 | Cut and Fill |
+| | 32 | Deviation |
+| 3 Analysis: water | 33 / 34 / 35 | Flow Lines / Water Accumulation / Watershed |
+| 3 Analysis: soil and water | 36 | Wetness Index: where the ground tends to be wet |
+| | 37 | Erosion Risk: soil loss in t/ha/yr (RUSLE), cover from the scan |
+| | 38 | Soil Water: a rain event step by step, saturation and runoff |
+| | 39 | Flood: heavy rain as shallow water over time, depth and speed |
+| | 60 | Wetness over Time: real daily rain (MeteoSwiss, CSV), days saturated, compare designs |
+| 3 Analysis: time | 55 | Traces: water particles leaving a point every few minutes |
+| | 56 | Bands: many runs, how often each place is wet, envelope |
+| | 57 | Space-Time Stack: states layered with time as height |
+| | 58 | Displacement: movement vectors between two scans |
+| 3 Analysis | 40 | Legend: connect any 'legend' output, done |
+| | 66 | Chart: bars, line or area from any list, grouped by week, month, year |
+| 4 Design: relative | 41-43 | Relative Point / Path / Area (Docofossor 'form') |
+| 4 Design: absolute | 44-46 | Absolute Point / Path / Surface (Docofossor 'level') |
+| 4 Design: texture, forms | 47-52 | Smooth, Noise, Wave, Pattern, Stamp, Drape |
+| 4 Design: route | 53 | Route with a gradient limit |
+| 4 Design: time | 54 | Erosion: the terrain after years of rain and creep, with transport arrows |
+| 5 Export | 61 / 62 | Export STL / Export Cloud (.las, .laz, .xyz, .ply, .copc.laz) |
+| | 63 | Export G-code: tiles straight to the printer |
+| | 64 | Export PDF: plan at a true scale, rendered or as lines |
+| | 65 | Export Video: films of the components as MP4, top or perspective |
+
+Within a group Grasshopper sorts the components by name.
+
+## Icons
+
+The installer comes with two icon sets: black, and white for
+Rhino's dark mode. By default (`icons` 0) it takes the one that
+matches the menu text of Rhino at the time of installing. After
+switching Rhino between light and dark, run the installer once
+more. `icons` 1 = always black, 2 = always white.
+
+## Legends and colours
+
+Every analysis has a `legend` output. Connect it (or several)
+to the Legend component and it draws colour bars or fields with
+values, title and notes as geometry for plans. Change `size`,
+`title`, `steps` or the class `names` when needed. The colours
+of Slope Analysis follow Hokusai's prints: Prussian blue,
+indigo, paper, sage, ochre and vermilion.
+
+## Import
+
+- LAS / LAZ / COPC reads .las, .laz and the cloud-optimised
+  .copc.laz of the newest swissSURFACE3D tiles. COPC files are
+  read level by level: a small share loads without unpacking the
+  whole tile. `pct` is 0.1 % by default (a 1 km tile has about
+  20 million points, 0.1 % = 20'000). Raise it step by step.
+- XYZ thins regular grids by rows and columns, so the mesh still
+  works; also 0.1 % by default.
+- `ortho` = True on both imports colours the points with
+  SWISSIMAGE. swisstopo SWISSIMAGE does the same for any cloud or
+  mesh, e.g. edited terrain or an aligned scan.
+- swisstopo Download: press `map`, click two corners on the
+  swisstopo map (map or aerial image) and press 'Use this area'.
+  With `ortho` the SWISSIMAGE orthophoto of every tile is saved
+  next to it (JPG with world file); the LAS and XYZ imports then
+  colour the points with it, offline.
+  The area is kept until you choose again. Connect `shift` to
+  `origin` of the imports; `area_out` is the area in the model.
+- Imports share an origin: connect `shift` of one import to
+  `origin` of the others, and the data lines up.
+
+## Design
+
+All design tools work directly on point clouds and meshes. A
+coarse mesh is subdivided automatically where a tool changes the
+terrain (input `refine`: 0 = automatic, a length = finest edge,
+-1 = off), so small forms, waves and stamps also show on a
+coarse grid mesh. Every point of a cloud is moved; to keep trees
+and buildings out, import class 2 (ground) only or run the
+Ground Filter first.
+
+`inside` (all tools with an edge): False = the curve, radius or
+width is the outline of the full form and the slope lies outside
+(default). True = the slope lies inside and meets the existing
+terrain exactly at the curve.
+
+`slope` (Wave, Pattern, Stamp): True = wave crests and tile rows
+follow the contour lines, stamps face downhill; `angle` then
+turns them further.
+
+Route finds the path, smooths it (`smooth` 0-5) and, with a
+gradient limit, grades the height profile so no part is steeper.
+Connect the route to Absolute Path to build it into the terrain.
+
+## Water
+
+The water tools calculate on a fine raster (about 500 cells on
+the longer side) but draw the results on your terrain: flow
+lines and streams are smooth curves, the terrain is coloured
+through its vertices, outlines and shorelines are interpolated
+between raster points. Flow accumulation uses multiple flow
+directions, which gives branching, natural patterns instead of
+straight raster lines.
+
+## Soil, erosion and flood
+
+These four Analysis components and Erosion in Design are
+design-scale models: they compare variants and show where and
+when things happen. They are not calibrated hazard assessments.
+All of them colour your terrain and give smooth outlines.
+
+- Wetness Index: ln(upstream area / slope). Quick and robust; it
+  shows valley floors, hollows and the foot of slopes.
+- Erosion Risk: A = R K LS C P in t/ha/yr. Defaults are Swiss
+  means (R 1150, K 0.033, Schmidt et al. 2016). Connect the
+  swissSURFACE3D import with all classes (coloured with
+  SWISSIMAGE) to `surface` and its `classes`: trees and shrubs
+  come from the vegetation height, buildings and water from the
+  classes, meadow, open field and roads from the colours; with
+  `origin` the swissTLM3D roads are added online. Buildings and
+  roads hold no soil and drain their water. `cover` shows the
+  land cover. Zones override the scan. Soil Water and Flood take
+  the same `surface` for infiltration and roughness. Compare with the
+  federal erosion risk map (BLW) through swisstopo SWISSIMAGE,
+  layers 3 and 4 (farmland only).
+- Soil Water: rain (or a measured series) in steps of 10 min.
+  Saturated ground grows from the wettest places (TOPMODEL) and
+  shrinks after the rain; where rain falls faster than the cover
+  takes it, water runs off as well. Covers per zone: meadow,
+  forest, field, garden/gravel, compacted soil, paved/roof. The
+  runoff coefficient `coeff` goes into Water Accumulation.
+- Flood: shallow water over the terrain (local inertial scheme
+  with the weighting of de Almeida et al. 2012), with rain,
+  infiltration and roughness per cover. Depth and speed over
+  time; gauge points record depth and flow. The result is kept:
+  moving `show` only changes the picture. On about 20'000 raster
+  cells one hour of rain takes about a minute.
+- Erosion (Design): water carries soil where the flow speeds up
+  and leaves it where it slows down; slopes creep. Gives the
+  terrain after the chosen years, states in between and the
+  moved volumes. The default rates give losses of the same order
+  as Erosion Risk (tenths of a mm per year on fields).
+
+Typical chain: a design from the Design tab -> Soil Water ->
+Water Accumulation with `coeff` -> Flood for a heavy rain ->
+Erosion for the long term -> Deviation between states.
+
+## Beyond the line
+
+Five components draw terrain and water without the contour or
+the shoreline as a fixed line:
+
+- Hachures: rows of strokes between contour levels, each
+  running straight down the slope; width after Lehmann (slope
+  to 45 deg), flat ground stays white. `wedges` is one black
+  mesh for plans and prints.
+- Traces: particles run over the terrain (sheet flow, speed
+  from slope and upstream water) and leave a point every
+  `interval` minutes. Far apart = fast, dense = slow or
+  standing. The cloud is coloured by time, `times` holds it.
+- Bands: the rain is run again and again (light to heavy, dry
+  to wet ground). The terrain is coloured by how often it is
+  wet; `ever` and `always` are the envelope, `bands` the 25,
+  50 and 75 % lines. Model 0 fills the ponds (seconds), model
+  1 runs Flood (about 20 s per run on its coarse raster).
+- Space-Time Stack: connect Erosion `states` and `years_out`,
+  or Flood `states`, `state_times` and `state_edges`. Layers
+  rise with time, edges become a skin, and `point` gives the
+  history of one place.
+- Displacement: two scans of the same slope; for a grid of
+  places the relief around each is found again in the second
+  scan (normalised cross-correlation on the relief minus its
+  trend). Arrows, vectors and the second scan coloured by the
+  movement. Tested on a synthetic slide of 4 m: recovered
+  within 0.2 m.
+
+## Site plans, rain and charts
+
+- Site Plan: connect the terrain or draw an area, plus `origin`
+  (LV95 of the model origin; not needed in LV95). `source` 0 reads
+  the swisstopo base map vector tiles (swissTLM3D, buildings of
+  the official survey, zoom 14, about 0.4 m), 1 OpenStreetMap
+  (Overpass), 2 swisstopo with OpenStreetMap for the classes
+  swisstopo has nothing of. Roads, paths, rail and streams are
+  drawn at their width, tunnels left out. Coordinates go through
+  the full WGS84 to LV95 transformation (a few cm). In Rhino the
+  pieces of a class are merged across tile edges; `bake` writes
+  one layer per class with colour, outlines and solid hatches.
+  The data is kept until the area or the source changes.
+- Wetness over Time: daily precipitation of a MeteoSwiss station
+  (`station`, e.g. SMA, THU), a CSV (`table`) or a list, run
+  through a daily TOPMODEL balance. Share of days saturated per
+  place, saturated share and runoff per day; `compare` runs a
+  design through the same days and shows the difference.
+  `states` gives one mesh per week, month or year; `film` the
+  daily wetness for Export Video (the video shows the date).
+- Chart: any list of numbers as bars, line or area next to the
+  plans; dates can be summed or averaged per week, month, year.
+
+## Video
+
+Traces, Flow Lines, Flood, Erosion, Hachures and Wetness over
+Time have a `film` output: everything they show over time,
+worked out once. Connect
+one or more films (layers in order) to Export Video, with the
+terrain underneath. Each film is stretched over the video.
+
+- `view` 0: from the top at a true scale; 1: perspective from a
+  Named View (`camera`), the Perspective viewport, or a default
+  view from the south-west. The camera does not move.
+- Without pressing `export` it renders one still (`frame`, 0-1) as
+  PNG to `preview`; `export` renders the MP4 (H.264, ffmpeg from
+  the imageio-ffmpeg package), `png` also keeps every frame.
+- Traces: particles with fading tails (`tail` minutes, 0 = the
+  points pile up), ochre where slow, indigo where fast.
+- Flow Lines: `motion` 0 the lines grow downhill, 1 dashes run
+  along them.
+- Flood: water depth every 5 minutes, blended in between.
+- Erosion: the change over the years (vermilion worn, indigo
+  deposited).
+- Hachures: engraved row by row from the top, or, with
+  `states` and `times` (e.g. from Erosion), redrawn on every
+  state with a cross-fade.
+
+Render times in the tests (2 cores): 5 s of a single film at
+960 px in 5 to 30 s; flood with 600 traces, 8 s at 1280 px, in
+about 2 minutes.
+
+## Print
+
+Print Tiles cuts the model into tiles that fit the printer
+(default 245 x 245 x 245 mm) at the chosen scale, every tile as a
+positive and as a mould (negative, flat side down, with a 15 mm
+rim). Base 10 mm. Tiles share their edges exactly. Each tile sits
+on its own plate: positives in a row, moulds in a second row in
+front.
+
+## Plans
+
+Export PDF draws a plan from above at a true scale: set the
+paper, the scale or an area curve, the rest is worked out (the
+scale rounds to 1:100, 200, 250, 500, 1000 ...). `render` gives
+a top view with colours and hillshade, curves on top; off, the
+meshes become contour lines. The file name holds the content
+and the scale, e.g. `terrain_render_1-500_A3.pdf`. `frame` shows
+the sheet in the model before exporting.
+
+Print Check tests meshes before printing and can repair them
+(quick fix or Rhino 8 ShrinkWrap).
+
+Export G-code slices the tiles and writes one .gcode file per
+tile, centred on the bed: 2 perimeters, solid bottom and top,
+15 % infill, PLA 215 / 60 C, 0.4 mm nozzle, 0.2 mm layers.
+Presets: Prusa MK4, Prusa MK3S, Bambu Lab X1/P1, Bambu Lab A1
+(print from the SD card). Tiles have no overhangs, so no
+supports are needed. Check the first layer of the first print;
+`start` and `end` take your own G-code if needed.
+
+## Changing the code
+
+The scripts are built from `source/` (`assemble.py` writes them
+to `scripts/`): the shared
+modules in `source/lib` (base, edit, tri, ana, hydro, solid, stl,
+reg, slicer, hydro2) and one file pair per component in `source/comp`.
+Change the source, then in `source/` run
+
+```
+python assemble.py
+cd userobjects
+python smoke.py ../../scripts
+python build_uo.py ../.. ../../UserObjects "<template.ghuser>"
+python build_uo.py ../.. ../../UserObjects_white "<template.ghuser>" png_24w
+python build_installer.py ../.. "<template.ghuser>"
+```
+
+The template is any Rhino 8 Python 3 user object (only its
+editor window settings are reused). `build_installer.py` packs
+all user objects into `MURMELI_1.0_Installer.ghuser` (renamed
+to `MURMELI_1.0_beta_Installer.ghuser` for this release); the
+installer code is `source/comp/installer_main.py`.
