@@ -10,7 +10,7 @@ T = [
   ("swisstopo", ["01 swisstopo Download", "59 Site Plan"]),
   ("Files", ["03 Import LAS LAZ COPC", "04 Import XYZ",
              "05 Import DXF"]),
-  ("Scan", ["06 Astra 2 Scan"])]),
+  ("Scan", ["06 Astra 2 Scan", "67 Astra 2 Rig"])]),
  ("2 Tools", [
   ("Colour, points", ["02 swisstopo SWISSIMAGE", "08 Point Combiner", "09 Point Thinner",
               "10 Ground Filter", "11 Point Cloud Clipper",

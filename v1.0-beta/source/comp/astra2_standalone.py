@@ -175,6 +175,7 @@ def get_opt(name, default, cast):
         return default
 
 
+# >>> core (shared with the Astra 2 Rig, keep the markers)
 # ========================================================= camera
 
 def best_profile(pipeline, sensor, prefer_fmt, fmt_first=False,
@@ -283,13 +284,13 @@ def finest_depth_unit(dev):
     return None
 
 
-def open_camera(full_res, quality=1, want_mode=""):
+def open_camera(full_res, quality=1, want_mode="", device=None):
     from pyorbbecsdk import Pipeline, Config
     from pyorbbecsdk import OBSensorType, OBFormat
     from pyorbbecsdk import OBStreamType
     from pyorbbecsdk import AlignFilter, PointCloudFilter
 
-    pipeline = Pipeline()
+    pipeline = Pipeline(device) if device is not None else Pipeline()
     config = Config()
     dsens = OBSensorType.DEPTH_SENSOR
     csens = OBSensorType.COLOR_SENSOR
@@ -614,7 +615,26 @@ def combine_depth(stack):
 def detail_cloud(st, z, rgb):
     """Depth (mm, HxW) -> points in Rhino, colours from rgb."""
     s = st["settings"]
-    g = st["geo"]
+    P, colors = detail_points(st, z, rgb)
+    if P.shape[0] == 0:
+        return np.zeros((0, 3)), None
+    return cam_to_rhino(P, s), colors
+
+
+def cam_to_rhino(P, s):
+    """camera (x right, y down, z fwd, mm) -> Rhino."""
+    pts = np.empty_like(P)
+    pts[:, 0] = P[:, 0]
+    pts[:, 1] = P[:, 2]
+    pts[:, 2] = -P[:, 1]
+    pts *= s["scale"]
+    m = s["matrix"]
+    pts = pts @ m[:3, :3].T + m[:3, 3]
+    return np.ascontiguousarray(pts)
+
+
+def clean_depth(z, s):
+    """Smoothing, edge cleanup and range on a depth image."""
     if s["smooth"]:
         z = nan_median3(z)
     if s["edges"]:
@@ -623,6 +643,27 @@ def detail_cloud(st, z, rgb):
         z = np.where(z < s["near_mm"], np.nan, z)
     if s["far_mm"] > 0:
         z = np.where(z > s["far_mm"], np.nan, z)
+    return z
+
+
+def depth_grid(st, z, step=1):
+    """Depth image -> HxWx3 camera points (mm), NaN = none."""
+    g = st["geo"]
+    h, w = z.shape
+    fx, fy, cx, cy, dw, dh = g["d"]
+    if dw and dw != w:            # intrinsics for another size
+        k = float(w) / dw
+        fx, fy, cx, cy = fx * k, fy * k, cx * k, cy * k
+    vv, uu = np.mgrid[0:h:step, 0:w:step]
+    zz = z[::step, ::step]
+    return np.dstack([(uu - cx) / fx * zz, (vv - cy) / fy * zz, zz])
+
+
+def detail_points(st, z, rgb):
+    """Depth (mm, HxW) -> Nx3 camera points (mm) and colours."""
+    s = st["settings"]
+    g = st["geo"]
+    z = clean_depth(z, s)
     h, w = z.shape
     fx, fy, cx, cy, dw, dh = g["d"]
     if dw and dw != w:            # intrinsics for another size
@@ -650,15 +691,7 @@ def detail_cloud(st, z, rgb):
         u = np.clip(np.rint(fxc * Pc[:, 0] / zc + cxc), 0, ww - 1)
         v = np.clip(np.rint(fyc * Pc[:, 1] / zc + cyc), 0, hh - 1)
         colors = rgb[v.astype(np.int64), u.astype(np.int64)]
-    # camera (x right, y down, z fwd, mm) -> Rhino
-    pts = np.empty_like(P)
-    pts[:, 0] = P[:, 0]
-    pts[:, 1] = P[:, 2]
-    pts[:, 2] = -P[:, 1]
-    pts *= s["scale"]
-    m = s["matrix"]
-    pts = pts @ m[:3, :3].T + m[:3, 3]
-    return np.ascontiguousarray(pts), colors
+    return P, colors
 
 
 def detail_step(st, frames):
@@ -686,6 +719,7 @@ def detail_step(st, frames):
     return detail_cloud(st, combine_depth(acc), st.get("last_rgb"))
 
 
+# <<< core
 def grab_loop(st):
     """Background thread: keeps the camera running."""
     while st["running"]:
@@ -761,6 +795,7 @@ def stop(st):
         pass
 
 
+# >>> core2
 # ============================================== Rhino conversion
 
 def to_cloud(pts, colors):
@@ -829,6 +864,7 @@ def model_scale():
         Rhino.UnitSystem.Millimeters, doc.ModelUnitSystem)
 
 
+# <<< core2
 def open_or_reuse(st, full_res, quality, want_mode):
     """(Re)open the camera if needed, with fallback."""
     if st is not None:

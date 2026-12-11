@@ -149,7 +149,7 @@ window.MURMELI = {
   },
 
   /*
-    MURMELI 1.0 beta: 66 Python 3 components for Rhino 8, in the
+    MURMELI 1.0 beta: 67 Python 3 components for Rhino 8, in the
     folder v1.0-beta/. Icons in ./assets/icons-1.0/ (white set for
     the dark page). "file" is the single user object to download.
   */
@@ -183,6 +183,9 @@ window.MURMELI = {
     { num: "06", tab: 1, section: "Scan", name: "Astra 2 Scan",
       icon: "06_astra2_scan.png", file: "v1.0-beta/UserObjects/MURMELI 06 Astra 2 Scan.ghuser",
       text: "Streams a coloured point cloud from an Orbbec Astra 2 into Grasshopper, live or as snapshots. Snapshots use the high resolution depth mode (1600 x 1200, 0.1 mm), average several frames and remove stray points at edges." },
+    { num: "67", tab: 1, section: "Scan", name: "Astra 2 Rig",
+      icon: "67_astra2_rig.png", file: "v1.0-beta/UserObjects/MURMELI 67 Astra 2 Rig.ghuser",
+      text: "Two or more Astra 2 cameras over one model, merged into one cloud. The cameras take turns so their dot patterns do not interfere; calibration from a few balls on the table or from the model itself." },
     { num: "02", tab: 2, section: "Colour, points", name: "swisstopo SWISSIMAGE",
       icon: "02_swissimage_colour.png", file: "v1.0-beta/UserObjects/MURMELI 02 swisstopo SWISSIMAGE.ghuser",
       text: "Colours point clouds and meshes with the swisstopo orthophoto SWISSIMAGE (or the national map), fetched for exactly the area of the geometry from the federal map service (wms.geo.admin.ch)." },
@@ -386,7 +389,7 @@ window.MURMELI = {
                  caption: "Fig. 1: Method diagram, the digital-physical-digital workflow.",
                  credit: "Image credits: the authors." },
     "toolbar-1.0": { file: "murmeli-1.0-toolbar.png", natural: true, notInPaper: true,
-                 caption: "Toolbar of MURMELI 1.0 beta in Grasshopper for Rhino 8: 66 components in the tabs 0 Installer, 1 Import, 2 Tools, 3 Analysis, 4 Design and 5 Export.",
+                 caption: "Toolbar of MURMELI 1.0 beta in Grasshopper for Rhino 8: 67 components in the tabs 0 Installer, 1 Import, 2 Tools, 3 Analysis, 4 Design and 5 Export.",
                  credit: "Image: MURMELI 1.0 beta, December 2026." },
     "fig-2":   { file: "haeusler-2026-jodla11_fig2_murmeli-toolbar.png", natural: true,
                  caption: "Fig. 2: Toolbar of the Rhino Grasshopper plug-in (Murmeli 0.8, 2025).",

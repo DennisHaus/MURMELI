@@ -1,4 +1,4 @@
-import os, shutil
+import os, re, shutil
 M = os.path.dirname(os.path.abspath(__file__)) + "/"
 C, L = M + "comp/", M + "lib/"
 R = lambda f: open(f).read()
@@ -104,4 +104,17 @@ for name, req, h, m, deps in comps:
     open(out + "MURMELI_%s.py" % name, "w").write(src)
 shutil.copy(C + "astra2_standalone.py",
             out + "MURMELI_06_astra2_scan.py")
-print(len(comps) + 1, "scripts built")
+# 67 Astra 2 Rig: the rig file with the camera core of 06
+_a = R(C + "astra2_standalone.py")
+
+
+def _core(tag):
+    i = re.search(r"^# >>> " + tag + r"[ \n]", _a, re.M).start()
+    j = re.search(r"^# <<< " + tag + r"\n", _a, re.M).start()
+    return _a[i:j]
+
+
+_rig = R(C + "astra2_rig.py").replace(
+    "# @@CORE@@\n", _core("core") + "\n" + _core("core2"))
+open(out + "MURMELI_67_astra2_rig.py", "w").write(_rig)
+print(len(comps) + 2, "scripts built")

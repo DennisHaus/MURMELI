@@ -47,7 +47,7 @@ MURMELI_1.0_beta_Documentation.pdf   all components, A4, 11 pages
 MURMELI_1.0_overview.png             all icons by tab
 icons/              one icon per component (svg, png 24 and 48,
                     black and white)
-UserObjects/        66 .ghuser files, black icons
+UserObjects/        67 .ghuser files, black icons
 UserObjects_white/  the same with white icons (dark mode)
 source/             the code everything is built from: lib/
                     (shared modules), comp/ (one file per
@@ -66,6 +66,7 @@ source/             the code everything is built from: lib/
 | | 04 | XYZ (swissALTI3D) |
 | | 05 | DXF (swissBUILDINGS3D) |
 | 1 Import: scan | 06 | Astra 2 Scan: live point cloud, or detailed snapshots at 1600 x 1200 |
+| | 67 | Astra 2 Rig: two or more cameras, calibrated, one merged cloud |
 | 2 Tools: colour | 02 | swisstopo SWISSIMAGE: colours clouds and meshes with the orthophoto |
 | 2 Tools: points | 08 / 09 | Point Combiner / Point Thinner |
 | | 10 | Ground Filter |
@@ -123,6 +124,27 @@ longer resampled into the colour image, which made the cloud
 sparse and its edges soft. Live mode uses single frames; use
 `step` 2 there. `quality` 0 is the previous behaviour. `info`
 shows the depth mode, the depth unit and the colour format.
+
+With two or more cameras, use Astra 2 Rig (67). The cameras take
+turns: while one scans, the lasers of the others are off, so the
+dot patterns do not disturb each other. A good layout for two
+cameras is at opposite corners (e.g. north-east and south-west),
+45 to 60 degrees above the table: together they see all four
+walls of a box aligned with the table. Walls facing the other two
+corners (north-west, south-east) are seen at a grazing angle by
+both; turn the model or add cameras for those.
+
+Calibrate once per rig with `calibrate`: put three to six balls of
+the diameter in `targets` (40 mm table tennis balls work) on the
+table, at different distances from each other, some raised on
+blocks. With `targets` 0 the model itself is used: both cameras
+are levelled on the table and the turn between them is searched on
+the model, which then must not be symmetric. The calibration is
+saved next to the Grasshopper file (`<name>_astra_rig.json`) and
+loaded again; recalibrate after a camera moved. The table becomes
+the XY plane, Y points away from the first camera. `clouds` shows
+what each camera covers, `cell` 0.5 thins the double points where
+they overlap.
 
 ## Icons
 
