@@ -36,8 +36,8 @@
           <p class="brand-subtitle">
             Rhino Grasshopper plug-in | from swisstopo geodata to 3D-printed
             formworks, sand models and back to digital analysis |
-            <span data-bind="release.stable"></span>,
-            <span data-bind="release.beta"></span>
+            <span data-bind="release.beta"></span>,
+            <span data-bind="release.stable"></span> for Rhino 7
             <br><br>
             Method published in
             <a class="subtitle-link" data-href="paperReader" target="_blank" rel="noopener">JoDLA 2026</a> |
@@ -55,7 +55,7 @@
             <a class="button" data-href="paperReader" target="_blank" rel="noopener"
                title="Read the paper in the research hub">Read Paper</a>
             <button id="openReadme" class="button" type="button">Read Me</button>
-            <a class="button" href="#beta" title="MURMELI 1.0 beta for Rhino 8">1.0 beta</a>
+            <a class="button" href="#beta" title="All 66 components of MURMELI 1.0 beta">Components</a>
           </div>
           <div class="topbar-row">
             <a class="button" data-href="github" target="_blank" rel="noopener"
@@ -88,14 +88,14 @@
         <ol id="contentsList" class="contents-list">
           <li><a href="#intro"><span>Introduction</span><small>What Murmeli is</small></a></li>
           <li><a href="#method"><span>Method</span><small>Fig. 1</small></a></li>
-          <li><a href="#plugin"><span>Plug-in</span><small>Fig. 2</small></a></li>
-          <li><a href="#beta"><span>1.0 beta</span><small>66 components, Rhino 8</small></a></li>
+          <li><a href="#beta"><span>Plug-in 1.0 beta</span><small>66 components, Rhino 8</small></a></li>
+          <li><a href="#plugin"><span>Version 0.8</span><small>Fig. 2, Rhino 7</small></a></li>
           <li><a href="#geodata"><span>Geodata</span><small>swisstopo</small></a></li>
           <li><a href="#precision"><span>Precision</span><small>Scale calculator</small></a></li>
           <li><a href="#studio"><span>In the studio</span><small>Fig. 3, 5</small></a></li>
           <li><a href="#rescan"><span>Back to digital</span><small>Fig. 4</small></a></li>
           <li><a href="#limits"><span>Limits</span><small>Discussion</small></a></li>
-          <li><a href="#install"><span>Download &amp; install</span><small>Rhino 7 / 8</small></a></li>
+          <li><a href="#install"><span>Download &amp; install</span><small>Rhino 8 / 7</small></a></li>
           <li><a href="#cite"><span>Paper &amp; citation</span><small>JoDLA 11</small></a></li>
           <li><a href="#credits"><span>Credits</span><small>ETH Zürich</small></a></li>
         </ol>
@@ -123,20 +123,20 @@
           <span>Fig. 3: Concept models 1:25'000, collective student works · <a class="status-link" data-href="doi" target="_blank" rel="noopener">Häusler et al. 2026, JoDLA 11</a></span>
         </div>
         <div class="hero-box">
-          <p class="hero-kicker">Grasshopper plug-in for Rhino 7 and 8</p>
+          <p class="hero-kicker">Grasshopper plug-in for Rhino 8 · version 0.8 for Rhino 7</p>
           <h2 id="introTitle" class="hero-title">Murmeli</h2>
           <p class="hero-lede">
             From Swiss LiDAR geodata to 3D-printed formworks. Press sand into
             them, reshape the terrain by hand, scan it back and analyse it.
             A new variant takes five to ten minutes.
           </p>
-          <img class="hero-toolbar" src="./assets/figures/haeusler-2026-jodla11_fig2_murmeli-toolbar.png"
-                 alt="The Murmeli toolbar in Grasshopper with the tabs Import, Tools, Analysis and Export"
-                 width="869" height="156" />
+          <img class="hero-toolbar" src="./assets/figures/murmeli-1.0-toolbar-2rows.png"
+                 alt="The MURMELI 1.0 toolbar in Grasshopper with the tabs 0 Installer, 1 Import, 2 Tools, 3 Analysis, 4 Design and 5 Export"
+                 width="1284" height="468" />
           <div class="hero-actions">
-              <a class="button button-primary" data-repo-file="installer" download>Download installer</a>
-              <a class="button" href="#plugin">See all components</a>
-              <a class="button" href="#beta">Try 1.0 beta</a>
+              <a class="button button-primary" data-repo-file="installer" download>Download installer 1.0 beta</a>
+              <a class="button" href="#beta">See all components</a>
+              <a class="button" href="#plugin">Version 0.8 for Rhino 7</a>
               <a class="button" href="#method">How the method works</a>
             </div>
         </div>
@@ -203,13 +203,94 @@
         </section>
 
 
+        <!-- 1.0 BETA ----------------------------------------------------- -->
+        <section id="beta" class="block">
+          <header class="block-head">
+            <h2>Murmeli 1.0 beta</h2>
+            <p class="block-intro">
+              Version 1.0 rebuilds Murmeli as 66 Python 3 components for Rhino 8,
+              in six tabs: Installer, Import, Tools, Analysis, Design and Export.
+              It downloads swisstopo data for an area you draw, prepares
+              print-ready tiles and moulds, analyses water, soil and change over
+              time, edits the terrain directly as point cloud or mesh, and exports
+              plans as PDF and analyses as video. It runs in Rhino 8 only; version
+              0.8 below stays available for Rhino 7. This is a beta, so things can
+              still change. Please report problems.
+            </p>
+          </header>
+
+          <div class="figure-slot" data-figure="toolbar-1.0"></div>
+
+          <div class="downloads">
+            <a class="download-main" data-repo-file="installer" download>
+              <span class="download-kind">Installer 1.0 beta</span>
+              <strong>MURMELI 1.0 beta</strong>
+              <span class="download-meta">MURMELI_1.0_beta_Installer.ghuser, installs all 66 components (Rhino 8)</span>
+            </a>
+            <div class="download-list">
+              <a class="download-item" data-repo-file="documentation" target="_blank" rel="noopener">
+                <strong>Documentation 1.0 beta</strong><span>PDF, 11 pages</span>
+              </a>
+              <a class="download-item" data-href="betaFolder" target="_blank" rel="noopener">
+                <strong>All 1.0 files</strong><span>User objects, icons, source code</span>
+              </a>
+            </div>
+          </div>
+
+          <div class="install">
+            <div class="install-col">
+              <h3>Install</h3>
+              <ol class="steps">
+                <li>Drag the installer onto the Grasshopper canvas.</li>
+                <li>Connect a Boolean Toggle to “install” and set it to True.</li>
+                <li>Restart Rhino. The components appear in the tab MURMELI.</li>
+              </ol>
+            </div>
+            <div class="install-col">
+              <h3>Next to 0.8</h3>
+              <p class="prose">
+                Version 0.8 keeps its own tab, Murmeli. With “remove_old” set to
+                True, the installer moves the 0.8 files into a backup folder.
+                Nothing is deleted. “icons” picks the ribbon icons: 0 is black
+                on Windows and follows light or dark mode on macOS, 1 black,
+                2 white.
+              </p>
+            </div>
+          </div>
+
+          <div class="library">
+            <div class="library-bar">
+              <div class="filter-group" role="tablist" aria-label="1.0 tab">
+                <button type="button" class="seg is-active" data-btab="all">All</button>
+                <button type="button" class="seg" data-btab="0">0</button>
+                <button type="button" class="seg" data-btab="1">1 Import</button>
+                <button type="button" class="seg" data-btab="2">2 Tools</button>
+                <button type="button" class="seg" data-btab="3">3 Analysis</button>
+                <button type="button" class="seg" data-btab="4">4 Design</button>
+                <button type="button" class="seg" data-btab="5">5 Export</button>
+              </div>
+              <label class="search">
+                <span class="visually-hidden">Search 1.0 components</span>
+                <input id="betaSearch" type="search" placeholder="Search 1.0 components" autocomplete="off" />
+              </label>
+            </div>
+
+            <ul id="betaList" class="component-list"></ul>
+            <p id="betaEmpty" class="empty-state hidden">
+              No component matches. Clear the search or pick another tab.
+            </p>
+          </div>
+        </section>
+
+
         <!-- PLUG-IN ------------------------------------------------------ -->
         <section id="plugin" class="block">
           <header class="block-head">
-            <h2>The plug-in</h2>
+            <h2>Version 0.8</h2>
             <p class="block-intro">
-              Murmeli groups its components into four tabs: Import, Tools, Analysis
-              and Export. It reads raw LiDAR without converting it to rasters or
+              Version 0.8 is the previous release and the one for Rhino 7, as
+              described in the paper. It groups its components into four tabs:
+              Import, Tools, Analysis and Export. It reads raw LiDAR without converting it to rasters or
               vectors first, and works with existing terrain tools such as
               Docofossor, Bison and BeingAliveTerrain. Written in Python 2 and 3, it
               runs in Rhino 7 and Rhino 8.
@@ -235,83 +316,6 @@
 
             <ul id="componentList" class="component-list"></ul>
             <p id="componentEmpty" class="empty-state hidden">
-              No component matches. Clear the search or pick another tab.
-            </p>
-          </div>
-        </section>
-
-
-        <!-- 1.0 BETA ----------------------------------------------------- -->
-        <section id="beta" class="block">
-          <header class="block-head">
-            <h2>Murmeli 1.0 beta</h2>
-            <p class="block-intro">
-              Version 1.0 rebuilds Murmeli as 66 Python 3 components for Rhino 8,
-              in six tabs: Installer, Import, Tools, Analysis, Design and Export.
-              It downloads swisstopo data for an area you draw, prepares
-              print-ready tiles and moulds, analyses water, soil and change over
-              time, edits the terrain directly as point cloud or mesh, and exports
-              plans as PDF and analyses as video. It runs in Rhino 8 only; version
-              0.8 stays available for Rhino 7. This is a beta, so things can still
-              change. Please report problems.
-            </p>
-          </header>
-
-          <div class="downloads">
-            <a class="download-main" data-repo-file="betaInstaller" download>
-              <span class="download-kind">Installer 1.0 beta</span>
-              <strong>MURMELI 1.0 beta</strong>
-              <span class="download-meta">MURMELI_1.0_beta_Installer.ghuser, installs all 66 components (Rhino 8)</span>
-            </a>
-            <div class="download-list">
-              <a class="download-item" data-repo-file="betaDocumentation" target="_blank" rel="noopener">
-                <strong>Documentation 1.0 beta</strong><span>PDF, 11 pages</span>
-              </a>
-              <a class="download-item" data-href="betaFolder" target="_blank" rel="noopener">
-                <strong>All 1.0 files</strong><span>User objects, icons, source code</span>
-              </a>
-            </div>
-          </div>
-
-          <div class="install">
-            <div class="install-col">
-              <h3>Install</h3>
-              <ol class="steps">
-                <li>Drag the installer onto the Grasshopper canvas.</li>
-                <li>Connect a Boolean Toggle to “install” and set it to True.</li>
-                <li>Restart Rhino. The components appear in the tab MURMELI.</li>
-              </ol>
-            </div>
-            <div class="install-col">
-              <h3>Next to 0.8</h3>
-              <p class="prose">
-                Version 0.8 keeps its own tab, Murmeli. With “remove_old” set to
-                True, the installer moves the 0.8 files into a backup folder.
-                Nothing is deleted. “icons” picks the ribbon icons: 0 follows
-                Rhino (white in dark mode), 1 black, 2 white.
-              </p>
-            </div>
-          </div>
-
-          <div class="library">
-            <div class="library-bar">
-              <div class="filter-group" role="tablist" aria-label="1.0 tab">
-                <button type="button" class="seg is-active" data-btab="all">All</button>
-                <button type="button" class="seg" data-btab="0">0</button>
-                <button type="button" class="seg" data-btab="1">1 Import</button>
-                <button type="button" class="seg" data-btab="2">2 Tools</button>
-                <button type="button" class="seg" data-btab="3">3 Analysis</button>
-                <button type="button" class="seg" data-btab="4">4 Design</button>
-                <button type="button" class="seg" data-btab="5">5 Export</button>
-              </div>
-              <label class="search">
-                <span class="visually-hidden">Search 1.0 components</span>
-                <input id="betaSearch" type="search" placeholder="Search 1.0 components" autocomplete="off" />
-              </label>
-            </div>
-
-            <ul id="betaList" class="component-list"></ul>
-            <p id="betaEmpty" class="empty-state hidden">
               No component matches. Clear the search or pick another tab.
             </p>
           </div>
@@ -512,37 +516,40 @@
             <h2>Download &amp; install</h2>
             <p class="block-intro">
               All files come straight from the GitHub repository. The installer is
-              the quickest way in. Single components are listed in the library above,
-              each with its own download. Murmeli works with Rhino 7, and with Rhino 8
-              using the IronPython plug-in. Reading .laz files needs Rhino 8 and the
-              lasrz, laszip and laspy packages.
+              the quickest way in; single components are listed above, each with its
+              own download. The current version, 1.0 beta, runs in Rhino 8 and
+              installs the Python packages it needs on the first run. For Rhino 7,
+              use version 0.8.
             </p>
           </header>
 
           <div class="downloads">
             <a class="download-main" data-repo-file="installer" download>
-              <span class="download-kind">Installer</span>
-              <strong id="installerName">Installer</strong>
-              <span class="download-meta">One .ghuser file, installs all components</span>
+              <span class="download-kind">Installer 1.0 beta</span>
+              <strong>MURMELI 1.0 beta</strong>
+              <span class="download-meta"><span id="installerName">Installer</span>, installs all 66 components (Rhino 8)</span>
             </a>
             <div class="download-list">
-              <a class="download-item" data-href="zip">
-                <strong>All files</strong><span>ZIP of the repository</span>
-              </a>
               <a class="download-item" data-repo-file="documentation" target="_blank" rel="noopener">
-                <strong>Documentation</strong><span>PDF, 2 pages</span>
-              </a>
-              <a class="download-item" data-repo-file="betaInstaller" download>
-                <strong>Installer 1.0 beta</strong><span>Rhino 8, 66 components</span>
-              </a>
-              <a class="download-item" data-repo-file="betaDocumentation" target="_blank" rel="noopener">
                 <strong>Documentation 1.0 beta</strong><span>PDF, 11 pages</span>
               </a>
+              <a class="download-item" data-href="betaFolder" target="_blank" rel="noopener">
+                <strong>All 1.0 files</strong><span>User objects, icons, source code</span>
+              </a>
+              <a class="download-item" data-repo-file="installer08" download>
+                <strong>Installer 0.8</strong><span>Rhino 7 and 8, 23 components</span>
+              </a>
+              <a class="download-item" data-repo-file="documentation08" target="_blank" rel="noopener">
+                <strong>Documentation 0.8</strong><span>PDF, 2 pages</span>
+              </a>
               <a class="download-item" data-href="componentsFolder" target="_blank" rel="noopener">
-                <strong>ComponentLibraries</strong><span>.ghpy files on GitHub</span>
+                <strong>ComponentLibraries 0.8</strong><span>.ghpy files on GitHub</span>
               </a>
               <a class="download-item" data-href="userObjectsFolder" target="_blank" rel="noopener">
-                <strong>UserObjects</strong><span>.ghuser files on GitHub</span>
+                <strong>UserObjects 0.8</strong><span>.ghuser files on GitHub</span>
+              </a>
+              <a class="download-item" data-href="zip">
+                <strong>All files</strong><span>ZIP of the repository</span>
               </a>
               <a class="download-item" data-href="food4rhino" target="_blank" rel="noopener">
                 <strong>Food4Rhino</strong><span>Release page</span>
@@ -552,26 +559,34 @@
 
           <div class="install">
             <div class="install-col">
-              <h3>With the installer</h3>
+              <h3>1.0 beta, Rhino 8</h3>
               <ol class="steps">
-                <li>Download the installer file.</li>
-                <li>Drag and drop it into Grasshopper.</li>
+                <li>Drag the installer onto the Grasshopper canvas.</li>
+                <li>Connect a Boolean Toggle to “install” and set it to True.</li>
+                <li>Restart Rhino. The components appear in the tab MURMELI.</li>
+              </ol>
+              <p class="prose">
+                By hand: copy the .ghuser files from v1.0-beta/UserObjects into
+                File › Special Folders › User Object Folder and restart Rhino.
+              </p>
+            </div>
+            <div class="install-col">
+              <h3>0.8, Rhino 7</h3>
+              <ol class="steps">
+                <li>Download the installer 0.8 and drag it into Grasshopper.</li>
                 <li>Set “Installation” and “Overwrite” to True.</li>
                 <li>Restart Rhino.</li>
               </ol>
-            </div>
-            <div class="install-col">
-              <h3>By hand</h3>
-              <ol class="steps">
-                <li>Download all files as ZIP and unpack it.</li>
-                <li>In Grasshopper, open File › Special Folders › Components Folder and copy the .ghpy files from ComponentLibraries there.</li>
-                <li>Open File › Special Folders › User Object Folder and copy the .ghuser files from UserObjects there.</li>
-                <li>Restart Rhino.</li>
-              </ol>
+              <p class="prose">
+                By hand: copy the .ghpy files from ComponentLibraries into the
+                Components Folder and the .ghuser files from UserObjects into the
+                User Object Folder. Reading .laz files needs Rhino 8 and the lasrz,
+                laszip and laspy packages.
+              </p>
             </div>
           </div>
 
-          <div class="facts" id="releaseFacts"></div>
+                    <div class="facts" id="releaseFacts"></div>
         </section>
 
 

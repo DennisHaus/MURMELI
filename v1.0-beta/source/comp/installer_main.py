@@ -22,9 +22,9 @@ INPUTS
   remove_old  bool   move MURMELI 0.x files to a backup folder
                      (default False)
   folder      str    other User Object folder (optional)
-  icons       int    0 = follow Rhino (default): white icons
-                     in dark mode, black in light mode;
-                     1 = black, 2 = white
+  icons       int    0 = automatic (default): black on
+                     Windows; on macOS white in dark mode,
+                     black in light mode; 1 = black, 2 = white
 OUTPUTS
   success, installed, skipped, failed, moved, info
 """
@@ -50,10 +50,11 @@ DESCRIPTIONS = {
                   "deleted. Default False.",
     "folder": "Install into this User Object folder instead of "
               "the default one (optional).",
-    "icons": "0 = follow Rhino (default): white icons in dark "
-             "mode, black in light mode, like the menu text. "
-             "1 = always black, 2 = always white. Run the "
-             "installer again after switching Rhino's mode.",
+    "icons": "0 = automatic (default): always black on "
+             "Windows; on macOS white in dark mode and black in "
+             "light mode, like the menu text. 1 = always black, "
+             "2 = always white. On macOS, run the installer "
+             "again after switching between light and dark.",
     "success": "True when every file was installed.",
     "installed": "Files written.",
     "skipped": "Files already up to date or kept "
@@ -270,7 +271,10 @@ def save_self(target, overwrite):
 
 
 def dark_mode():
-    """True when Rhino draws light text on a dark background."""
+    """True when Rhino draws light text on a dark background.
+    Only on macOS: on Windows the ribbon icons stay black."""
+    if not sys.platform.startswith("darwin"):
+        return False
     try:
         import Rhino
         return bool(Rhino.Runtime.HostUtils.RunningInDarkMode)
@@ -296,7 +300,9 @@ def do_install(overwrite, remove_old, custom, icons=0):
     white = icons == 2 or (icons == 0 and dark_mode())
     msg.append("Icons: {} ({})".format(
         "white" if white else "black",
-        "chosen" if icons in (1, 2) else "follows Rhino"))
+        "chosen" if icons in (1, 2) else
+        "follows macOS" if sys.platform.startswith("darwin")
+        else "Windows: black"))
     for fn, chunks in (PAYLOAD_W if white else PAYLOAD):
         p = os.path.join(target, fn)
         try:

@@ -138,8 +138,12 @@ window.MURMELI = {
     owner: "DennisHaus",
     name: "MURMELI",
     branch: "main",
-    installer: "Installer_Murmeli_v0.8.ghuser",
-    documentation: "250818_Documentation.pdf",
+    // default downloads: MURMELI 1.0 beta (Rhino 8)
+    installer: "v1.0-beta/MURMELI_1.0_beta_Installer.ghuser",
+    documentation: "v1.0-beta/MURMELI_1.0_beta_Documentation.pdf",
+    // version 0.8, for Rhino 7
+    installer08: "Installer_Murmeli_v0.8.ghuser",
+    documentation08: "250818_Documentation.pdf",
     betaInstaller: "v1.0-beta/MURMELI_1.0_beta_Installer.ghuser",
     betaDocumentation: "v1.0-beta/MURMELI_1.0_beta_Documentation.pdf"
   },
@@ -381,8 +385,11 @@ window.MURMELI = {
     "fig-1":   { file: "haeusler-2026-jodla11_fig1_method-diagram.png", dark: true,
                  caption: "Fig. 1: Method diagram, the digital-physical-digital workflow.",
                  credit: "Image credits: the authors." },
+    "toolbar-1.0": { file: "murmeli-1.0-toolbar.png", natural: true, notInPaper: true,
+                 caption: "Toolbar of MURMELI 1.0 beta in Grasshopper for Rhino 8: 66 components in the tabs 0 Installer, 1 Import, 2 Tools, 3 Analysis, 4 Design and 5 Export.",
+                 credit: "Image: MURMELI 1.0 beta, December 2026." },
     "fig-2":   { file: "haeusler-2026-jodla11_fig2_murmeli-toolbar.png", natural: true,
-                 caption: "Fig. 2: Toolbar of the Rhino Grasshopper plug-in (Murmeli 2025).",
+                 caption: "Fig. 2: Toolbar of the Rhino Grasshopper plug-in (Murmeli 0.8, 2025).",
                  credit: "Image credits: the authors." },
     "fig-3-1": { file: "haeusler-2026-jodla11_fig3-1_inner-city-model-1-500_lorethan.jpg",
                  caption: "Fig. 3, left: Inner city model, 1:500.",

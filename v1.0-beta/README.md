@@ -113,9 +113,10 @@ Within a group Grasshopper sorts the components by name.
 ## Icons
 
 The installer comes with two icon sets: black, and white for
-Rhino's dark mode. By default (`icons` 0) it takes the one that
-matches the menu text of Rhino at the time of installing. After
-switching Rhino between light and dark, run the installer once
+dark mode on macOS. By default (`icons` 0) Windows always gets
+black icons. On macOS the installer takes the set that matches
+the menu text of Rhino at the time of installing; after
+switching macOS between light and dark, run the installer once
 more. `icons` 1 = always black, 2 = always white.
 
 ## Legends and colours

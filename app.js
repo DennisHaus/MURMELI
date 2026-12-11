@@ -52,7 +52,7 @@
   });
 
   const installerName = document.getElementById("installerName");
-  if (installerName) installerName.textContent = R.installer;
+  if (installerName) installerName.textContent = R.installer.split("/").pop();
 
   $$("[data-bind]").forEach((el) => {
     const v = get(C, el.dataset.bind);
@@ -87,7 +87,7 @@
           <figcaption>
             ${escapeHtml(fig.caption)}
             ${fig.credit ? `<span class="fig-credit">${escapeHtml(fig.credit)}</span>` : ""}
-            <span class="fig-source">Source: <a href="${C.links.doi}" target="_blank" rel="noopener">${SOURCE_SHORT}</a>, CC BY-ND 4.0</span>
+            ${fig.notInPaper ? "" : `<span class="fig-source">Source: <a href="${C.links.doi}" target="_blank" rel="noopener">${SOURCE_SHORT}</a>, CC BY-ND 4.0</span>`}
           </figcaption>
         </figure>`;
       $(".figure-button", slot).addEventListener("click", () => openLightbox(src, fig));
@@ -306,8 +306,8 @@
 
   const r = C.release;
   $("#releaseFacts").innerHTML = [
-    ["Stable", `${r.stable}, ${r.stableDate}`],
-    ["Beta", `${r.beta}, ${r.betaDate}, ${r.betaRhino}`],
+    ["Current", `${r.beta}, ${r.betaDate}, ${r.betaRhino}`],
+    ["Rhino 7", `${r.stable}, ${r.stableDate}`],
     ["Rhino", r.rhino],
     ["License", r.license],
     ["Cost", r.cost]
@@ -408,7 +408,8 @@
     lbImg.alt = fig.caption;
     lbImg.classList.toggle("is-dark", !!fig.dark);
     $("#lightboxCaption").textContent =
-      `${fig.caption} ${fig.credit || ""} Source: ${C.figureSource}`;
+      `${fig.caption} ${fig.credit || ""}` +
+      (fig.notInPaper ? "" : ` Source: ${C.figureSource}`);
     lightbox.showModal();
   }
 
