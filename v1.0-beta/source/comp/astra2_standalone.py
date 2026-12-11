@@ -179,7 +179,7 @@ def get_opt(name, default, cast):
 # >>> core (shared with the Astra 2 Rig, keep the markers)
 # ================================================ camera driver
 
-ORBBEC_PKG = "pyorbbecsdk2>=2.1,<3"
+ORBBEC_PKG = "pyorbbecsdk2==2.1.3"
 
 
 def murmeli_site():
@@ -226,7 +226,8 @@ def ensure_orbbec():
         pass
     os.makedirs(d, exist_ok=True)
     args = ["install", "--no-deps", "--upgrade",
-            "--disable-pip-version-check", "--target", d, ORBBEC_PKG]
+            "--only-binary=:all:", "--disable-pip-version-check",
+            "--target", d, ORBBEC_PKG]
     py = rhino_python()
     log = ""
     if py:

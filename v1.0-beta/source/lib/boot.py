@@ -9,9 +9,13 @@
 # that fails ("already loaded", "Starting a new context is not
 # allowed") and Rhino marks the environment as corrupted.
 
+# exact versions with ready-made wheels for Rhino's Python 3.9 on
+# Windows, macOS (Apple silicon and Intel) and Linux; pip may only
+# use wheels (newer lazrs has none for 3.9 and would be compiled
+# from Rust source, which fails)
 MURMELI_PACKAGES = [
-    "numpy==2.0.2", "scipy>=1.11,<1.14", "laspy>=2.5,<3",
-    "lazrs>=0.6,<1", "pillow>=10,<12", "imageio-ffmpeg>=0.5,<1",
+    "numpy==2.0.2", "scipy==1.13.1", "laspy==2.6.1",
+    "lazrs==0.8.1", "pillow==11.3.0", "imageio-ffmpeg==0.6.0",
 ]
 MURMELI_PKG_TAG = "murmeli-packages-1"
 
@@ -98,13 +102,13 @@ def murmeli_packages():
                      + d + " (once, one or two minutes) ...")
         ok, log = _murmeli_pip(
             ["install", "--no-deps", "--upgrade",
-             "--disable-pip-version-check",
+             "--only-binary=:all:", "--disable-pip-version-check",
              "--no-warn-script-location", "--target", d]
             + MURMELI_PACKAGES)
         if not ok:
             raise ImportError(
-                "MURMELI could not install its Python packages "
-                "(internet connection?). pip said: " + log[-600:])
+                "MURMELI could not install its Python packages. "
+                "pip said: " + log[-600:])
         with open(tag, "w") as f:
             f.write("\n".join(MURMELI_PACKAGES) + "\n")
         _murmeli_say("MURMELI: packages ready.")
