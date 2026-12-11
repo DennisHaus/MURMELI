@@ -8,6 +8,12 @@ Streams a colored point cloud from an Orbbec Astra 2 (or another
 Orbbec SDK v2 camera) into Grasshopper, live or as snapshots.
 The camera runs in a background thread, so Rhino stays responsive.
 
+'quality' 1 (default) is made for scanning models: the camera's
+high resolution depth mode (Astra 2: 1600 x 1200), the finest
+depth unit, several frames averaged per snapshot, stray points
+at edges removed, and the points built at full depth resolution
+and coloured from the colour image (not squeezed into it).
+
 Rhino installs numpy and pyorbbecsdk2 automatically on first run
 (see the '# r:' lines at the top).
 
@@ -27,6 +33,11 @@ INPUTS (all Item Access)
                    camera looking along +Y)
   rate      int    live refresh interval in ms (default 200)
   full_res  bool   use the highest resolution (default True)
+  quality   int    0 fast (SDK point cloud), 1 detail (default)
+  frames    int    frames averaged per snapshot (default 8)
+  edges     bool   remove stray points at edges (default True)
+  smooth    int    0 off (default), 1 = 3x3 median of the depth
+  mode      str    depth work mode by name (optional)
 
 OUTPUTS
   cloud     Rhino point cloud (with colors)
@@ -73,7 +84,7 @@ DESCRIPTIONS = {
     ),
     "step": (
         "Resolution:\n"
-        "1 = full resolution (every pixel)\n"
+        "1 = full resolution (every pixel), for snapshots\n"
         "2 = every 2nd pixel, 3 = every 3rd ...\n"
         "Use 2-4 for smooth live streaming."
     ),
@@ -105,6 +116,28 @@ DESCRIPTIONS = {
         "False = camera default profile\n"
         "(try this if starting fails)."
     ),
+    "quality": (
+        "0 = fast: the SDK point cloud, depth fitted into\n"
+        "the colour image (the 1.0 behaviour).\n"
+        "1 = detail (default): high resolution depth mode,\n"
+        "finest depth unit, frames averaged, stray edge\n"
+        "points removed, one point per depth pixel."),
+    "frames": (
+        "Snapshots: number of depth frames averaged per\n"
+        "pixel (median). More frames = less noise, finer\n"
+        "detail; 8 takes about half a second (default 8).\n"
+        "Live mode uses single frames."),
+    "edges": (
+        "True = remove the stray points that a depth camera\n"
+        "puts between a near and a far surface (default)."),
+    "smooth": (
+        "0 = off (default). 1 = 3x3 median of the depth:\n"
+        "removes speckles, keeps edges. Useful in live\n"
+        "mode; snapshots are already averaged."),
+    "mode": (
+        "Depth work mode of the camera by name (optional).\n"
+        "Empty = the high resolution mode if the camera\n"
+        "has one. 'info' lists the modes."),
     "cloud": "Point cloud in model units, with RGB colors.",
     "info": (
         "Status: device, resolution, point count\n"
@@ -144,19 +177,32 @@ def get_opt(name, default, cast):
 
 # ========================================================= camera
 
-def best_profile(pipeline, sensor, prefer_fmt):
-    """Highest resolution; then preferred format; then fps."""
+def best_profile(pipeline, sensor, prefer_fmt, fmt_first=False,
+                 max_area=0):
+    """Highest resolution; then preferred format; then fps.
+    prefer_fmt: one format or a list (first = best).
+    fmt_first: format before resolution."""
     plist = pipeline.get_stream_profile_list(sensor)
+    prefs = prefer_fmt if isinstance(prefer_fmt, (list, tuple)) \
+        else ([prefer_fmt] if prefer_fmt is not None else [])
     best, best_key = None, None
     for i in range(plist.get_count()):
         try:
             p = plist.get_stream_profile_by_index(i)
             p = p.as_video_stream_profile()
+            f = p.get_format()
             fmt_ok = 0
-            if prefer_fmt is not None:
-                fmt_ok = 1 if p.get_format() == prefer_fmt else 0
+            for k_, grp in enumerate(prefs):
+                grp = grp if isinstance(grp, (list, tuple)) \
+                    else [grp]
+                if f in grp:
+                    fmt_ok = len(prefs) - k_
+                    break
             area = p.get_width() * p.get_height()
-            k = (area, fmt_ok, p.get_fps())
+            if max_area and area > max_area:
+                area = -area
+            k = ((fmt_ok, area, p.get_fps()) if fmt_first
+                 else (area, fmt_ok, p.get_fps()))
         except Exception:
             continue
         if best_key is None or k > best_key:
@@ -176,7 +222,68 @@ def res_text(p):
         p.get_width(), p.get_height(), p.get_fps())
 
 
-def open_camera(full_res):
+def set_work_mode(dev, want):
+    """Depth work mode: by name, else the high resolution one.
+    -> (current name, all names)."""
+    names, cur = [], ""
+    try:
+        ml = dev.get_depth_work_mode_list()
+        names = [ml.get_depth_work_mode_by_index(i).name
+                 for i in range(ml.get_count())]
+        cur = dev.get_depth_work_mode().name
+    except Exception:
+        return cur, names
+    pick = None
+    if want:
+        for n in names:
+            if n.lower() == want.lower():
+                pick = n
+        if pick is None:
+            warn("Depth work mode '{}' not found. Modes: {}".format(
+                want, ", ".join(names)))
+    else:
+        for n in names:
+            low = n.lower().replace(" ", "")
+            if "high" in low and ("res" in low or "detail" in low
+                                  or "quality" in low):
+                pick = n
+    if pick and pick != cur:
+        try:
+            dev.set_depth_work_mode(pick)
+            time.sleep(0.5)
+            cur = dev.get_depth_work_mode().name
+        except Exception as e:
+            warn("Could not switch to '{}': {}".format(pick, e))
+    return cur, names
+
+
+def finest_depth_unit(dev):
+    """Smallest depth step the camera offers (default is often
+    1 mm, which shows as terraces on a model)."""
+    from pyorbbecsdk import OBPropertyID, OBPermissionType
+    pid = OBPropertyID.OB_PROP_DEPTH_PRECISION_LEVEL_INT
+    try:
+        if not dev.is_property_supported(
+                pid, OBPermissionType.PERMISSION_READ_WRITE):
+            return None
+        rng = dev.get_int_property_range(pid)
+        lo, hi = int(rng.min), int(rng.max)
+    except Exception:
+        return None
+    # OBDepthPrecisionLevel: 6 = 0.05, 3 = 0.1, 4 = 0.2,
+    # 2 = 0.4, 5 = 0.5, 1 = 0.8, 0 = 1 mm
+    for lvl, mm in ((3, 0.1), (4, 0.2), (2, 0.4), (5, 0.5),
+                    (1, 0.8), (6, 0.05)):
+        if lo <= lvl <= hi:
+            try:
+                dev.set_int_property(pid, lvl)
+                return mm
+            except Exception:
+                continue
+    return None
+
+
+def open_camera(full_res, quality=1, want_mode=""):
     from pyorbbecsdk import Pipeline, Config
     from pyorbbecsdk import OBSensorType, OBFormat
     from pyorbbecsdk import OBStreamType
@@ -186,8 +293,38 @@ def open_camera(full_res):
     config = Config()
     dsens = OBSensorType.DEPTH_SENSOR
     csens = OBSensorType.COLOR_SENSOR
+    dev = pipeline.get_device()
+    mode_name, modes, unit = "", [], None
+    if quality >= 1:
+        try:
+            before = dev.get_depth_work_mode().name
+        except Exception:
+            before = ""
+        mode_name, modes = set_work_mode(dev, want_mode)
+        unit = finest_depth_unit(dev)
+        try:
+            from pyorbbecsdk import OBPropertyID
+            dev.set_bool_property(
+                OBPropertyID.OB_PROP_LASER_BOOL, True)
+        except Exception:
+            pass
+        if mode_name and mode_name != before:
+            try:
+                pipeline = Pipeline(dev)   # profiles of new mode
+            except Exception:
+                pass
 
-    if full_res:
+    raw_depth = [OBFormat.Y16, OBFormat.Z16]
+    # formats read directly (equal rank), then MJPG
+    pix = [[OBFormat.RGB, OBFormat.BGR, OBFormat.YUYV],
+           OBFormat.MJPG]
+    if quality >= 1:
+        # uncompressed depth (the filters and our own maths need
+        # pixels); colour: an easy format, up to 1920 x 1080
+        dprof = best_profile(pipeline, dsens, raw_depth)
+        cprof = best_profile(pipeline, csens, pix, True,
+                             1920 * 1080)
+    elif full_res:
         dprof = best_profile(pipeline, dsens, None)
         cprof = best_profile(pipeline, csens, OBFormat.RGB)
     else:
@@ -216,7 +353,30 @@ def open_camera(full_res):
         name = "Orbbec camera"
 
     align = AlignFilter(align_to_stream=OBStreamType.COLOR_STREAM)
+    geo = None
+    if quality >= 1:
+        geo = camera_geometry(dprof, cprof)
+    dfilters = []
+    if quality >= 1:
+        try:
+            for f in dev.get_sensor(dsens).get_recommended_filters():
+                name = f.get_name().lower()
+                if "decimation" in name or "hole" in name:
+                    # lower resolution / invent points in gaps
+                    f.enable(False)
+                elif "disparity" in name:
+                    f.enable(True)        # decodes the raw stream
+                dfilters.append(f)
+        except Exception:
+            dfilters = []
     return {
+        "quality": quality,
+        "geo": geo,
+        "dfilters": dfilters,
+        "mode_name": mode_name,
+        "modes": modes,
+        "unit": unit,
+        "cformat": str(cprof.get_format()).split(".")[-1],
         "pipeline": pipeline,
         "align": align,
         "pcf": PointCloudFilter(),
@@ -306,6 +466,226 @@ def frames_to_numpy(st, frames):
     return np.ascontiguousarray(pts), colors
 
 
+# ===================================== detail mode (own geometry)
+
+def camera_geometry(dprof, cprof):
+    """Intrinsics of both cameras and depth -> colour."""
+    di = dprof.get_intrinsic()
+    ci = cprof.get_intrinsic()
+    g = {"d": (di.fx, di.fy, di.cx, di.cy, di.width, di.height),
+         "c": (ci.fx, ci.fy, ci.cx, ci.cy, ci.width, ci.height),
+         "R": np.eye(3), "t": np.zeros(3)}
+    try:
+        ex = dprof.get_extrinsic_to(cprof)
+        g["R"] = np.asarray(ex.rot, dtype=np.float64).reshape(3, 3)
+        g["t"] = np.asarray(ex.transform,
+                            dtype=np.float64).reshape(3)
+    except Exception:
+        pass
+    return g
+
+
+def depth_mm(st, frame):
+    """Depth frame -> HxW float32 in mm, 0 = no data."""
+    for f in st["dfilters"]:
+        try:
+            if f.is_enabled():
+                out = f.process(frame)
+                if out is not None:
+                    frame = out.as_depth_frame()
+        except Exception:
+            pass
+    w, h = frame.get_width(), frame.get_height()
+    raw = np.frombuffer(frame.get_data(), dtype=np.uint16)
+    if raw.size != w * h:
+        return None
+    try:
+        scale = float(frame.get_depth_scale())
+    except Exception:
+        scale = 1.0
+    return raw.reshape(h, w).astype(np.float32) * scale
+
+
+def color_rgb(frame):
+    """Colour frame -> HxWx3 uint8 RGB, or None."""
+    if frame is None:
+        return None
+    w, h = frame.get_width(), frame.get_height()
+    fmt = str(frame.get_format()).split(".")[-1]
+    b = np.frombuffer(frame.get_data(), dtype=np.uint8)
+    try:
+        if fmt in ("RGB", "BGR"):
+            im = b[:w * h * 3].reshape(h, w, 3)
+            return im[:, :, ::-1] if fmt == "BGR" else im
+        if fmt in ("RGBA", "BGRA"):
+            im = b[:w * h * 4].reshape(h, w, 4)[:, :, :3]
+            return im[:, :, ::-1] if fmt == "BGRA" else im
+        if fmt in ("YUYV", "YUY2", "UYVY"):
+            q = b[:w * h * 2].reshape(h, w // 2, 4).astype(
+                np.float32)
+            if fmt == "UYVY":
+                u, y0, v, y1 = q[..., 0], q[..., 1], q[..., 2], \
+                    q[..., 3]
+            else:
+                y0, u, y1, v = q[..., 0], q[..., 1], q[..., 2], \
+                    q[..., 3]
+            y = np.empty((h, w), np.float32)
+            y[:, 0::2], y[:, 1::2] = y0, y1
+            u = np.repeat(u, 2, axis=1) - 128.0
+            v = np.repeat(v, 2, axis=1) - 128.0
+            rgb = np.stack([y + 1.402 * v,
+                            y - 0.344 * u - 0.714 * v,
+                            y + 1.772 * u], axis=2)
+            return np.clip(rgb, 0, 255).astype(np.uint8)
+        if fmt == "MJPG":
+            return decode_jpeg(bytes(b), w, h)
+    except Exception:
+        return None
+    return None
+
+
+def decode_jpeg(data, w, h):
+    """MJPG colour via .NET (Windows); None where unavailable."""
+    try:
+        import System.IO
+        ms = System.IO.MemoryStream(System.Array[System.Byte](data))
+        bmp = sd.Bitmap(ms)
+        rect = sd.Rectangle(0, 0, bmp.Width, bmp.Height)
+        bd = bmp.LockBits(rect, sd.Imaging.ImageLockMode.ReadOnly,
+                          sd.Imaging.PixelFormat.Format24bppRgb)
+        try:
+            n = bd.Stride * bmp.Height
+            buf = ctypes.string_at(bd.Scan0.ToInt64(), n)
+        finally:
+            bmp.UnlockBits(bd)
+        a = np.frombuffer(buf, np.uint8).reshape(
+            bmp.Height, bd.Stride)[:, :bmp.Width * 3]
+        return a.reshape(bmp.Height, bmp.Width, 3)[:, :, ::-1]
+    except Exception:
+        return None
+
+
+def nan_median3(z):
+    """3x3 median that ignores missing pixels."""
+    p = np.pad(z, 1, mode="constant", constant_values=np.nan)
+    h, w = z.shape
+    stack = np.stack([p[i:i + h, j:j + w] for i in range(3)
+                      for j in range(3)])
+    with np.errstate(all="ignore"):
+        import warnings
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            m = np.nanmedian(stack, axis=0)
+    return np.where(np.isnan(z), np.nan, m)
+
+
+def edge_mask(z, rel=0.02, abs_mm=3.0):
+    """Pixels next to a jump in depth: the 'flying' points a
+    depth camera puts between a near and a far surface."""
+    lim = np.maximum(abs_mm, rel * np.nan_to_num(z))
+    bad = np.zeros(z.shape, bool)
+    for dz in (z[1:, :] - z[:-1, :], z[:, 1:] - z[:, :-1]):
+        j = np.abs(np.nan_to_num(dz, nan=0.0))
+        if dz.shape[0] < z.shape[0]:
+            bad[1:, :] |= j > lim[1:, :]
+            bad[:-1, :] |= j > lim[:-1, :]
+        else:
+            bad[:, 1:] |= j > lim[:, 1:]
+            bad[:, :-1] |= j > lim[:, :-1]
+    return bad
+
+
+def combine_depth(stack):
+    """Median per pixel over the frames that saw it; pixels seen
+    in fewer than half the frames are dropped."""
+    a = np.stack(stack).astype(np.float32)
+    a[a <= 0] = np.nan
+    if a.shape[0] == 1:
+        return a[0]
+    import warnings
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        z = np.nanmedian(a, axis=0)
+    seen = np.sum(~np.isnan(a), axis=0)
+    z[seen < (a.shape[0] + 1) // 2] = np.nan
+    return z
+
+
+def detail_cloud(st, z, rgb):
+    """Depth (mm, HxW) -> points in Rhino, colours from rgb."""
+    s = st["settings"]
+    g = st["geo"]
+    if s["smooth"]:
+        z = nan_median3(z)
+    if s["edges"]:
+        z = np.where(edge_mask(z), np.nan, z)
+    if s["near_mm"] > 0:
+        z = np.where(z < s["near_mm"], np.nan, z)
+    if s["far_mm"] > 0:
+        z = np.where(z > s["far_mm"], np.nan, z)
+    h, w = z.shape
+    fx, fy, cx, cy, dw, dh = g["d"]
+    if dw and dw != w:            # intrinsics for another size
+        k = float(w) / dw
+        fx, fy, cx, cy = fx * k, fy * k, cx * k, cy * k
+    step = s["step"]
+    vv, uu = np.mgrid[0:h:step, 0:w:step]
+    zz = z[::step, ::step]
+    ok = np.isfinite(zz) & (zz > 0)
+    zz, uu, vv = zz[ok], uu[ok], vv[ok]
+    if zz.size == 0:
+        return np.zeros((0, 3)), None
+    X = (uu - cx) / fx * zz
+    Y = (vv - cy) / fy * zz
+    P = np.column_stack([X, Y, zz]).astype(np.float64)
+    colors = None
+    if s["rgb"] and rgb is not None:
+        Pc = P @ g["R"].T + g["t"]
+        fxc, fyc, cxc, cyc, cw, ch = g["c"]
+        hh, ww = rgb.shape[:2]
+        if cw and cw != ww:
+            k = float(ww) / cw
+            fxc, fyc, cxc, cyc = fxc * k, fyc * k, cxc * k, cyc * k
+        zc = np.where(Pc[:, 2] > 1e-6, Pc[:, 2], 1e-6)
+        u = np.clip(np.rint(fxc * Pc[:, 0] / zc + cxc), 0, ww - 1)
+        v = np.clip(np.rint(fyc * Pc[:, 1] / zc + cyc), 0, hh - 1)
+        colors = rgb[v.astype(np.int64), u.astype(np.int64)]
+    # camera (x right, y down, z fwd, mm) -> Rhino
+    pts = np.empty_like(P)
+    pts[:, 0] = P[:, 0]
+    pts[:, 1] = P[:, 2]
+    pts[:, 2] = -P[:, 1]
+    pts *= s["scale"]
+    m = s["matrix"]
+    pts = pts @ m[:3, :3].T + m[:3, 3]
+    return np.ascontiguousarray(pts), colors
+
+
+def detail_step(st, frames):
+    """One frame in detail mode. Live: a cloud per frame.
+    Snapshot: collect 'frames' depth images, then one cloud."""
+    s = st["settings"]
+    d = frames.get_depth_frame()
+    if d is None:
+        return None
+    z = depth_mm(st, d)
+    if z is None:
+        raise ValueError("depth frame has no raw pixels "
+                         "(format {}); try quality 0".format(
+                             d.get_format()))
+    if s["rgb"]:
+        st["last_rgb"] = color_rgb(frames.get_color_frame())
+    if st["live"]:
+        st["acc"] = []
+        return detail_cloud(st, combine_depth([z]),
+                            st.get("last_rgb"))
+    st["acc"].append(z)
+    if len(st["acc"]) < max(1, s["frames"]):
+        return "more"
+    acc, st["acc"] = st["acc"], []
+    return detail_cloud(st, combine_depth(acc), st.get("last_rgb"))
+
+
 def grab_loop(st):
     """Background thread: keeps the camera running."""
     while st["running"]:
@@ -317,9 +697,18 @@ def grab_loop(st):
             continue
         if not (st["live"] or st["request"]):
             continue  # keep auto-exposure warm, skip work
+        if st.get("settings") is None:
+            continue
         try:
-            t0 = time.time()
-            result = frames_to_numpy(st, frames)
+            t0 = st.get("t_start") or time.time()
+            if st["quality"] >= 1:
+                result = detail_step(st, frames)
+                if isinstance(result, str):       # collecting
+                    st["t_start"] = t0
+                    continue
+                st["t_start"] = None
+            else:
+                result = frames_to_numpy(st, frames)
             if result is None:
                 continue
             with st["lock"]:
@@ -332,9 +721,13 @@ def grab_loop(st):
             st["error"] = str(e)
 
 
-def start(full_res):
-    st = dict(open_camera(full_res))
+def start(full_res, quality=1, want_mode=""):
+    st = dict(open_camera(full_res, quality, want_mode))
     st.update({
+        "acc": [],
+        "last_rgb": None,
+        "t_start": None,
+        "want_mode": want_mode,
         "running": True,
         "live": False,
         "request": False,
@@ -436,21 +829,28 @@ def model_scale():
         Rhino.UnitSystem.Millimeters, doc.ModelUnitSystem)
 
 
-def open_or_reuse(st, full_res):
+def open_or_reuse(st, full_res, quality, want_mode):
     """(Re)open the camera if needed, with fallback."""
     if st is not None:
-        if not st["running"] or st["full_res"] != full_res:
+        if (not st["running"] or st["full_res"] != full_res
+                or st["quality"] != quality
+                or st.get("want_mode", "") != want_mode):
             stop(st)
             st = None
     if st is None:
         try:
-            st = start(full_res)
+            st = start(full_res, quality, want_mode)
         except Exception as e:
-            if not full_res:
+            if quality >= 1:
+                warn("Detail mode failed ({}). Using the fast "
+                     "mode.".format(e))
+                st = start(full_res, 0)
+            elif not full_res:
                 raise
-            warn("Full resolution failed ({}). "
-                 "Using default profiles.".format(e))
-            st = start(False)
+            else:
+                warn("Full resolution failed ({}). "
+                     "Using default profiles.".format(e))
+                st = start(False, 0)
         st["thread"].start()
         sc.sticky[KEY] = st
     return st
@@ -458,8 +858,10 @@ def open_or_reuse(st, full_res):
 
 def take_snapshot(st):
     start_no = st["frame_no"]
+    st["acc"] = []
     st["request"] = True
-    t_end = time.time() + 5.0
+    n = st["settings"].get("frames", 1) if st["quality"] else 1
+    t_end = time.time() + 5.0 + 0.4 * n
     while st["frame_no"] == start_no and time.time() < t_end:
         time.sleep(0.02)
     if st["frame_no"] == start_no:
@@ -472,14 +874,33 @@ def make_info(st, cloud, live, step):
     mode = "LIVE" if live else "snapshot (press capture)"
     timing = "camera {:.0f} ms, Rhino {:.0f} ms".format(
         st.get("proc_ms", 0.0), st.get("conv_ms", 0.0))
-    return "\n".join([
+    lines = [
         "device:  {}".format(st["device"]),
         "depth:   {}".format(st["depth_res"]),
-        "color:   {}".format(st["color_res"]),
+        "color:   {} {}".format(st["color_res"],
+                                st.get("cformat", "")),
         "mode:    {}".format(mode),
         "points:  {:,}  (step {})".format(n, step),
         "timing:  {}".format(timing),
-    ])
+    ]
+    if st["quality"] >= 1:
+        s = st["settings"]
+        lines.append("quality: detail, {} frame(s), edges {}, "
+                     "smooth {}".format(
+                         1 if live else s["frames"],
+                         "removed" if s["edges"] else "kept",
+                         s["smooth"]))
+        if st.get("mode_name"):
+            lines.append("depth mode: {} (modes: {})".format(
+                st["mode_name"], ", ".join(st["modes"])))
+        if st.get("unit"):
+            lines.append("depth unit: {} mm".format(st["unit"]))
+        if s["rgb"] and st.get("last_rgb") is None:
+            lines.append("no colours: colour format {} not "
+                         "readable here".format(st["cformat"]))
+    else:
+        lines.append("quality: fast (SDK point cloud)")
+    return "\n".join(lines)
 
 
 # =========================================================== main
@@ -498,6 +919,11 @@ far = max(0.0, get_opt("far", 0.0, float))
 use_rgb = bool(get_opt("rgb", True, bool))
 rate = max(30, get_opt("rate", 200, int))
 full_res = bool(get_opt("full_res", True, bool))
+quality = min(1, max(0, get_opt("quality", 1, int)))
+n_frames = min(60, max(1, get_opt("frames", 8, int)))
+edges = bool(get_opt("edges", True, bool))
+smooth = min(1, max(0, get_opt("smooth", 0, int)))
+want_mode = str(globals().get("mode") or "").strip()
 pl = globals().get("plane", None)
 if not isinstance(pl, rg.Plane) or not pl.IsValid:
     pl = rg.Plane.WorldXY
@@ -515,7 +941,7 @@ if not run:
     info = "Camera off. Set 'run' to True to connect."
 else:
     try:
-        st = open_or_reuse(st, full_res)
+        st = open_or_reuse(st, full_res, quality, want_mode)
 
         # settings for the background thread
         scale = model_scale()
@@ -526,6 +952,9 @@ else:
             "near_mm": near / scale if near > 0 else 0.0,
             "far_mm": far / scale if far > 0 else 0.0,
             "matrix": plane_matrix(pl),
+            "frames": n_frames,
+            "edges": edges,
+            "smooth": smooth,
         }
         st["live"] = live
 

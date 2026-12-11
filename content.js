@@ -182,7 +182,7 @@ window.MURMELI = {
       text: "Imports buildings from .dxf files (swissBUILDINGS3D) as meshes. The files are read into a hidden document, so nothing is added to or deleted from your Rhino model." },
     { num: "06", tab: 1, section: "Scan", name: "Astra 2 Scan",
       icon: "06_astra2_scan.png", file: "v1.0-beta/UserObjects/MURMELI 06 Astra 2 Scan.ghuser",
-      text: "Streams a coloured point cloud from an Orbbec Astra 2 depth camera (or another camera of the Orbbec SDK v2) into Grasshopper, live or as single snapshots, e.g. to scan a sand model." },
+      text: "Streams a coloured point cloud from an Orbbec Astra 2 into Grasshopper, live or as snapshots. Snapshots use the high resolution depth mode (1600 x 1200, 0.1 mm), average several frames and remove stray points at edges." },
     { num: "02", tab: 2, section: "Colour, points", name: "swisstopo SWISSIMAGE",
       icon: "02_swissimage_colour.png", file: "v1.0-beta/UserObjects/MURMELI 02 swisstopo SWISSIMAGE.ghuser",
       text: "Colours point clouds and meshes with the swisstopo orthophoto SWISSIMAGE (or the national map), fetched for exactly the area of the geometry from the federal map service (wms.geo.admin.ch)." },

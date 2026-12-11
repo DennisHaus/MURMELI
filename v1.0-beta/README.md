@@ -65,7 +65,7 @@ source/             the code everything is built from: lib/
 | 1 Import: files | 03 | LAS / LAZ / COPC (swissSURFACE3D, also the new .copc.laz) |
 | | 04 | XYZ (swissALTI3D) |
 | | 05 | DXF (swissBUILDINGS3D) |
-| 1 Import: scan | 06 | Astra 2 Scan (live point cloud) |
+| 1 Import: scan | 06 | Astra 2 Scan: live point cloud, or detailed snapshots at 1600 x 1200 |
 | 2 Tools: colour | 02 | swisstopo SWISSIMAGE: colours clouds and meshes with the orthophoto |
 | 2 Tools: points | 08 / 09 | Point Combiner / Point Thinner |
 | | 10 | Ground Filter |
@@ -109,6 +109,20 @@ source/             the code everything is built from: lib/
 | | 65 | Export Video: films of the components as MP4, top or perspective |
 
 Within a group Grasshopper sorts the components by name.
+
+## Scanning with the Astra 2
+
+`quality` 1 (default) switches the camera to its high resolution
+depth mode (1600 x 1200 instead of 800 x 600) and its finest depth
+unit (0.1 mm instead of 1 mm, which showed as terraces on sand
+models). A snapshot averages `frames` depth images per pixel
+(median, default 8), removes the stray points a depth camera puts
+between a near and a far surface (`edges`), and builds one point
+per depth pixel, coloured from the colour image. The depth is no
+longer resampled into the colour image, which made the cloud
+sparse and its edges soft. Live mode uses single frames; use
+`step` 2 there. `quality` 0 is the previous behaviour. `info`
+shows the depth mode, the depth unit and the colour format.
 
 ## Icons
 
