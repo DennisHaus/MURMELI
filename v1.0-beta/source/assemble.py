@@ -8,22 +8,23 @@ lib = {k: R(L + k + ".py") for k in
 part = {k: R(C + k + ".py") for k in
         ("imp_common", "cont_common", "sec_common", "water_helpers",
          "zcommon", "gen_common", "tile_common", "ortho_common")}
-# The same packages in every script: the first MURMELI script that
-# runs installs all of them before any is loaded. Rhino installs a
-# missing package with pip --target --upgrade into the shared
-# environment; a package that pulls numpy in again while numpy is
-# loaded fails on Windows (locked files) and Rhino then marks the
-# whole environment as corrupted.
-PACKAGES = ["numpy", "scipy", "laspy", "lazrs", "pillow",
-            "imageio-ffmpeg"]
-REQ = "".join("# r: %s\n" % p for p in PACKAGES)
+# No '# r:' lines: MURMELI installs its packages itself (lib/boot.py,
+# once, into ~/.rhinocode/murmeli-site). The boot code goes right
+# after the docstring, before the first import of numpy.
+BOOT = R(L + "boot.py")
 
 
-def one_req(src):
-    """Drop the script's own '# r:' lines, put REQ on top."""
+def finish(src):
+    """Drop '# r:' lines, put the package boot after the
+    docstring."""
     body = "".join(l for l in src.splitlines(True)
                    if not l.startswith("# r:"))
-    return REQ + body
+    a = body.index('"""')
+    b = body.index('"""', a + 3) + 3
+    return body[:b] + "\n" + BOOT + body[b:]
+
+
+REQ = ""
 W = ["ana", "tri", "hydro", "hydro2", "water_helpers", "film"]
 D = ["tri", "edit"]
 comps = [
@@ -116,10 +117,10 @@ for name, req, h, m, deps in comps:
     src += R(C + m + ".py")
     if not src.endswith("\n"):
         src += "\n"
-    src = one_req(src)
+    src = finish(src)
     open(out + "MURMELI_%s.py" % name, "w").write(src)
 open(out + "MURMELI_06_astra2_scan.py", "w").write(
-    one_req(R(C + "astra2_standalone.py")))
+    finish(R(C + "astra2_standalone.py")))
 # 67 Astra 2 Rig: the rig file with the camera core of 06
 _a = R(C + "astra2_standalone.py")
 
@@ -132,5 +133,5 @@ def _core(tag):
 
 _rig = R(C + "astra2_rig.py").replace(
     "# @@CORE@@\n", _core("core") + "\n" + _core("core2"))
-open(out + "MURMELI_67_astra2_rig.py", "w").write(one_req(_rig))
+open(out + "MURMELI_67_astra2_rig.py", "w").write(finish(_rig))
 print(len(comps) + 2, "scripts built")

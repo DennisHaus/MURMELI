@@ -8,6 +8,18 @@ import build_uo
 PKG, TEMPLATE = sys.argv[1], sys.argv[2]
 SRC = os.path.join(PKG, "source", "comp", "installer_main.py")
 code = open(SRC).read()
+# MURMELI's own package install (no '# r:' lines), see lib/boot.py
+_boot = open(os.path.join(PKG, "source", "lib", "boot.py")).read()
+code = "".join(l for l in code.splitlines(True)
+               if not l.startswith("# r:"))
+_a = code.index('"""')
+_b = code.index('"""', _a + 3) + 3
+code = code[:_b] + "\n" + _boot + code[_b:]
+# build stamp (sortable): an older installer will not overwrite
+import time as _t
+_stamp = _t.strftime("%Y%m%d-%H%M", _t.gmtime())
+assert 'BUILD = "dev"' in code
+code = code.replace('BUILD = "dev"', 'BUILD = "%s"' % _stamp, 1)
 rows = []
 for var, sub in (("PAYLOAD", "userobjects"),
                  ("PAYLOAD_W", "userobjects_white")):

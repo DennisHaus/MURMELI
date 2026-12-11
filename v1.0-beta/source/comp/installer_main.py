@@ -41,6 +41,7 @@ import zlib
 import traceback
 
 VERSION = "1.0"
+BUILD = "dev"          # set by build_installer.py
 SUBFOLDER = "MURMELI"
 BACKUP = "MURMELI_0.x_backup"
 
@@ -240,6 +241,14 @@ def move_old(files, uo, lib):
 # install
 # ------------------------------------------------------------
 
+def comp_number(fn):
+    """'MURMELI 67 Astra 2 Rig.ghuser' -> 67 (else 0)."""
+    try:
+        return int(fn.split()[1])
+    except Exception:
+        return 0
+
+
 def installed_version(target):
     p = os.path.join(target, "MURMELI_version.txt")
     try:
@@ -299,6 +308,14 @@ def do_install(overwrite, remove_old, custom, icons=0):
     before = installed_version(target)
     if before:
         msg.append("Installed before: MURMELI " + before)
+    b_old = before.split()[-1] if before and " " in before else ""
+    if b_old and BUILD != "dev" and b_old > BUILD:
+        # an older installer (e.g. the copy in the tab) must not
+        # replace or retire a newer installation
+        msg.append("This installer (build {}) is older than the "
+                   "installed MURMELI (build {}). Nothing changed. "
+                   "Use the newest installer.".format(BUILD, b_old))
+        return False, [], [], [], [], msg
     done, kept, failed = [], [], []
     white = icons == 2 or (icons == 0 and dark_mode())
     msg.append("Icons: {} ({})".format(
@@ -323,14 +340,18 @@ def do_install(overwrite, remove_old, custom, icons=0):
     if not failed:
         with open(os.path.join(target, "MURMELI_version.txt"),
                   "w") as f:
-            f.write(VERSION + "\n")
+            f.write("{} {}\n".format(VERSION, BUILD))
     msg.append("{} written, {} up to date or kept, {} failed"
                .format(len(done), len(kept), len(failed)))
     # components of an earlier 1.x that no longer exist
     names = {fn for fn, _ in PAYLOAD}
     names.add("MURMELI 00 Installer.ghuser")
+    top = max(comp_number(fn) for fn in names)
+    # never retire a component this installer does not know of
+    # yet (a higher number): it comes from a newer installer
     stale = [os.path.join(target, fn) for fn in os.listdir(target)
-             if fn.lower().endswith(".ghuser") and fn not in names]
+             if fn.lower().endswith(".ghuser") and fn not in names
+             and comp_number(fn) <= top]
     if stale:
         bk = os.path.join(os.path.dirname(uo), BACKUP,
                           "MURMELI_previous")
@@ -383,6 +404,7 @@ try:
         info = "\n".join(info)
     else:
         info = ("Set 'install' to True to install MURMELI {} "
-                "({} components).".format(VERSION, len(PAYLOAD)))
+                "(build {}, {} components).".format(
+                    VERSION, BUILD, len(PAYLOAD)))
 except Exception:
     info = "Error:\n" + traceback.format_exc()
