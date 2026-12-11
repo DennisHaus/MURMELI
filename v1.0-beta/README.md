@@ -61,11 +61,11 @@ reinstall MURMELI's packages, delete `~/.rhinocode/murmeli-site`.
 
 ```
 MURMELI_1.0_beta_Installer.ghuser    installs everything in one step
-MURMELI_1.0_beta_Documentation.pdf   all components, A4, 11 pages
+MURMELI_1.0_beta_Documentation.pdf   all components, A4, 12 pages
 MURMELI_1.0_overview.png             all icons by tab
 icons/              one icon per component (svg, png 24 and 48,
                     black and white)
-UserObjects/        67 .ghuser files, black icons
+UserObjects/        68 .ghuser files, black icons
 UserObjects_white/  the same with white icons (dark mode)
 source/             the code everything is built from: lib/
                     (shared modules), comp/ (one file per
@@ -117,6 +117,7 @@ source/             the code everything is built from: lib/
 | | 58 | Displacement: movement vectors between two scans |
 | 3 Analysis | 40 | Legend: connect any 'legend' output, done |
 | | 66 | Chart: bars, line or area from any list, grouped by week, month, year |
+| | 68 | Gradient: colours clouds and meshes along two or more colours, min and max; recolours any analysis with its legend |
 | 4 Design: relative | 41-43 | Relative Point / Path / Area (Docofossor 'form') |
 | 4 Design: absolute | 44-46 | Absolute Point / Path / Surface (Docofossor 'level') |
 | 4 Design: texture, forms | 47-52 | Smooth, Noise, Wave, Pattern, Stamp, Drape |
@@ -143,6 +144,11 @@ sparse and its edges soft. Live mode uses single frames; use
 `step` 2 there. `quality` 0 is the previous behaviour. `info`
 shows the depth mode, the depth unit and the colour format.
 
+`orientation` sets where Astra 2 Scan looks: 1 straight down (-Z,
+default; the scan lies like a plan, top of the image = +Y, right =
++X), 2 up, 3 +X, 4 -X, 5 +Y, 6 -Y (horizontal, top of the image =
++Z). `position` is where the camera sits.
+
 With two or more cameras, use Astra 2 Rig (67). The cameras take
 turns: while one scans, the lasers of the others are off, so the
 dot patterns do not disturb each other. A good layout for two
@@ -163,6 +169,19 @@ loaded again; recalibrate after a camera moved. The table becomes
 the XY plane, Y points away from the first camera. `clouds` shows
 what each camera covers, `cell` 0.5 thins the double points where
 they overlap.
+
+## Gradients
+
+Gradient (68) colours point clouds and meshes along two or more
+colours between `minimum` and `maximum`, like Grasshopper's
+Gradient, but a point cloud stays one object (millions of points
+in a second or two). The value of a point is its height (or x, y,
+or the brightness of its colours), or a number from `values` (for
+example `values` of Deviation or Slope Analysis). To give any
+MURMELI analysis other colours, connect its mesh and its `legend`:
+the colours are read back into the numbers of the legend's range
+(within a few hundredths of the range), then painted with the new
+gradient. `bands` makes steps; `new_legend` goes to Legend (40).
 
 ## Icons
 

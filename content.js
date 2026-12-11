@@ -149,7 +149,7 @@ window.MURMELI = {
   },
 
   /*
-    MURMELI 1.0 beta: 67 Python 3 components for Rhino 8, in the
+    MURMELI 1.0 beta: 68 Python 3 components for Rhino 8, in the
     folder v1.0-beta/. Icons in ./assets/icons-1.0/ (white set for
     the dark page). "file" is the single user object to download.
   */
@@ -309,6 +309,9 @@ window.MURMELI = {
     { num: "66", tab: 3, section: "Legend and charts", name: "Chart",
       icon: "66_chart.png", file: "v1.0-beta/UserObjects/MURMELI 66 Chart.ghuser",
       text: "Charts as geometry, to sit next to plans: bars, a line or an area from any list of numbers, e.g. daily rain or runoff. Dates can be summed or averaged per week, month or year." },
+    { num: "68", tab: 3, section: "Legend and charts", name: "Gradient",
+      icon: "68_gradient.png", file: "v1.0-beta/UserObjects/MURMELI 68 Gradient.ghuser",
+      text: "Colours point clouds and meshes along two or more colours between a minimum and a maximum, without breaking the cloud into points. With an analysis legend it gives any MURMELI analysis new colours." },
     { num: "41", tab: 4, section: "Relative", name: "Relative Point",
       icon: "41_relative_point.png", file: "v1.0-beta/UserObjects/MURMELI 41 Relative Point.ghuser",
       text: "Hill or hollow at one or more points, relative to the existing terrain (Docofossor 'form'): the height h is added at the point and fades out smoothly with the given slope angle." },
@@ -389,7 +392,7 @@ window.MURMELI = {
                  caption: "Fig. 1: Method diagram, the digital-physical-digital workflow.",
                  credit: "Image credits: the authors." },
     "toolbar-1.0": { file: "murmeli-1.0-toolbar.png", natural: true, notInPaper: true,
-                 caption: "Toolbar of MURMELI 1.0 beta in Grasshopper for Rhino 8: 67 components in the tabs 0 Installer, 1 Import, 2 Tools, 3 Analysis, 4 Design and 5 Export.",
+                 caption: "Toolbar of MURMELI 1.0 beta in Grasshopper for Rhino 8: 68 components in the tabs 0 Installer, 1 Import, 2 Tools, 3 Analysis, 4 Design and 5 Export.",
                  credit: "Image: MURMELI 1.0 beta, December 2026." },
     "fig-2":   { file: "haeusler-2026-jodla11_fig2_murmeli-toolbar.png", natural: true,
                  caption: "Fig. 2: Toolbar of the Rhino Grasshopper plug-in (Murmeli 0.8, 2025).",

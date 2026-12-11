@@ -30,8 +30,9 @@ INPUTS (all Item Access)
   near      float  min. distance in model units (0 = off)
   far       float  max. distance in model units (0 = off)
   rgb       bool   include colors (default True)
-  plane     Plane  camera position in Rhino (default World XY,
-                   camera looking along +Y)
+  orientation int  where the camera looks: 1 down -Z (default),
+                   2 up +Z, 3 +X, 4 -X, 5 +Y, 6 -Y
+  position  Point3d  camera position in Rhino (default origin)
   rate      int    live refresh interval in ms (default 200)
   full_res  bool   use the highest resolution (default True)
   quality   int    0 fast (SDK point cloud), 1 detail (default)
@@ -102,10 +103,17 @@ DESCRIPTIONS = {
         "True = colored points (default).\n"
         "False = plain points, faster."
     ),
-    "plane": (
-        "Where the camera sits in Rhino.\n"
-        "Default World XY: camera at the origin,\n"
-        "looking along +Y, Z up."
+    "orientation": (
+        "Where the camera looks:\n"
+        "1 = straight down, -Z (default): a plan, top of\n"
+        "    the image = +Y, right = +X\n"
+        "2 = up, +Z\n"
+        "3 = +X, 4 = -X, 5 = +Y, 6 = -Y: horizontal,\n"
+        "    top of the image = +Z"
+    ),
+    "position": (
+        "Where the camera sits in Rhino (default origin).\n"
+        "With 1 (down) the scan lies below this point."
     ),
     "rate": (
         "Live refresh interval in milliseconds\n"
@@ -907,6 +915,24 @@ def to_cloud(pts, colors):
     return pc
 
 
+# camera views: forward, up (top of the image); right = fwd x up
+VIEWS = {1: ((0, 0, -1), (0, 1, 0)), 2: ((0, 0, 1), (0, 1, 0)),
+         3: ((1, 0, 0), (0, 0, 1)), 4: ((-1, 0, 0), (0, 0, 1)),
+         5: ((0, 1, 0), (0, 0, 1)), 6: ((0, -1, 0), (0, 0, 1))}
+
+
+def orient_matrix(k, pos):
+    """4x4 from the base frame (camera looking along +Y, Z up,
+    see cam_to_rhino) to the chosen view at 'pos'."""
+    f, u = VIEWS.get(k, VIEWS[1])
+    f, u = np.array(f, float), np.array(u, float)
+    r = np.cross(f, u)
+    m = np.eye(4)
+    m[:3, :3] = np.column_stack([r, f, u])
+    m[:3, 3] = pos
+    return m
+
+
 def plane_matrix(pl):
     x = rg.Transform.PlaneToPlane(rg.Plane.WorldXY, pl)
     return np.array([
@@ -1032,9 +1058,13 @@ n_frames = min(60, max(1, get_opt("frames", 8, int)))
 edges = bool(get_opt("edges", True, bool))
 smooth = min(1, max(0, get_opt("smooth", 0, int)))
 want_mode = str(globals().get("mode") or "").strip()
-pl = globals().get("plane", None)
-if not isinstance(pl, rg.Plane) or not pl.IsValid:
-    pl = rg.Plane.WorldXY
+orient = get_opt("orientation", 1, int)
+if orient not in VIEWS:
+    warn("orientation: 1 to 6. Using 1 (down).")
+    orient = 1
+pos = globals().get("position", None)
+pos = (pos.X, pos.Y, pos.Z) if isinstance(pos, rg.Point3d) else \
+    (0.0, 0.0, 0.0)
 
 cloud = None
 cloud_out = None
@@ -1059,7 +1089,7 @@ else:
             "scale": scale,
             "near_mm": near / scale if near > 0 else 0.0,
             "far_mm": far / scale if far > 0 else 0.0,
-            "matrix": plane_matrix(pl),
+            "matrix": orient_matrix(orient, pos),
             "frames": n_frames,
             "edges": edges,
             "smooth": smooth,

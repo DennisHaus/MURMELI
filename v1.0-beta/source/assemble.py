@@ -105,6 +105,7 @@ comps = [
  ("63_export_gcode", "", "h_gcode", "m_gcode",
   ["tri", "hydro", "slicer"]),
  ("64_export_pdf", "", "h_pdf", "m_pdf", ["tri", "edit", "hydro"]),
+ ("68_gradient", "", "h_gradient", "m_gradient", ["ana"]),
  ("65_export_video", "# r: imageio-ffmpeg\n# r: pillow\n", "h_video",
   "m_video", ["ana", "tri", "edit", "film"]),
 ]

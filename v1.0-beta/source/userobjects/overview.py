@@ -34,7 +34,7 @@ T = [
                       "60 Wetness over Time"]),
   ("Time", ["55 Traces", "56 Bands", "57 Space-Time Stack",
             "58 Displacement"]),
-  ("Legend and charts", ["40 Legend", "66 Chart"])]),
+  ("Legend and charts", ["40 Legend", "66 Chart", "68 Gradient"])]),
  ("4 Design", [
   ("Relative", ["41 Relative Point", "42 Relative Path",
                 "43 Relative Area"]),

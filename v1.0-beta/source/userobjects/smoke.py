@@ -1,3 +1,4 @@
+import os as _o; _o.environ["MURMELI_SKIP_BOOT"] = "1"
 import sys, glob, os, json, ast
 import build_uo
 from unittest.mock import MagicMock
