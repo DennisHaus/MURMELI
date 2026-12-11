@@ -1,5 +1,4 @@
 # r: numpy
-# r: pyorbbecsdk2
 """
 ORBBEC ASTRA 2 -> RGB POINT CLOUD
 Rhino 8 Grasshopper Script component (Python 3)
@@ -14,8 +13,10 @@ depth unit, several frames averaged per snapshot, stray points
 at edges removed, and the points built at full depth resolution
 and coloured from the colour image (not squeezed into it).
 
-Rhino installs numpy and pyorbbecsdk2 automatically on first run
-(see the '# r:' lines at the top).
+Rhino installs numpy on the first run (the '# r:' lines). The
+camera driver (pyorbbecsdk2) is installed by the component itself,
+once, into ~/.rhinocode/murmeli-site, without the extras it would
+pull in (open3d, opencv, pygame) and without touching numpy.
 
 -----------------------------------------------------------------
 SETUP (zoom in on the component to add/rename inputs/outputs)
@@ -176,6 +177,75 @@ def get_opt(name, default, cast):
 
 
 # >>> core (shared with the Astra 2 Rig, keep the markers)
+# ================================================ camera driver
+
+ORBBEC_PKG = "pyorbbecsdk2>=2.1,<3"
+
+
+def murmeli_site():
+    import os
+    import sys
+    d = os.path.join(os.path.expanduser("~"), ".rhinocode",
+                     "murmeli-site")
+    if d not in sys.path:
+        sys.path.insert(0, d)
+    return d
+
+
+def rhino_python():
+    """Python of Rhino 8's runtime (it has pip)."""
+    import os
+    import glob
+    base = os.path.join(os.path.expanduser("~"), ".rhinocode")
+    for pat in ("py*-rh8/python.exe", "py*-rh8/python3.*",
+                "py*-rh8/bin/python3*", "py*-rh8/python3"):
+        for f in sorted(glob.glob(os.path.join(base, pat)),
+                        reverse=True):
+            if os.path.isfile(f) and not f.endswith(".py"):
+                return f
+    return None
+
+
+def ensure_orbbec():
+    """Import pyorbbecsdk; install it on the first run.
+
+    Not through '# r: pyorbbecsdk2': that would also install
+    open3d, opencv, pygame and an older numpy into Rhino's
+    shared environment. Replacing numpy while Rhino has it loaded
+    fails on Windows, and Rhino then reports the environment as
+    corrupted for every Python 3 script."""
+    import os
+    import sys
+    import importlib
+    import subprocess
+    d = murmeli_site()
+    try:
+        import pyorbbecsdk  # noqa: F401
+        return
+    except ImportError:
+        pass
+    os.makedirs(d, exist_ok=True)
+    args = ["install", "--no-deps", "--upgrade",
+            "--disable-pip-version-check", "--target", d, ORBBEC_PKG]
+    py = rhino_python()
+    log = ""
+    if py:
+        flags = 0x08000000 if os.name == "nt" else 0  # no window
+        r = subprocess.run([py, "-m", "pip"] + args,
+                           capture_output=True, text=True,
+                           timeout=900, creationflags=flags)
+        log = (r.stdout or "") + (r.stderr or "")
+    else:
+        from pip._internal.cli.main import main as pip_main
+        pip_main(args)
+    importlib.invalidate_caches()
+    try:
+        import pyorbbecsdk  # noqa: F401
+    except ImportError as e:
+        raise ImportError("camera driver not installed: "
+                          "{} {}".format(e, log[-400:]))
+
+
 # ========================================================= camera
 
 def best_profile(pipeline, sensor, prefer_fmt, fmt_first=False,
@@ -285,6 +355,7 @@ def finest_depth_unit(dev):
 
 
 def open_camera(full_res, quality=1, want_mode="", device=None):
+    ensure_orbbec()
     from pyorbbecsdk import Pipeline, Config
     from pyorbbecsdk import OBSensorType, OBFormat
     from pyorbbecsdk import OBStreamType
@@ -1025,9 +1096,10 @@ else:
                  "raise 'rate'.")
 
     except ImportError as e:
-        error("pyorbbecsdk2 could not be loaded: {}".format(e))
-        info = ("Package missing. Check the '# r:' lines "
-                "and your internet connection.")
+        error("Camera driver could not be loaded: {}".format(e))
+        info = ("The driver installs itself on the first run into "
+                "~/.rhinocode/murmeli-site. Check the internet "
+                "connection and run again.")
     except Exception as e:
         error("Camera error: {}".format(e))
         info = ("Could not open the camera. Check the USB "

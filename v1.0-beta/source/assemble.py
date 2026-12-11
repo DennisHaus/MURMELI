@@ -8,7 +8,22 @@ lib = {k: R(L + k + ".py") for k in
 part = {k: R(C + k + ".py") for k in
         ("imp_common", "cont_common", "sec_common", "water_helpers",
          "zcommon", "gen_common", "tile_common", "ortho_common")}
-REQ = "# r: numpy\n# r: scipy\n"
+# The same packages in every script: the first MURMELI script that
+# runs installs all of them before any is loaded. Rhino installs a
+# missing package with pip --target --upgrade into the shared
+# environment; a package that pulls numpy in again while numpy is
+# loaded fails on Windows (locked files) and Rhino then marks the
+# whole environment as corrupted.
+PACKAGES = ["numpy", "scipy", "laspy", "lazrs", "pillow",
+            "imageio-ffmpeg"]
+REQ = "".join("# r: %s\n" % p for p in PACKAGES)
+
+
+def one_req(src):
+    """Drop the script's own '# r:' lines, put REQ on top."""
+    body = "".join(l for l in src.splitlines(True)
+                   if not l.startswith("# r:"))
+    return REQ + body
 W = ["ana", "tri", "hydro", "hydro2", "water_helpers", "film"]
 D = ["tri", "edit"]
 comps = [
@@ -101,9 +116,10 @@ for name, req, h, m, deps in comps:
     src += R(C + m + ".py")
     if not src.endswith("\n"):
         src += "\n"
+    src = one_req(src)
     open(out + "MURMELI_%s.py" % name, "w").write(src)
-shutil.copy(C + "astra2_standalone.py",
-            out + "MURMELI_06_astra2_scan.py")
+open(out + "MURMELI_06_astra2_scan.py", "w").write(
+    one_req(R(C + "astra2_standalone.py")))
 # 67 Astra 2 Rig: the rig file with the camera core of 06
 _a = R(C + "astra2_standalone.py")
 
@@ -116,5 +132,5 @@ def _core(tag):
 
 _rig = R(C + "astra2_rig.py").replace(
     "# @@CORE@@\n", _core("core") + "\n" + _core("core2"))
-open(out + "MURMELI_67_astra2_rig.py", "w").write(_rig)
+open(out + "MURMELI_67_astra2_rig.py", "w").write(one_req(_rig))
 print(len(comps) + 2, "scripts built")

@@ -26,18 +26,34 @@ that are already up to date are left alone; `overwrite` = False
 keeps files you changed yourself. Components that were renamed
 since an earlier 1.0 (e.g. Form Point, now Relative Point) are
 moved to `MURMELI_0.x_backup/MURMELI_previous`. Running the
-installer also installs numpy, scipy and laspy.
+installer also installs the Python packages (numpy, scipy, laspy,
+lazrs, pillow, imageio-ffmpeg).
 
 By hand: copy all files from `UserObjects/` (or
 `UserObjects_white/` for white icons in dark mode) into the Grasshopper
 User Object folder (File > Special Folders > User Object Folder)
 and restart Rhino.
 
-The first run of a component installs any Python packages still
-missing (lazrs for .laz and .copc.laz, pyorbbecsdk2 for the
-Astra 2). This takes a minute once. Components that were placed
-on a canvas before an update keep their old inputs: replace them
-with fresh ones from the tab.
+Every component asks for the same six packages, so the first one
+that runs installs all of them at once, before any is loaded. This
+takes a minute once. The Astra 2 components install the camera
+driver (pyorbbecsdk2) themselves on their first run, into
+`~/.rhinocode/murmeli-site`, without the extras it would pull in
+(open3d, opencv, pygame) and without changing numpy. Components
+that were placed on a canvas before an update keep their old
+inputs: replace them with fresh ones from the tab.
+
+If Rhino reports `Environment "default" is corrupted due to a
+possible package installation failure`: a package install failed
+halfway, usually because pip tried to replace numpy while Rhino
+had it loaded (Windows locks loaded files). Restart Rhino; it
+discards the broken environment and the first MURMELI component
+installs everything again. If the message stays, run Tools >
+Advanced > Reset Python 3 (CPython) Runtime in the Script Editor
+and restart Rhino, or close Rhino and delete the folder
+`%USERPROFILE%\.rhinocode\py39-rh8\site-envs`. Versions before
+11 December 2026 asked Rhino for pyorbbecsdk2 directly, which
+caused exactly this on Windows.
 
 ## Contents
 

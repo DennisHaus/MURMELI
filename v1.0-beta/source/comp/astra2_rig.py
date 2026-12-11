@@ -1,6 +1,5 @@
 # r: numpy
 # r: scipy
-# r: pyorbbecsdk2
 """
 ORBBEC ASTRA 2 RIG -> ONE POINT CLOUD FROM TWO OR MORE CAMERAS
 Rhino 8 Grasshopper Script component (Python 3)
@@ -180,6 +179,7 @@ def get_opt(name, default, cast):
 
 def list_cameras():
     """-> [(serial, device)] of all connected Orbbec cameras."""
+    ensure_orbbec()
     from pyorbbecsdk import Context
     ctx = Context()
     dl = ctx.query_devices()

@@ -1,6 +1,9 @@
 # r: numpy
 # r: scipy
 # r: laspy
+# r: lazrs
+# r: pillow
+# r: imageio-ffmpeg
 """
 MURMELI 0 Installer - INSTALLER
 Rhino 8 Grasshopper Script component (Python 3)
