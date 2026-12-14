@@ -399,6 +399,28 @@ def clip_poly(rings, lo, hi):
         return (p[0] < x0 - eps or p[0] > x1 + eps
                 or p[1] < y0 - eps or p[1] > y1 + eps)
 
+    # fast paths: fully inside or fully outside the box
+    A0 = np.asarray(rings[0], float)[:, :2]
+    lo0, hi0 = A0.min(0), A0.max(0)
+    if (hi0[0] < x0 or lo0[0] > x1 or hi0[1] < y0
+            or lo0[1] > y1):
+        return []
+    if (lo0[0] >= x0 and hi0[0] <= x1 and lo0[1] >= y0
+            and hi0[1] <= y1):
+        res = []
+        for k, r in enumerate(rings):
+            r = np.asarray(r, float)[:, :2]
+            if r.shape[0] < 3:
+                continue
+            if not (r[0, 0] == r[-1, 0] and r[0, 1] == r[-1, 1]):
+                r = np.vstack([r, r[:1]])
+            a = 0.5 * float(np.sum(r[:-1, 0] * r[1:, 1]
+                                   - r[1:, 0] * r[:-1, 1]))
+            if (k == 0) != (a > 0):
+                r = r[::-1]
+            if k == 0 or res:
+                res.append(r)
+        return [res] if res else []
     R = []
     for k, r in enumerate(rings):
         r = np.asarray(r, float)[:, :2]
@@ -685,46 +707,58 @@ def swisstopo(bb, log):
     want = ("building", "water", "landcover", "landuse",
             "waterway", "transportation", "landcover_pt")
     feats = []
-    nt = 0
-    for tx in range(x0, x1 + 1):
-        for ty in range(y0, y1 + 1):
-            buf = get_url(BASE_VT.format(z, tx, ty))
-            nt += 1
-            lays, ext = mvt_decode(buf, want)
-
-            def to_lv(P, tx=tx, ty=ty, ext=ext):
-                P = np.asarray(P, float)
-                n2 = 2.0 ** z
-                lon = (tx + P[:, 0] / ext) / n2 * 360.0 - 180.0
-                yy = (ty + P[:, 1] / ext) / n2
-                lat = np.degrees(np.arctan(np.sinh(
-                    math.pi * (1 - 2 * yy))))
-                E, N = wgs84_to_lv95(lon, lat)
-                return np.column_stack([E, N])
-            box = ((0.0, 0.0), (float(ext), float(ext)))
-            for lname, items in lays.items():
-                for props, typ, parts in items:
-                    if lname == "landcover_pt":
-                        if str(props.get("class")) == "tree":
-                            for P in parts:
-                                feats.append(("tree", None, None,
-                                              to_lv(P)))
-                        continue
-                    cls, wd, kind = vt_class(lname, props, typ)
-                    if cls is None:
-                        continue
-                    if typ == 3:
-                        for poly in mvt_polygons(parts):
-                            for cp in clip_poly(poly, *box):
-                                feats.append(("poly", cls, None,
-                                              [to_lv(r) for r in
-                                               cp]))
-                    elif typ == 2 and wd > 0:
+    keys = [(tx, ty) for tx in range(x0, x1 + 1)
+            for ty in range(y0, y1 + 1)]
+    # the tiles are fetched side by side (8 at a time)
+    from concurrent.futures import ThreadPoolExecutor
+    with ThreadPoolExecutor(8) as ex:
+        bufs = list(ex.map(lambda k: get_url(BASE_VT.format(
+            z, k[0], k[1])), keys))
+    nt = len(keys)
+    for (tx, ty), buf in zip(keys, bufs):
+        lays, ext = mvt_decode(buf, want)
+        box = ((0.0, 0.0), (float(ext), float(ext)))
+        pend = []                  # (type, class, extra, arrays)
+        for lname, items in lays.items():
+            for props, typ, parts in items:
+                if lname == "landcover_pt":
+                    if str(props.get("class")) == "tree":
                         for P in parts:
-                            for run in clip_line(P, *box):
-                                feats.append(("line", cls,
-                                              (wd, kind),
-                                              to_lv(run)))
+                            pend.append(("tree", None, None,
+                                         [np.asarray(P, float)]))
+                    continue
+                cls, wd, kind = vt_class(lname, props, typ)
+                if cls is None:
+                    continue
+                if typ == 3:
+                    for poly in mvt_polygons(parts):
+                        for cp in clip_poly(poly, *box):
+                            pend.append(("poly", cls, None, cp))
+                elif typ == 2 and wd > 0:
+                    for P in parts:
+                        for run in clip_line(P, *box):
+                            pend.append(("line", cls, (wd, kind),
+                                         [run]))
+        if not pend:
+            continue
+        # all coordinates of the tile to LV95 in one go
+        arrs = [a_ for _, _, _, A in pend for a_ in A]
+        P = np.vstack(arrs)
+        n2 = 2.0 ** z
+        lon = (tx + P[:, 0] / ext) / n2 * 360.0 - 180.0
+        yy = (ty + P[:, 1] / ext) / n2
+        lat = np.degrees(np.arctan(np.sinh(math.pi * (1 - 2 * yy))))
+        E, N = wgs84_to_lv95(lon, lat)
+        L = np.split(np.column_stack([E, N]),
+                     np.cumsum([a_.shape[0] for a_ in arrs])[:-1])
+        k = 0
+        for typ, cls, extra, A in pend:
+            got = L[k:k + len(A)]
+            k += len(A)
+            if typ == "poly":
+                feats.append(("poly", cls, None, got))
+            else:
+                feats.append((typ, cls, extra, got[0]))
     log.append("swisstopo base map: {} tile(s) at zoom {}".format(
         nt, z))
     return feats
@@ -847,20 +881,42 @@ def overpass_query(bb):
     return q
 
 
-def osm(bb, log):
+def overpass_get(bb):
     import json
     import urllib.parse
     data = urllib.parse.urlencode(
         {"data": overpass_query(bb)}).encode()
-    js, err = None, None
+    err = None
     for url in OVERPASS:
         try:
-            js = json.loads(get_url(url, data).decode("utf-8"))
-            break
+            return json.loads(get_url(url, data).decode("utf-8"))
         except Exception as e:
             err = e
-    if js is None:
-        raise ValueError("Overpass not reachable ({})".format(err))
+    raise ValueError("Overpass not reachable ({})".format(err))
+
+
+def osm(bb, log):
+    # large areas are asked in blocks of at most 2.5 x 2.5 km
+    # (Overpass refuses or times out on big requests)
+    nb_x = int(math.ceil((bb[2] - bb[0]) / 2500.0))
+    nb_y = int(math.ceil((bb[3] - bb[1]) / 2500.0))
+    seen, elems = set(), []
+    for i in range(nb_x):
+        for j in range(nb_y):
+            sub = (bb[0] + i * (bb[2] - bb[0]) / nb_x,
+                   bb[1] + j * (bb[3] - bb[1]) / nb_y,
+                   bb[0] + (i + 1) * (bb[2] - bb[0]) / nb_x,
+                   bb[1] + (j + 1) * (bb[3] - bb[1]) / nb_y)
+            for el in overpass_get(sub).get("elements", []):
+                key = (el.get("type"), el.get("id"))
+                if key in seen and key[1] is not None:
+                    continue
+                seen.add(key)
+                elems.append(el)
+    if nb_x * nb_y > 1:
+        log.append("OpenStreetMap asked in {} blocks".format(
+            nb_x * nb_y))
+    js = {"elements": elems}
 
     def to_lv(ll):
         A = np.array(ll, float)
@@ -970,10 +1026,38 @@ def lift(c, zfun, step, tol_):
 
 def merge(outers, holes, tol_):
     """Boolean union of the outer rings, minus the holes, so
-    tile seams and overlapping road pieces disappear.
+    tile seams and overlapping road pieces disappear. Many
+    pieces are joined block by block (about 300 per union), so
+    large areas stay fast.
     -> curves or None (then the pieces stay as they are)."""
-    if len(outers) < 2 or len(outers) > 3000:
+    if len(outers) < 2:
         return None
+    if len(outers) > 400:
+        def ctr(c):
+            b = c.GetBoundingBox(True)
+            return ((b.Min.X + b.Max.X) / 2.0,
+                    (b.Min.Y + b.Max.Y) / 2.0)
+        co = np.array([ctr(c) for c in outers])
+        ch = np.array([ctr(c) for c in holes]) if holes else \
+            np.zeros((0, 2))
+        lo, hi = co.min(0), co.max(0) + 1e-9
+        k = int(math.ceil(math.sqrt(len(outers) / 300.0)))
+        bo = np.minimum(((co - lo) / (hi - lo) * k).astype(int),
+                        k - 1)
+        bh = np.clip(((ch - lo) / (hi - lo) * k).astype(int), 0,
+                     k - 1) if ch.shape[0] else ch
+        res = []
+        for i in range(k):
+            for j in range(k):
+                so = [c for c, b in zip(outers, bo.tolist())
+                      if b == [i, j]]
+                if not so:
+                    continue
+                sh = [c for c, b in zip(holes, bh.tolist())
+                      if b == [i, j]] if ch.shape[0] else []
+                m = merge(so, sh, tol_) if len(so) > 1 else None
+                res += m if m is not None else so + sh
+        return res
     try:
         U = rg.Curve.CreateBooleanUnion(outers, tol_)
         if not U:
@@ -1506,6 +1590,12 @@ def building_meshes(lo, hi, ox, oy, s, log):
     e1, n1 = ox + hi[0] * s, oy + hi[1] * s
     tiles = stac_newest("ch.swisstopo.swissbuildings3d_2",
                         e0, n0, e1, n1)
+    if len(tiles) > 25:
+        raise ValueError(
+            "{} tiles of swissBUILDINGS3D are too many to download "
+            "and read (up to 25, about 5 x 5 km). Draw a smaller "
+            "'area' for the roof plan, or connect the buildings "
+            "to 'buildings3d'".format(len(tiles)))
     for tile, (year, it) in sorted(tiles.items()):
         href = pick_asset(it, (".dxf.zip", ".dxf"))
         if href is None:
@@ -1573,7 +1663,8 @@ def plan_contours(mesh, lo, hi, ox, oy, s, cstep, drape, z_plan,
     else:
         zg, x0, y0, cell = alti_grid(lo, hi, ox, oy, s)
         zg = soften(zg, 1.0)
-        log.append("contours from swissALTI3D (2 m)")
+        log.append("contours from swissALTI3D ({:.0f} m grid)"
+                   .format(cell * s))
     zmin, zmax = float(np.nanmin(zg)), float(np.nanmax(zg))
     if (zmax - zmin) / cstep > 1000:
         raise ValueError("'contour' {:g} gives too many lines"
@@ -1603,6 +1694,11 @@ def alti_grid(lo, hi, ox, oy, s):
     e0, n0 = ox + lo[0] * s - 10, oy + lo[1] * s - 10
     e1, n1 = ox + hi[0] * s + 10, oy + hi[1] * s + 10
     tiles = stac_newest("ch.swisstopo.swissalti3d", e0, n0, e1, n1)
+    # at most about 4 million heights: 2 m up to 4 x 4 km, then
+    # 4, 6, 8 ... m (10 x 10 km: 6 m)
+    step_m = 2.0
+    while ((e1 - e0) / step_m) * ((n1 - n0) / step_m) > 4.0e6:
+        step_m += 2.0
     arrs = []
     for tile, (year, it) in sorted(tiles.items()):
         href = pick_asset(it, ("_2_2056_5728.xyz.zip",))
@@ -1615,7 +1711,14 @@ def alti_grid(lo, hi, ox, oy, s):
                     continue
                 txt = z.read(nm).decode("ascii", "replace")
                 body = txt.split("\n", 1)[1]
-                a = np.array(body.split(), dtype=float).reshape(-1, 3)
+                a = np.fromstring(body, sep=" ").reshape(-1, 3)
+                if step_m > 2.0:
+                    # coarser grid for large areas: keep every
+                    # k-th point in both directions
+                    kk = int(round(step_m / 2.0))
+                    gi = np.rint((a[:, 0] - 1.0) / 2.0).astype(int)
+                    gj = np.rint((a[:, 1] - 1.0) / 2.0).astype(int)
+                    a = a[(gi % kk == 0) & (gj % kk == 0)]
                 a = a[(a[:, 0] >= e0) & (a[:, 0] <= e1)
                       & (a[:, 1] >= n0) & (a[:, 1] <= n1)]
                 arrs.append(a)
@@ -1623,11 +1726,11 @@ def alti_grid(lo, hi, ox, oy, s):
         raise ValueError("no swissALTI3D tiles found")
     A = np.vstack(arrs)
     gx0, gy0 = A[:, 0].min(), A[:, 1].min()
-    i = np.rint((A[:, 0] - gx0) / 2.0).astype(int)
-    j = np.rint((A[:, 1] - gy0) / 2.0).astype(int)
+    i = np.rint((A[:, 0] - gx0) / step_m).astype(int)
+    j = np.rint((A[:, 1] - gy0) / step_m).astype(int)
     zg = np.full((j.max() + 1, i.max() + 1), np.nan)
     zg[j, i] = A[:, 2]
-    return (zg / s, (gx0 - ox) / s, (gy0 - oy) / s, 2.0 / s)
+    return (zg / s, (gx0 - ox) / s, (gy0 - oy) / s, step_m / s)
 
 
 safe_run(main, "Site Plan", DESCRIPTIONS)
