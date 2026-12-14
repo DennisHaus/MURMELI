@@ -254,3 +254,97 @@ def map_key():
     return "murmeli_map_" + str(ghenv.Component.InstanceGuid)
 
 
+
+
+# ============================================== swisstopo STAC
+
+STAC_API = "https://data.geo.admin.ch/api/stac/v1/collections/"
+
+
+def get_json(url):
+    import json
+    import urllib.request
+    req = urllib.request.Request(url, headers={
+        "User-Agent": "MURMELI Grasshopper plug-in"})
+    with urllib.request.urlopen(req, timeout=60) as r:
+        return json.loads(r.read().decode("utf-8"))
+
+
+def find_items(coll, bbox):
+    url = STAC_API + coll + "/items?limit=100&bbox={:.6f},{:.6f}," \
+        "{:.6f},{:.6f}".format(*bbox)
+    items = []
+    while url:
+        data = get_json(url)
+        items += data.get("features", [])
+        url = None
+        for l in data.get("links", []):
+            if l.get("rel") == "next":
+                url = l.get("href")
+    return items
+
+
+def tile_key(item):
+    """'swisssurface3d_2021_2683-1247' -> ('2683-1247', 2021)."""
+    parts = item.get("id", "").split("_")
+    tile = parts[-1]
+    year = 0
+    for p in parts:
+        if p.isdigit() and len(p) == 4:
+            year = int(p)
+    if not year:
+        dt = item.get("properties", {}).get("datetime") or ""
+        year = int(dt[:4]) if dt[:4].isdigit() else 0
+    return tile, year
+
+
+def pick_asset(item, prefs):
+    assets = item.get("assets", {})
+    for ext in prefs:
+        for name, a in sorted(assets.items()):
+            if name.lower().endswith(ext):
+                return a.get("href")
+    return None
+
+
+
+def cache_dir():
+    """Folder for downloaded swisstopo tiles, kept between
+    sessions (temp folder)."""
+    import tempfile
+    d = os.path.join(tempfile.gettempdir(), "murmeli_cache")
+    if not os.path.isdir(d):
+        os.makedirs(d)
+    return d
+
+
+def cached_tile(href):
+    """Download a file once into the cache; -> local path."""
+    import urllib.request
+    path = os.path.join(cache_dir(), href.split("/")[-1])
+    if not os.path.exists(path):
+        req = urllib.request.Request(href, headers={
+            "User-Agent": "MURMELI Grasshopper plug-in"})
+        with urllib.request.urlopen(req, timeout=120) as r, \
+                open(path + ".part", "wb") as fh:
+            while True:
+                chunk = r.read(1 << 20)
+                if not chunk:
+                    break
+                fh.write(chunk)
+        os.replace(path + ".part", path)
+    return path
+
+
+def stac_newest(coll, e0, n0, e1, n1):
+    """Newest item of every 1 km tile of an LV95 box."""
+    lon0, lat0 = lv95_to_wgs84(e0, n0)
+    lon1, lat1 = lv95_to_wgs84(e1, n1)
+    items = find_items(coll, (min(lon0, lon1), min(lat0, lat1),
+                              max(lon0, lon1), max(lat0, lat1)))
+    newest = {}
+    for it in items:
+        tile, year = tile_key(it)
+        if tile not in newest or year > newest[tile][0]:
+            newest[tile] = (year, it)
+    return newest

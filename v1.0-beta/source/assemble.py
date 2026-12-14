@@ -79,7 +79,7 @@ comps = [
  ("39_flood", "", "h_flood", "m_flood", W),
  ("60_wetness_over_time", "", "h_wetp", "m_wetp", W),
  ("59_site_plan", "", "h_site", "m_site",
-  ["ana", "tri", "map_pick"]),
+  ["ana", "tri", "map_pick", "cont_common"]),
  ("55_traces", "", "h_traces", "m_traces", W),
  ("56_bands", "", "h_bands", "m_bands", W),
  ("57_space_time_stack", "", "h_stack", "m_stack",
@@ -108,6 +108,8 @@ comps = [
   ["tri", "hydro", "slicer"]),
  ("64_export_pdf", "", "h_pdf", "m_pdf", ["tri", "edit", "hydro"]),
  ("68_gradient", "", "h_gradient", "m_gradient", ["ana"]),
+ ("69_pattern_fill", "", "h_pattern", "m_pattern", ["tri", "edit"]),
+ ("70_symbols", "", "h_symbols", "m_symbols", []),
  ("65_export_video", "# r: imageio-ffmpeg\n# r: pillow\n", "h_video",
   "m_video", ["ana", "tri", "edit", "film"]),
 ]

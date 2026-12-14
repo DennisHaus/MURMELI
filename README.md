@@ -8,7 +8,7 @@ From swisstopo LiDAR to 3D-printed formworks, sand models and back to digital an
 **Paper:** [Hybrid Terrain Modeling (JoDLA 2026)](https://dennishaus.github.io/overview/hub.html?kind=writing&read=hybrid-terrain-modeling) · doi:[10.14627/537770039](https://doi.org/10.14627/537770039)
 **Video:** https://youtu.be/fldxn9C9Zao
 
-Current version: v1.0 beta (10 December 2026, Rhino 8, 68 components, in [`v1.0-beta/`](v1.0-beta)). For Rhino 7: v0.8 (14 April 2026). MIT license, free.
+Current version: v1.0 beta (10 December 2026, Rhino 8, 70 components, in [`v1.0-beta/`](v1.0-beta)). For Rhino 7: v0.8 (14 April 2026). MIT license, free.
 
 ![MURMELI 1.0 toolbar](assets/figures/murmeli-1.0-toolbar.png)
 
@@ -18,7 +18,7 @@ Current version: v1.0 beta (10 December 2026, Rhino 8, 68 components, in [`v1.0-
 
 | What | File |
 |---|---|
-| **Installer 1.0 beta** (Rhino 8, all 68 components in one file) | [`v1.0-beta/MURMELI_1.0_beta_Installer.ghuser`](https://github.com/DennisHaus/MURMELI/raw/main/v1.0-beta/MURMELI_1.0_beta_Installer.ghuser) |
+| **Installer 1.0 beta** (Rhino 8, all 70 components in one file) | [`v1.0-beta/MURMELI_1.0_beta_Installer.ghuser`](https://github.com/DennisHaus/MURMELI/raw/main/v1.0-beta/MURMELI_1.0_beta_Installer.ghuser) |
 | Documentation 1.0 beta (PDF, 12 pages) | [`v1.0-beta/MURMELI_1.0_beta_Documentation.pdf`](v1.0-beta/MURMELI_1.0_beta_Documentation.pdf) |
 | All 1.0 files (user objects, icons, source) | [`v1.0-beta/`](v1.0-beta) |
 | Installer 0.8 (Rhino 7 and 8) | [`Installer_Murmeli_v0.8.ghuser`](https://github.com/DennisHaus/MURMELI/raw/main/Installer_Murmeli_v0.8.ghuser) |

@@ -37,7 +37,6 @@ DESCRIPTIONS = {
     "centrelines": (
         "Centre lines of roads, paths, rail and streams\n"
         "(tree, branches in this order)."),
-    "trees": "Single trees as crown circles.",
     "browse": (
         "Connect a Button: choose the area on the swisstopo\n"
         "map in your default web browser (1 km grid shown).\n"
@@ -50,27 +49,87 @@ DESCRIPTIONS = {
         "'origin' of swisstopo Download or the imports, so\n"
         "terrain and buildings land on the plan."),
 }
-OUTPUT_NAMES = ["outlines", "names", "colors", "centrelines",
-                "trees", "area_out", "shift", "info"]
-# drawing order, bottom to top: name, colour
+LAYER_DESC = {
+    "buildings": "Buildings (footprints).",
+    "roof_lines": (
+        "Roof lines (ridges, hips, valleys, eaves) when\n"
+        "'roof_plan' is True."),
+    "paths": "Paths and tracks.",
+    "trees": "Single trees as crown circles.",
+    "rail": "Railway lines.",
+    "roads": "Roads and squares.",
+    "shrubs": "Shrubs and bushes.",
+    "rivers": "Rivers and streams (at their width).",
+    "lakes": "Lakes and ponds.",
+    "forest": "Forest.",
+    "glacier": "Glacier.",
+    "rock": "Rock and scree.",
+    "wetland": "Wetland.",
+    "orchards": "Orchards and vineyards.",
+    "gardens": "Gardens, parks and sports grounds.",
+    "meadow": "Meadow and grass.",
+    "field": "Fields (farmland).",
+    "other": (
+        "Everything no other layer covers (squares, yards,\n"
+        "unmapped ground): fills the empty space, drawn at\n"
+        "the bottom."),
+    "contours": "Contour lines (minor) when 'contour' is set.",
+    "contour_majors": "Every 5th contour line.",
+}
+for _k, _v in LAYER_DESC.items():
+    if _k not in ("roof_lines", "contours", "contour_majors"):
+        LAYER_DESC[_k] = _v + (
+            "\nOutlines, or flat surfaces when 'fill' is True.")
+DESCRIPTIONS.update(LAYER_DESC)
+DESCRIPTIONS.update({
+    "roof_plan": (
+        "False = figure-ground plan (Schwarzplan): buildings\n"
+        "as black areas (default).\n"
+        "True = roof plan (Dachaufsicht): light roofs with\n"
+        "their roof lines (ridges, hips, valleys, eaves) from\n"
+        "swissBUILDINGS3D, downloaded once per 1 km tile\n"
+        "(can be large in towns), or from 'buildings3d'."),
+    "buildings3d": (
+        "3D buildings (optional, List Access), e.g. from\n"
+        "Import DXF of swissBUILDINGS3D, in the model. Used\n"
+        "for the roof lines instead of a download."),
+    "fill": (
+        "True = every layer as flat surfaces (with holes)\n"
+        "instead of outlines, e.g. for Custom Preview or\n"
+        "Pattern Fill. Default False."),
+    "contour": (
+        "Contour interval in model units (0 = none, default).\n"
+        "From the terrain if one is connected, otherwise from\n"
+        "swissALTI3D (2 m grid, downloaded once per tile)."),
+})
+OUTPUT_NAMES = ["buildings", "roof_lines", "paths", "trees",
+                "rail", "roads", "shrubs", "rivers", "lakes",
+                "forest", "glacier", "rock", "wetland", "orchards",
+                "gardens", "meadow", "field", "other", "contours",
+                "contour_majors", "outlines", "names", "colors",
+                "centrelines", "area_out", "shift", "info"]
+# drawing order, bottom to top: name, colour, output
 CLASSES = [
-    ("Field", (240, 232, 206)),
-    ("Meadow", (224, 232, 202)),
-    ("Gardens and parks", (206, 224, 184)),
-    ("Orchards and vineyards", (216, 222, 176)),
-    ("Wetland", (202, 222, 214)),
-    ("Rock and scree", (216, 212, 206)),
-    ("Glacier", (234, 242, 248)),
-    ("Shrubs", (172, 194, 152)),
-    ("Forest", (128, 156, 118)),
-    ("Water", (156, 192, 222)),
-    ("Paths and tracks", (238, 232, 220)),
-    ("Roads and squares", (218, 212, 202)),
-    ("Rail", (150, 146, 140)),
-    ("Buildings", (62, 62, 66)),
+    ("Other", (238, 235, 228), "other"),
+    ("Field", (240, 232, 206), "field"),
+    ("Meadow", (224, 232, 202), "meadow"),
+    ("Gardens and parks", (206, 224, 184), "gardens"),
+    ("Orchards and vineyards", (216, 222, 176), "orchards"),
+    ("Wetland", (202, 222, 214), "wetland"),
+    ("Rock and scree", (216, 212, 206), "rock"),
+    ("Glacier", (234, 242, 248), "glacier"),
+    ("Forest", (128, 156, 118), "forest"),
+    ("Lakes and ponds", (156, 192, 222), "lakes"),
+    ("Rivers and streams", (140, 182, 216), "rivers"),
+    ("Shrubs", (172, 194, 152), "shrubs"),
+    ("Roads and squares", (218, 212, 202), "roads"),
+    ("Rail", (150, 146, 140), "rail"),
+    ("Paths and tracks", (238, 232, 220), "paths"),
+    ("Buildings", (40, 40, 42), "buildings"),
 ]
-CI = {n: k for k, (n, _) in enumerate(CLASSES)}
-TREES = ("Trees", (98, 128, 90))
+TREES_AFTER = "Rail"           # trees are drawn above the rail
+ROOF_FILL = (236, 234, 230)    # Dachaufsicht: light roofs
+CI = {n: k for k, (n, _, _) in enumerate(CLASSES)}
 LINE_KINDS = ["Roads", "Paths", "Rail", "Streams"]
 BASE_VT = ("https://vectortiles.geo.admin.ch/tiles/"
            "ch.swisstopo.base.vt/v1.0.0/{}/{}/{}.pbf")
@@ -311,35 +370,160 @@ def mvt_polygons(parts):
 
 # ===================================================== clipping
 
-def clip_ring(P, lo, hi):
-    """Sutherland-Hodgman against a box -> closed ring or None."""
-    P = [tuple(p) for p in P]
-    if len(P) > 1 and P[0] == P[-1]:
-        P = P[:-1]
-    for ax, lim, keep_lo in ((0, lo[0], True), (0, hi[0], False),
-                             (1, lo[1], True), (1, hi[1], False)):
-        if not P:
-            return None
-        Q = []
-        for k in range(len(P)):
-            a, b = P[k - 1], P[k]
-            ina = a[ax] >= lim if keep_lo else a[ax] <= lim
-            inb = b[ax] >= lim if keep_lo else b[ax] <= lim
-            if inb:
-                if not ina:
-                    Q.append(cut(a, b, ax, lim))
-                Q.append(b)
-            elif ina:
-                Q.append(cut(a, b, ax, lim))
-        P = Q
-    if len(P) < 3:
-        return None
-    return np.array(P + [P[0]], float)
+def clip_poly(rings, lo, hi):
+    """Polygon (outer ring, holes...) cut to a box, walking
+    along the box edge between the pieces, so no zero-width
+    bridges appear (Sutherland-Hodgman made those for concave
+    shapes like lake shores). -> list of [outer, holes...]."""
+    x0, y0 = float(lo[0]), float(lo[1])
+    x1, y1 = float(hi[0]), float(hi[1])
+    W, H = x1 - x0, y1 - y0
+    if W <= 0 or H <= 0:
+        return []
+    per = 2.0 * (W + H)
+    eps = 1e-9 * max(W, H)
+
+    def s_of(p):
+        x, y = p
+        d = [abs(y - y0), abs(x - x1), abs(y - y1), abs(x - x0)]
+        k = int(np.argmin(d))
+        if k == 0:
+            return x - x0
+        if k == 1:
+            return W + (y - y0)
+        if k == 2:
+            return W + H + (x1 - x)
+        return 2 * W + H + (y1 - y)
+
+    def outside(p):
+        return (p[0] < x0 - eps or p[0] > x1 + eps
+                or p[1] < y0 - eps or p[1] > y1 + eps)
+
+    R = []
+    for k, r in enumerate(rings):
+        r = np.asarray(r, float)[:, :2]
+        if r.shape[0] > 1 and np.allclose(r[0], r[-1]):
+            r = r[:-1]
+        if r.shape[0] < 3:
+            continue
+        a = 0.5 * float(np.sum(r[:, 0] * np.roll(r[:, 1], -1)
+                               - np.roll(r[:, 0], -1) * r[:, 1]))
+        if (k == 0) != (a > 0):
+            r = r[::-1]
+        R.append(r)
+    if not R:
+        return []
+    whole, chains = [], []
+    for r in R:
+        n = r.shape[0]
+        out_idx = [i for i in range(n) if outside(r[i])]
+        if not out_idx:
+            whole.append(r)
+            continue
+        st = out_idx[0]
+        cur = None
+        for m in range(n):
+            a = r[(st + m) % n]
+            b = r[(st + m + 1) % n]
+            d = b - a
+            t0, t1, ok = 0.0, 1.0, True
+            for p_, q_ in ((-d[0], a[0] - x0), (d[0], x1 - a[0]),
+                           (-d[1], a[1] - y0), (d[1], y1 - a[1])):
+                if abs(p_) < 1e-15:
+                    if q_ < 0:
+                        ok = False
+                        break
+                    continue
+                t = q_ / p_
+                if p_ < 0:
+                    t0 = max(t0, t)
+                else:
+                    t1 = min(t1, t)
+                if t0 > t1:
+                    ok = False
+                    break
+            if not ok:
+                continue
+            A, B = a + t0 * d, a + t1 * d
+            if cur is None:
+                cur = [A]
+            if np.hypot(*(B - cur[-1])) > eps or len(cur) == 1:
+                cur.append(B)
+            if t1 < 1.0 - 1e-12:
+                P = np.array(cur)
+                if P.shape[0] >= 2 and np.hypot(
+                        *(P[-1] - P[0])) + float(np.sum(np.hypot(
+                            *np.diff(P, axis=0).T))) > 10 * eps:
+                    chains.append(P)
+                cur = None
+    res = list(whole)
+    if not chains:
+        # no crossing: the box edge is either inside the polygon
+        # or not (rings inside the box never touch the edge)
+        c = np.array([x0 + 1e-6 * W, y0 + 1e-6 * H])
+        ins = False
+        for r in R:
+            ins ^= _pip(c, r)
+        if ins:
+            res.append(np.array([[x0, y0], [x1, y0], [x1, y1],
+                                 [x0, y1]]))
+    else:
+        sin = [s_of(c[0]) for c in chains]
+        sout = [s_of(c[-1]) for c in chains]
+        corners = [(0.0, (x0, y0)), (W, (x1, y0)),
+                   (W + H, (x1, y1)), (2 * W + H, (x0, y1))]
+        used = [False] * len(chains)
+        for k0 in range(len(chains)):
+            if used[k0]:
+                continue
+            ring = []
+            k = k0
+            for _ in range(len(chains) + 1):
+                used[k] = True
+                ring.append(chains[k])
+                so = sout[k]
+                # next entry going counter-clockwise along the box
+                best, bd = None, None
+                for j in range(len(chains)):
+                    if used[j] and j != k0:
+                        continue
+                    dd = (sin[j] - so) % per
+                    if bd is None or dd < bd:
+                        best, bd = j, dd
+                ring.append(np.array([p for s_, p in sorted(
+                    ((s_ - so) % per, p) for s_, p in corners)
+                    if 0 < s_ < bd], float).reshape(-1, 2))
+                if best is None or best == k0:
+                    break
+                k = best
+            P = np.vstack([q for q in ring if q.shape[0]])
+            if P.shape[0] >= 3:
+                res.append(P)
+    # outers (counter-clockwise) and the holes inside them
+    outers, holes = [], []
+    for r in res:
+        a = 0.5 * float(np.sum(r[:, 0] * np.roll(r[:, 1], -1)
+                               - np.roll(r[:, 0], -1) * r[:, 1]))
+        if abs(a) < (eps * 10) ** 2:
+            continue
+        (outers if a > 0 else holes).append(r)
+    polys = [[o] for o in outers]
+    for h in holes:
+        for p in polys:
+            if _pip(h.mean(0), p[0]) or _pip(h[0], p[0]):
+                p.append(h)
+                break
+    return [[np.vstack([r, r[:1]]) for r in p] for p in polys]
 
 
-def cut(a, b, ax, lim):
-    t = (lim - a[ax]) / (b[ax] - a[ax])
-    return (a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1]))
+def _pip(p, r):
+    x, y = p
+    xs, ys = r[:, 0], r[:, 1]
+    xn, yn = np.roll(xs, -1), np.roll(ys, -1)
+    c = ((ys > y) != (yn > y)) & (
+        x < (xn - xs) * (y - ys) / np.where(yn != ys, yn - ys, 1e-30)
+        + xs)
+    return bool(np.count_nonzero(c) % 2)
 
 
 def clip_line(P, lo, hi):
@@ -423,7 +607,9 @@ def vt_class(layer, p, typ):
     if layer == "building":
         return (None if c == "underground" else "Buildings"), 0, None
     if layer == "water":
-        return "Water", 0, None
+        if c in ("river", "canal", "stream"):
+            return "Rivers and streams", 0, None
+        return "Lakes and ponds", 0, None
     if layer == "landcover":
         if sc_ in ("park", "allotments", "golf_course"):
             return "Gardens and parks", 0, None
@@ -452,7 +638,7 @@ def vt_class(layer, p, typ):
             wd = float(wd)
         except (TypeError, ValueError):
             wd = STREAM_W.get(c, 1.5)
-        return "Water", max(wd, 0.5), "Streams"
+        return "Rivers and streams", max(wd, 0.5), "Streams"
     if layer == "transportation":
         if c.endswith("_construction") or c.startswith("mask"):
             return None, 0, None
@@ -529,13 +715,10 @@ def swisstopo(bb, log):
                         continue
                     if typ == 3:
                         for poly in mvt_polygons(parts):
-                            rings = [clip_ring(r, *box)
-                                     for r in poly]
-                            if rings[0] is None:
-                                continue
-                            rings = [to_lv(r) for r in rings
-                                     if r is not None]
-                            feats.append(("poly", cls, None, rings))
+                            for cp in clip_poly(poly, *box):
+                                feats.append(("poly", cls, None,
+                                              [to_lv(r) for r in
+                                               cp]))
                     elif typ == 2 and wd > 0:
                         for P in parts:
                             for run in clip_line(P, *box):
@@ -581,9 +764,12 @@ def osm_class(t, area):
             return "Rock and scree", 0, None
         if na == "glacier":
             return "Glacier", 0, None
-        if na == "water" or lu in ("basin", "reservoir") or \
-                t.get("waterway") == "riverbank":
-            return "Water", 0, None
+        if t.get("waterway") == "riverbank" or (
+                na == "water" and t.get("water") in (
+                    "river", "canal", "stream", "oxbow")):
+            return "Rivers and streams", 0, None
+        if na == "water" or lu in ("basin", "reservoir"):
+            return "Lakes and ponds", 0, None
         if t.get("amenity") == "parking" or \
                 t.get("area:highway") or (
                     t.get("highway") and t.get("area") == "yes"):
@@ -598,7 +784,7 @@ def osm_class(t, area):
         pass
     ww = t.get("waterway")
     if ww in STREAM_W:
-        return "Water", wd or STREAM_W[ww], "Streams"
+        return "Rivers and streams", wd or STREAM_W[ww], "Streams"
     rw = t.get("railway")
     if rw in ("rail", "narrow_gauge", "light_rail"):
         return "Rail", 4.0, "Rail"
@@ -804,8 +990,10 @@ def merge(outers, holes, tol_):
         return None
 
 
-def bake_all(groups, trees, parent):
-    """Layers with colours, outlines and solid hatches."""
+def bake_all(groups, parent):
+    """One layer per group, bottom to top, with outlines and
+    solid hatches (baked in drawing order, so the upper layers
+    lie on top)."""
     doc_ = Rhino.RhinoDoc.ActiveDoc
     if doc_ is None:
         raise ValueError("no Rhino document")
@@ -826,19 +1014,24 @@ def bake_all(groups, trees, parent):
     hidx = hp.Index if hp is not None else 0
     t_ = doc_.ModelAbsoluteTolerance
     n = 0
-    for (name, rgb), crvs, units in groups + [
-            (TREES, trees, [[c] for c in trees])]:
-        if not crvs:
+    for gr in groups:
+        if not gr["crvs"] and not gr.get("lines"):
             continue
-        li = layer_(name, rgb, top)
+        li = layer_(gr["name"], gr["fill"], top)
         at = Rhino.DocObjects.ObjectAttributes()
         at.LayerIndex = li
-        for c in crvs:
-            doc_.Objects.AddCurve(c, at)
-            n += 1
-        for u in units:
+        for u in gr["units"]:
             for h in rg.Hatch.Create(u, hidx, 0.0, 1.0, t_) or []:
                 doc_.Objects.AddHatch(h, at)
+        al = Rhino.DocObjects.ObjectAttributes()
+        al.LayerIndex = li
+        if gr.get("line") is not None:
+            al.ColorSource = Rhino.DocObjects.ObjectColorSource \
+                .ColorFromObject
+            al.ObjectColor = sd.Color.FromArgb(*gr["line"])
+        for c in gr["crvs"] + gr.get("lines", []):
+            doc_.Objects.AddCurve(c, al)
+            n += 1
     doc_.Views.Redraw()
     return n
 
@@ -943,13 +1136,11 @@ def main():
     else:
         log.append("map data from the cache")
     # ---- to model units, clipped to the box
-    box = (lo, hi)
-
     def mod(P):
         P = np.asarray(P, float)
         return np.column_stack([(P[:, 0] - ox) / s,
                                 (P[:, 1] - oy) / s])
-    polys = {n: [] for n, _ in CLASSES}
+    polys = {n: [] for n, _, _ in CLASSES}
     cl = {k: [] for k in LINE_KINDS}
     pts = []
     crown = max(0.5, get_opt("crown", 6.0, float))
@@ -959,27 +1150,32 @@ def main():
             if lo[0] <= p[0] <= hi[0] and lo[1] <= p[1] <= hi[1]:
                 pts.append((p, (extra or crown) / 2.0 / s))
         elif typ == "poly":
-            rings = [clip_ring(mod(r), *box) for r in geo]
-            if rings[0] is None:
-                continue
-            polys[cls].append([r for r in rings if r is not None])
+            if cls not in polys:
+                cls = old_class(cls)
+            polys[cls] += clip_poly([mod(r) for r in geo], lo, hi)
         else:
             wd, kind = extra
-            for run in clip_line(mod(geo), *box):
+            if cls not in polys:
+                cls = old_class(cls)
+            for run in clip_line(mod(geo), lo, hi):
                 cl[kind].append(run)
                 b_ = band(run, wd / s)
                 if b_ is not None:
-                    r_ = clip_ring(b_, *box)
-                    if r_ is not None:
-                        polys[cls].append([r_])
+                    polys[cls] += clip_poly([b_], lo, hi)
+    # ---- 'Other': everything no layer covers
+    polys["Other"] = rest_polys(polys, lo, hi)
     # ---- heights
     zfun = None
     step = 2.0 / s
+    fill = get_opt("fill", False, bool)
+    drape = get_opt("drape", False, bool) and not fill
+    if fill and get_opt("drape", False, bool):
+        remark("'fill' gives flat surfaces; 'drape' is ignored.")
     if mesh is not None:
         V, T = mesh_tris(mesh)
         idx = TriIndex(V, T)
         zmin = float(V[:, 2].min())
-        if get_opt("drape", False, bool):
+        if drape:
             def zfun(P):
                 z = idx.height_at(P)
                 return np.where(np.isnan(z), zmin, z) + 0.05 / s
@@ -987,31 +1183,48 @@ def main():
             def zfun(P):
                 return np.full(P.shape[0], zmin)
             step = 1e9
+    z_plan = float(zfun(np.zeros((1, 2)))[0]) if (
+        zfun is not None and not drape) else 0.0
+    roof_plan = get_opt("roof_plan", False, bool)
     t_ = tol()
     groups, names, cols, branches = [], [], [], []
     stat = []
-    for name, rgb in CLASSES:
+    per_out = {}
+    for name, rgb, oname in CLASSES:
         pl = polys[name]
-        # merge flat (Boolean needs planar curves), then lift
         flat_o = [to_curve(p[0], None, step) for p in pl]
         flat_h = [to_curve(h, None, step) for p in pl
                   for h in p[1:]]
         m = merge(flat_o, flat_h, t_) if pl else None
         if m is not None:
+            flat = m
             crvs = [lift(c, zfun, step, t_) for c in m]
             units = [crvs]
         else:
+            flat = flat_o + flat_h
             crvs, units = [], []
             for p in pl:
                 u = [to_curve(r, zfun, step) for r in p]
                 crvs += u
                 units.append(u)
-        groups.append(((name, rgb), crvs, units))
+        fill_rgb, line_rgb = rgb, None
+        if name == "Buildings":
+            if roof_plan:
+                fill_rgb, line_rgb = ROOF_FILL, (40, 40, 42)
+            else:
+                fill_rgb = (0, 0, 0)
+        groups.append({"name": name, "fill": fill_rgb,
+                       "line": line_rgb, "crvs": crvs,
+                       "units": units})
         names.append(name)
-        cols.append(sd.Color.FromArgb(*rgb))
+        cols.append(sd.Color.FromArgb(*fill_rgb))
         branches.append(crvs)
-        if crvs:
+        per_out[oname] = planar(flat, z_plan, t_) if fill else crvs
+        if crvs and name != "Other":
             stat.append("{} {}".format(name, len(pl)))
+        if name == TREES_AFTER:
+            groups.append(None)          # trees go here
+    # ---- single trees
     trees = []
     a = np.linspace(0, 2 * math.pi, 33)
     for p, r in pts:
@@ -1019,19 +1232,49 @@ def main():
                              p[1] + r * np.sin(a)])
         trees.append(to_curve(P, zfun, 1e9 if zfun is None
                               else step))
+    k = groups.index(None)
+    groups[k] = {"name": "Trees", "fill": (98, 128, 90),
+                 "line": None, "crvs": trees,
+                 "units": [[c] for c in trees]}
+    per_out["trees"] = planar(trees, z_plan, t_) if fill else trees
+    # ---- roof lines (Dachaufsicht)
+    roofs = []
+    if roof_plan:
+        try:
+            roofs = roof_lines(lo, hi, ox, oy, s, zfun, step, log)
+        except Exception as e:
+            warn("No roof lines: {}".format(e))
+        gb = [g_ for g_ in groups if g_["name"] == "Buildings"][0]
+        gb["lines"] = roofs
+    per_out["roof_lines"] = roofs
+    # ---- contour lines
+    cstep = get_opt("contour", 0.0, float)
+    cmin, cmaj = [], []
+    if cstep > 0:
+        try:
+            cmin, cmaj = plan_contours(mesh, lo, hi, ox, oy, s,
+                                       cstep, drape, z_plan, log)
+        except Exception as e:
+            warn("No contour lines: {}".format(e))
+        groups.insert(0, {"name": "Contours", "fill": (150, 120, 90),
+                          "line": None, "crvs": [],
+                          "units": [], "lines": cmin + cmaj})
+    per_out["contours"] = cmin
+    per_out["contour_majors"] = cmaj
+    for k_, v in per_out.items():
+        out[k_] = v
     out["outlines"] = tree_of(branches)
     out["names"] = names
     out["colors"] = cols
     out["centrelines"] = tree_of([[to_curve(P, zfun, step)
                                    for P in cl[k]]
                                   for k in LINE_KINDS])
-    out["trees"] = trees
     lines = []
     if get_opt("bake", False, bool):
         parent = str(globals().get("layer") or "").strip() or \
             "Site plan"
         try:
-            nb = bake_all(groups, trees, parent)
+            nb = bake_all(groups, parent)
             lines.append("baked {} curves into '{}'".format(
                 nb, parent))
         except Exception as e:
@@ -1040,9 +1283,351 @@ def main():
         log + ["area {:.0f} x {:.0f} m".format(
             bb[2] - bb[0], bb[3] - bb[1]),
             ", ".join(stat) or "no features in the area",
-            "{} single trees".format(len(trees))] + lines +
+            "{} single trees".format(len(trees)),
+            "buildings: " + (
+                "roof plan (Dachaufsicht), {} roof lines".format(
+                    len(roofs)) if roof_plan else
+                "figure-ground (Schwarzplan)")]
+        + (["{} contour lines".format(len(cmin) + len(cmaj))]
+           if cstep > 0 else []) + lines +
         ["time: {:.1f} s".format(time.time() - T0)])
     return out
+
+
+def old_class(cls):
+    """Cached data from an older version: 'Water' -> lakes."""
+    return "Lakes and ponds" if cls == "Water" else "Other"
+
+
+def planar(crvs, z, tol_):
+    """Closed curves -> flat surfaces (holes become holes)."""
+    if not crvs:
+        return []
+    try:
+        xf = rg.Transform.PlanarProjection(
+            rg.Plane(rg.Point3d(0, 0, z), rg.Vector3d.ZAxis))
+        flat = []
+        for c in crvs:
+            d = c.DuplicateCurve()
+            d.Transform(xf)
+            flat.append(d)
+        b = rg.Brep.CreatePlanarBreps(flat, tol_)
+        return list(b) if b else []
+    except Exception:
+        return []
+
+
+def rest_polys(polys, lo, hi):
+    """The parts of the box no layer covers, as polygons, one
+    raster cell wider so they slip under their neighbours (the
+    'Other' layer is drawn first, at the bottom)."""
+    w, d = hi[0] - lo[0], hi[1] - lo[1]
+    if w <= 0 or d <= 0:
+        return []
+    cell = max(w, d) / 1500.0
+    cell = max(cell, math.sqrt(w * d / 2.0e6))
+    nx = int(math.ceil(w / cell))
+    ny = int(math.ceil(d / cell))
+    xs = lo[0] + (np.arange(nx) + 0.5) * cell
+    ys = lo[1] + (np.arange(ny) + 0.5) * cell
+    cov = np.zeros((ny, nx), dtype=bool)
+    for name, pl in polys.items():
+        if name == "Other":
+            continue
+        for p in pl:
+            P = p[0]
+            i0 = max(0, int((P[:, 0].min() - lo[0]) / cell))
+            i1 = min(nx, int((P[:, 0].max() - lo[0]) / cell) + 2)
+            j0 = max(0, int((P[:, 1].min() - lo[1]) / cell))
+            j1 = min(ny, int((P[:, 1].max() - lo[1]) / cell) + 2)
+            if i1 <= i0 or j1 <= j0:
+                continue
+            X, Y = np.meshgrid(xs[i0:i1], ys[j0:j1])
+            xy = np.column_stack([X.ravel(), Y.ravel()])
+            ins = np.zeros(xy.shape[0], dtype=bool)
+            for r in p:
+                ins ^= in_poly(xy, r)
+            cov[j0:j1, i0:i1] |= ins.reshape(j1 - j0, i1 - i0)
+    rest = ndimage.binary_dilation(~cov, iterations=1)
+    if not rest.any():
+        return []
+    rings = []
+    for loop in boundary_loops(rest):
+        loop = reduce_loop(loop)
+        P = np.array([[min(lo[0] + ci * cell, hi[0]),
+                       min(lo[1] + cj * cell, hi[1])]
+                      for cj, ci in loop])
+        if P.shape[0] >= 4:
+            rings.append(P)
+    if not rings:
+        return []
+    # outers and holes by nesting (the loops' direction is not
+    # reliable): a test point on the middle of a ring's first
+    # edge never lies on another ring
+    mids = [0.5 * (r[0] + r[1]) for r in rings]
+    bl = np.array([r.min(0) for r in rings])
+    bh = np.array([r.max(0) for r in rings])
+    inside_of = []
+    for k in range(len(rings)):
+        m_ = mids[k]
+        cand = np.flatnonzero(np.all((bl <= m_) & (bh >= m_),
+                                     axis=1))
+        inside_of.append([q for q in cand.tolist() if q != k and
+                          _pip(m_, rings[q])])
+    res, idx = [], {}
+    for k, r in enumerate(rings):
+        if len(inside_of[k]) % 2 == 0:
+            idx[k] = len(res)
+            res.append([r])
+    for k, r in enumerate(rings):
+        if len(inside_of[k]) % 2 == 1:
+            par = [q for q in inside_of[k] if q in idx and
+                   len(inside_of[q]) == len(inside_of[k]) - 1]
+            if par:
+                res[idx[par[0]]].append(r)
+    return res
+
+
+# ================================================= roof lines
+
+def read_dxf(path):
+    """Geometry of a DXF, read into a hidden document (m)."""
+    tmp = Rhino.RhinoDoc.CreateHeadless(None)
+    try:
+        tmp.ModelUnitSystem = Rhino.UnitSystem.Meters
+        if not tmp.Import(path):
+            raise IOError("import failed")
+        return [o.Geometry.Duplicate() for o in tmp.Objects
+                if o.Geometry is not None]
+    finally:
+        tmp.Dispose()
+
+
+def roof_edges(V, T, weld, angle=10.0):
+    """Roof lines of building meshes: the edges where two roof
+    faces meet at an angle (ridge, hip, valley) and the edges
+    of the roof (eaves). Flat diagonals are left out.
+    -> (k, 2, 2) segments in plan."""
+    key = np.round(V / weld).astype(np.int64)
+    _, first, inv = np.unique(key, axis=0, return_index=True,
+                              return_inverse=True)
+    inv = inv.ravel()
+    Vw = V[first]
+    T = inv[T]
+    ok = (T[:, 0] != T[:, 1]) & (T[:, 1] != T[:, 2]) & \
+        (T[:, 0] != T[:, 2])
+    T = T[ok]
+    a, b, c = Vw[T[:, 0]], Vw[T[:, 1]], Vw[T[:, 2]]
+    n = np.cross(b - a, c - a)
+    ln = np.linalg.norm(n, axis=1)
+    good = ln > 1e-12
+    n = n / np.maximum(ln, 1e-12)[:, None]
+    # roof: faces that look upwards (walls are vertical,
+    # floors look down)
+    roof = good & (n[:, 2] > 0.17)
+    T, n = T[roof], n[roof]
+    if T.shape[0] == 0:
+        return np.zeros((0, 2, 2))
+    E = np.vstack([T[:, [0, 1]], T[:, [1, 2]], T[:, [2, 0]]])
+    F = np.tile(np.arange(T.shape[0]), 3)
+    E = np.sort(E, axis=1)
+    u, ei, cnt = np.unique(E, axis=0, return_inverse=True,
+                           return_counts=True)
+    ei = ei.ravel()
+    o = np.argsort(ei, kind="stable")
+    ei_s, F_s = ei[o], F[o]
+    start = np.r_[0, np.cumsum(cnt)[:-1]]
+    draw = cnt != 2
+    two = np.flatnonzero(cnt == 2)
+    f1 = F_s[start[two]]
+    f2 = F_s[start[two] + 1]
+    cosang = np.sum(n[f1] * n[f2], axis=1)
+    draw[two] = cosang < math.cos(math.radians(angle))
+    seg = u[draw]
+    P = np.stack([Vw[seg[:, 0], :2], Vw[seg[:, 1], :2]], axis=1)
+    keep = np.hypot(*(P[:, 1] - P[:, 0]).T) > weld
+    return P[keep]
+
+
+def chain_segments(S, tol_):
+    """Join segments with shared ends into polylines."""
+    if S.shape[0] == 0:
+        return []
+    key = np.round(S.reshape(-1, 2) / tol_).astype(np.int64)
+    _, inv = np.unique(key, axis=0, return_inverse=True)
+    inv = inv.ravel().reshape(-1, 2)
+    adj = {}
+    for k, (p, q) in enumerate(inv.tolist()):
+        adj.setdefault(p, []).append((k, q))
+        adj.setdefault(q, []).append((k, p))
+    pos = {}
+    for k, (p, q) in enumerate(inv.tolist()):
+        pos[p] = S[k, 0]
+        pos[q] = S[k, 1]
+    used = bytearray(S.shape[0])
+    lines = []
+    # start at ends and junctions first, then the loops
+    order = sorted(adj, key=lambda v: len(adj[v]) == 2)
+    for v0 in order:
+        for k, w in adj[v0]:
+            if used[k]:
+                continue
+            used[k] = 1
+            line = [v0, w]
+            cur = w
+            while len(adj[cur]) == 2:
+                nxt = [(k2, w2) for k2, w2 in adj[cur]
+                       if not used[k2]]
+                if not nxt:
+                    break
+                used[nxt[0][0]] = 1
+                cur = nxt[0][1]
+                line.append(cur)
+            lines.append(np.array([pos[v] for v in line]))
+    return lines
+
+
+def building_meshes(lo, hi, ox, oy, s, log):
+    """swissBUILDINGS3D meshes (model units): from the input
+    'buildings3d', or downloaded once per 1 km tile into the
+    temp folder."""
+    import zipfile
+    ms = []
+    for g in resolve(raw_items("buildings3d")):
+        ms += to_meshes(g, False)
+    ms = [m for m in ms if m is not None and m.IsValid]
+    parts = []
+    if ms:
+        for m in ms:
+            parts.append(mesh_tris(m))
+        log.append("roof lines from 'buildings3d'")
+        return parts
+    e0, n0 = ox + lo[0] * s, oy + lo[1] * s
+    e1, n1 = ox + hi[0] * s, oy + hi[1] * s
+    tiles = stac_newest("ch.swisstopo.swissbuildings3d_2",
+                        e0, n0, e1, n1)
+    for tile, (year, it) in sorted(tiles.items()):
+        href = pick_asset(it, (".dxf.zip", ".dxf"))
+        if href is None:
+            continue
+        path = cached_tile(href)
+        dxfs = [path]
+        if path.lower().endswith(".zip"):
+            dxfs = []
+            with zipfile.ZipFile(path) as z:
+                for nm in z.namelist():
+                    if not nm.lower().endswith(".dxf"):
+                        continue
+                    tgt = os.path.join(cache_dir(),
+                                       os.path.basename(nm))
+                    if not os.path.exists(tgt):
+                        with z.open(nm) as a, open(tgt, "wb") as b:
+                            b.write(a.read())
+                    dxfs.append(tgt)
+        for f in dxfs:
+            for g in read_dxf(f):
+                for m in to_meshes(g, False):
+                    V, T = mesh_tris(m)
+                    if T.shape[0] == 0:
+                        continue
+                    c = V[T].mean(axis=1)
+                    inb = ((c[:, 0] > e0 - 30) & (c[:, 0] < e1 + 30)
+                           & (c[:, 1] > n0 - 30)
+                           & (c[:, 1] < n1 + 30))
+                    if not inb.any():
+                        continue
+                    V = np.column_stack([(V[:, 0] - ox) / s,
+                                         (V[:, 1] - oy) / s,
+                                         V[:, 2] / s])
+                    parts.append((V, T[inb]))
+    log.append("roof lines from swissBUILDINGS3D, {} tile(s) "
+               "(kept in the temp folder)".format(len(tiles)))
+    return parts
+
+
+def roof_lines(lo, hi, ox, oy, s, zfun, step, log):
+    parts = building_meshes(lo, hi, ox, oy, s, log)
+    if not parts:
+        return []
+    weld = 0.01 / s
+    segs = [roof_edges(V, T, weld) for V, T in parts]
+    S = np.concatenate([q for q in segs if q.shape[0]] or
+                       [np.zeros((0, 2, 2))])
+    out = []
+    for P in chain_segments(S, weld):
+        for run in clip_line(P, lo, hi):
+            if run.shape[0] >= 2:
+                out.append(to_curve(run, zfun, step))
+    return out
+
+
+# =================================================== contours
+
+def plan_contours(mesh, lo, hi, ox, oy, s, cstep, drape, z_plan,
+                  log):
+    """Contour lines: from the terrain if there is one, else
+    from swissALTI3D (2 m grid, downloaded once per tile)."""
+    if mesh is not None:
+        zg, x0, y0, cell = height_grid(mesh)
+        log.append("contours from the terrain")
+    else:
+        zg, x0, y0, cell = alti_grid(lo, hi, ox, oy, s)
+        zg = soften(zg, 1.0)
+        log.append("contours from swissALTI3D (2 m)")
+    zmin, zmax = float(np.nanmin(zg)), float(np.nanmax(zg))
+    if (zmax - zmin) / cstep > 1000:
+        raise ValueError("'contour' {:g} gives too many lines"
+                         .format(cstep))
+    k = int(math.ceil(zmin / cstep - 1e-9))
+    minor, major = [], []
+    while k * cstep <= zmax + 1e-9:
+        lv = k * cstep
+        for p, closed in march(zg, lv, x0, y0, cell):
+            p = smooth_line(p, 2, closed)
+            if closed:
+                p = np.vstack([p, p[:1]])
+            for run in clip_line(p, lo, hi):
+                if run.shape[0] < 2:
+                    continue
+                z = lv if drape else z_plan
+                c = rg.PolylineCurve([rg.Point3d(x, y, z) for x, y
+                                      in run.tolist()])
+                (major if k % 5 == 0 else minor).append(c)
+        k += 1
+    return minor, major
+
+
+def alti_grid(lo, hi, ox, oy, s):
+    """swissALTI3D 2 m heights of the box, model units."""
+    import zipfile
+    e0, n0 = ox + lo[0] * s - 10, oy + lo[1] * s - 10
+    e1, n1 = ox + hi[0] * s + 10, oy + hi[1] * s + 10
+    tiles = stac_newest("ch.swisstopo.swissalti3d", e0, n0, e1, n1)
+    arrs = []
+    for tile, (year, it) in sorted(tiles.items()):
+        href = pick_asset(it, ("_2_2056_5728.xyz.zip",))
+        if href is None:
+            continue
+        path = cached_tile(href)
+        with zipfile.ZipFile(path) as z:
+            for nm in z.namelist():
+                if not nm.lower().endswith(".xyz"):
+                    continue
+                txt = z.read(nm).decode("ascii", "replace")
+                body = txt.split("\n", 1)[1]
+                a = np.array(body.split(), dtype=float).reshape(-1, 3)
+                a = a[(a[:, 0] >= e0) & (a[:, 0] <= e1)
+                      & (a[:, 1] >= n0) & (a[:, 1] <= n1)]
+                arrs.append(a)
+    if not arrs:
+        raise ValueError("no swissALTI3D tiles found")
+    A = np.vstack(arrs)
+    gx0, gy0 = A[:, 0].min(), A[:, 1].min()
+    i = np.rint((A[:, 0] - gx0) / 2.0).astype(int)
+    j = np.rint((A[:, 1] - gy0) / 2.0).astype(int)
+    zg = np.full((j.max() + 1, i.max() + 1), np.nan)
+    zg[j, i] = A[:, 2]
+    return (zg / s, (gx0 - ox) / s, (gy0 - oy) / s, 2.0 / s)
 
 
 safe_run(main, "Site Plan", DESCRIPTIONS)

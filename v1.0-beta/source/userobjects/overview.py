@@ -7,7 +7,8 @@ fb = ImageFont.truetype(F + "Bold.ttf", 14)
 T = [
  ("0 Installer", [("", ["00 MURMELI Installer"])]),
  ("1 Import", [
-  ("swisstopo", ["01 swisstopo Download", "59 Site Plan"]),
+  ("swisstopo", ["01 swisstopo Download", "59 Site Plan",
+                 "69 Pattern Fill", "70 Symbols"]),
   ("Files", ["03 Import LAS LAZ COPC", "04 Import XYZ",
              "05 Import DXF"]),
   ("Scan", ["06 Astra 2 Scan", "67 Astra 2 Rig"])]),

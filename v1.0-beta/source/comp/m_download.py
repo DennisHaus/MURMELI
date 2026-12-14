@@ -64,50 +64,6 @@ PRODUCTS = [
 ]
 
 
-def get_json(url):
-    req = urllib.request.Request(url, headers={
-        "User-Agent": "MURMELI Grasshopper plug-in"})
-    with urllib.request.urlopen(req, timeout=60) as r:
-        return json.loads(r.read().decode("utf-8"))
-
-
-def find_items(coll, bbox):
-    url = API + coll + "/items?limit=100&bbox={:.6f},{:.6f}," \
-        "{:.6f},{:.6f}".format(*bbox)
-    items = []
-    while url:
-        data = get_json(url)
-        items += data.get("features", [])
-        url = None
-        for l in data.get("links", []):
-            if l.get("rel") == "next":
-                url = l.get("href")
-    return items
-
-
-def tile_key(item):
-    """'swisssurface3d_2021_2683-1247' -> ('2683-1247', 2021)."""
-    parts = item.get("id", "").split("_")
-    tile = parts[-1]
-    year = 0
-    for p in parts:
-        if p.isdigit() and len(p) == 4:
-            year = int(p)
-    if not year:
-        dt = item.get("properties", {}).get("datetime") or ""
-        year = int(dt[:4]) if dt[:4].isdigit() else 0
-    return tile, year
-
-
-def pick_asset(item, prefs):
-    assets = item.get("assets", {})
-    for ext in prefs:
-        for name, a in sorted(assets.items()):
-            if name.lower().endswith(ext):
-                return a.get("href")
-    return None
-
-
 INDEX = "murmeli_tiles.json"
 
 
