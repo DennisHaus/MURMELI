@@ -98,7 +98,7 @@
 },
 "11_point_clipper": {
 "cloud": "Point cloud(s) or points to clip (List Access,\nType Hint GeometryBase).",
-"clip": "Clipping geometry (List Access, GeometryBase):\nclosed mesh, Brep, box or SubD = solid;\nclosed curves = outline in plan (vertical prism);\nopen mesh or surface = split above / below.",
+"clip": "Clipping geometry (List Access, GeometryBase):\nclosed mesh, closed Brep, box or SubD = solid,\nclipped in 3D (inside / outside the volume);\nclosed curves = outline in plan (vertical prism);\nopen mesh or surface = split above / below.",
 "flip": "True = swap the two outputs.",
 "inside": "Points inside the solid / inside the outline /\nbelow the surface.",
 "outside": "All other points.",
@@ -1043,5 +1043,18 @@
 "lines": "Axes, grid, ticks and the line(s) as curves.",
 "text": "Title, values and labels as curves (Helvetica).",
 "tags": "Text positions, for a Text Tag component."
+},
+"68_gradient": {
+"geometry": "Point clouds and meshes (List Access). Clouds stay one\nobject each; meshes get vertex colours.",
+"values": "One number per point or mesh vertex, all objects in\nthe order of 'geometry' (e.g. 'values' of Deviation\nor Slope Analysis). Optional.",
+"legend": "The 'legend' of a MURMELI analysis (optional): its\ncolours are read back into numbers, so the analysis\ngets the new gradient with the same range.",
+"axis": "Without values or legend:\n0 = height (default), 1 = x, 2 = y,\n3 = brightness of the present colours.",
+"colors": "Two or more colours, from minimum to maximum (List\nAccess): colour swatches, '#rrggbb' or 'R,G,B'.\nDefault: Prussian blue, sage, paper, vermilion.",
+"minimum": "Value of the first colour; smaller values get it too.\nDefault: the smallest value.",
+"maximum": "Value of the last colour; larger values get it too.\nDefault: the largest value.",
+"bands": "0 = smooth (default), n = n steps of equal width.",
+"title": "Title of the new legend (optional).",
+"result": "The coloured clouds and meshes, in the order of\n'geometry'.",
+"new_legend": "Legend of the gradient, for the Legend component."
 }
 }

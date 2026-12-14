@@ -4,7 +4,8 @@ Rhino 8 Grasshopper Script component (Python 3)
 
 Splits a point cloud into the points inside and outside a
 clipping geometry:
-  closed mesh, Brep, box, SubD  -> inside / outside the solid
+  closed mesh, Brep, box, SubD  -> inside / outside the
+                                   volume, in 3D
   closed curves                 -> inside / outside in plan
                                    (vertical prism)
   open mesh or surface          -> below / above the surface

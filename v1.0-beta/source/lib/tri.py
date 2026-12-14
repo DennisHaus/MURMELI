@@ -81,13 +81,20 @@ class TriIndex(object):
                 fn(sub, hit, z)
 
     def inside_solid(self, pts):
-        """Parity of crossings of a vertical ray going up."""
+        """Parity of crossings of a vertical ray going up.
+
+        The ray is moved by a tiny odd offset in plan, so points
+        on a grid never hit a shared edge or vertex twice."""
         res = np.zeros(pts.shape[0], dtype=bool)
+        q = np.array(pts, dtype=float, copy=True)
+        d = self.cs * 1e-5
+        q[:, 0] += d * 0.6180339887
+        q[:, 1] += d * 0.4142135624
 
         def fn(idx, hit, z):
-            cnt = (hit & (z > pts[idx, 2][:, None])).sum(1)
+            cnt = (hit & (z > q[idx, 2][:, None])).sum(1)
             res[idx] = (cnt % 2) == 1
-        self.scan(pts, fn)
+        self.scan(q, fn)
         return res
 
     def below_surface(self, pts):
