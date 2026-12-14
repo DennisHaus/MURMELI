@@ -436,3 +436,15 @@ installer code is `source/comp/installer_main.py`.
 ## Source code archive
 
 [`MURMELI_1.0_beta_Source.pdf`](MURMELI_1.0_beta_Source.pdf): the source code of all components on 92 A3 pages (6 pt, two columns), every file once, with a SHA-256 fingerprint of every built script. Made with `source/userobjects/source_pdf.py`.
+
+## Examples
+
+Five Grasshopper files in [`examples`](examples), each starting from the swisstopo map, so no own geometry is needed to begin:
+
+1. **Site model and plan**: Download, Import XYZ, Site Plan, Orthophoto, Contours, Hachures, Slope Analysis, Overlay
+2. **Water on the terrain**: Flow Lines, Watershed, Wetness Index, Flood, Wetness over Time, Legend, Export Video
+3. **Erosion**: Erosion Risk, Erosion, Hachures with fields, Section of all states, Space-Time Stack, Export Video
+4. **River and floodplain**: Flood with a river inflow, Currents, Flood Levels, Export Video
+5. **Designing in time**: Relative Area, Phases, Space to Be Filled, Adjust, Site Plan, Growth, Export Video
+
+Press 'browse', draw an area on the map, press 'download'. Notes on the canvas say where to set a curve or point. Values sit in Panels and can be edited; True/False in a Panel works as a switch.

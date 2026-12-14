@@ -4,7 +4,7 @@
 "browse": "Connect a Button: opens the swisstopo map in your\ndefault web browser, with the 1 km tiles of the\nswisstopo data drawn on it. Click two corners of the\narea ('Snap to 1 km tiles' takes whole tiles) and\npress 'Use this area'; the tab then closes itself.\nThe choice is kept until you choose again.",
 "origin": "LV95 coordinates of the model origin, e.g. 'shift'.\nEmpty = no shift: everything stays in LV95, like the\nfiles the imports read.",
 "product": "0 = swissSURFACE3D (LiDAR point cloud, .laz), roughly\n    15-20 million points per km2: for small sites\n1 = swissALTI3D 0.5 m (terrain, .xyz), 4 million\n    points per km2\n2 = swissALTI3D 2 m (terrain, .xyz), 250'000 points\n    per km2: for large areas\n3 = swissBUILDINGS3D (buildings, .dxf)\nAll come in the same 1 km tiles.",
-"folder": "Folder for the downloaded files.",
+"folder": "Folder for the downloaded files (default:\nDocuments/MURMELI/swisstopo, made when needed).",
 "download": "Connect a Button: fetches the missing tiles in the\nbackground (Rhino stays usable, 'info' shows the\nprogress). When all tiles of the area are in\n'folder', 'files' gives them, also later without\npressing.",
 "collection": "Other STAC collection id (optional).",
 "ortho": "True = also save the SWISSIMAGE orthophoto of every\ntile next to it (JPG with world file). The LAS and\nXYZ imports then colour the points with it, without\ninternet. Default False.",

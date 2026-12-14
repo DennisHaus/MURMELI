@@ -22,7 +22,8 @@ INPUTS
                      'shift'); empty = no shift
   product   int    0 swissSURFACE3D, 1 swissALTI3D 0.5 m,
                    2 swissALTI3D 2 m, 3 swissBUILDINGS3D
-  folder    str    where the files are saved
+  folder    str    where the files are saved (default
+                   Documents/MURMELI/swisstopo)
   download  bool   Button: start the download
   collection str   other STAC collection id (optional)
   ortho     bool   also save the SWISSIMAGE orthophoto of every

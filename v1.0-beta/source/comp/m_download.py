@@ -30,7 +30,9 @@ DESCRIPTIONS = {
         "    per km2: for large areas\n"
         "3 = swissBUILDINGS3D (buildings, .dxf)\n"
         "All come in the same 1 km tiles."),
-    "folder": "Folder for the downloaded files.",
+    "folder": (
+        "Folder for the downloaded files (default:\n"
+        "Documents/MURMELI/swisstopo, made when needed)."),
     "download": (
         "Connect a Button: fetches the missing tiles in the\n"
         "background (Rhino stays usable, 'info' shows the\n"
@@ -225,6 +227,13 @@ def main():
     lines = ["{}: {} tile(s) for {:.0f} x {:.0f} m".format(
         coll, len(newest), e1 - e0, n1 - n0)]
     folder = str(globals().get("folder") or "").strip()
+    if not folder:
+        folder = os.path.join(os.path.expanduser("~"), "Documents",
+                              "MURMELI", "swisstopo")
+        try:
+            os.makedirs(folder, exist_ok=True)
+        except Exception:
+            pass
     jobs = []
     for tile, (year, it) in sorted(newest.items()):
         href = pick_asset(it, prefs)

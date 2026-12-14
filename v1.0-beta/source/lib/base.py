@@ -144,6 +144,9 @@ def get_opt(name, default, cast):
         v = v[0] if v else None
     if v is None:
         return default
+    if cast is bool and isinstance(v, str):
+        # text from a Panel: 'False' must not count as True
+        return v.strip().lower() in ("true", "1", "yes", "on")
     try:
         return cast(v)
     except Exception:

@@ -81,7 +81,7 @@ def plan():
     comps.sort(key=lambda c: (c["num"], c["key"]))
     tools = ["assemble.py"] + ["userobjects/%s" % f for f in (
         "build_uo.py", "build_installer.py", "smoke.py",
-        "overview.py", "source_pdf.py")]
+        "overview.py", "make_examples.py", "source_pdf.py")]
     return libs, parts, comps, tools
 
 
