@@ -8,7 +8,8 @@ grass ticks: the pattern curves are repeated over every area
 and cut at its outline (or only whole copies are kept). A
 coloured mesh as 'texture', e.g. the hillshade or slope of
 Slope Analysis, gives the areas as meshes in its colours, as
-if the analysis were printed only inside them.
+if the analysis were printed only inside them; an image file
+is repeated over the areas like a wallpaper.
 
 INPUTS
   regions  List Access, GeometryBase   closed curves or flat
@@ -24,7 +25,11 @@ INPUTS
                   (default False)
   texture  List Access, Mesh   coloured mesh to print into the
                   areas (optional)
-  cell     float  mesh size for 'texture' (default: auto)
+  image    str    image file repeated over the areas (optional)
+  image_size float  width of one image copy (default: 1/10 of
+                  the extent)
+  cell     float  mesh size for 'texture' / 'image' (default:
+                  auto)
 OUTPUTS
   curves, mesh, outlines, info
 """

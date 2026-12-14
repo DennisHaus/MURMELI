@@ -27,12 +27,22 @@ DESCRIPTIONS = {
         "Analysis (hillshade, slope) or any coloured terrain.\n"
         "Its colours, seen from above, are printed into the\n"
         "areas: output 'mesh'."),
+    "image": (
+        "Image file (JPG, PNG ...) repeated over the areas like\n"
+        "a wallpaper, e.g. a scan of a hand-drawn texture.\n"
+        "Output 'mesh'. Turned with 'angle'."),
+    "image_size": (
+        "Width of one copy of the image in model units\n"
+        "(default: 1/10 of the areas' extent)."),
     "cell": (
-        "Size of the mesh triangles for 'texture' in model\n"
-        "units. Default: 1/300 of the areas' extent. Smaller\n"
-        "= sharper colours, heavier mesh."),
+        "Size of the mesh triangles for 'texture' or 'image'\n"
+        "in model units. Default: 1/300 of the areas' extent,\n"
+        "for an image 1/40 of 'image_size' (at most about 2\n"
+        "million points). Smaller = sharper, heavier mesh."),
     "curves": "The pattern inside the areas.",
-    "mesh": "The areas as meshes in the colours of 'texture'.",
+    "mesh": (
+        "The areas as meshes in the colours of 'texture' or\n"
+        "'image'."),
     "outlines": "Outlines of the areas (for reference).",
 }
 OUTPUT_NAMES = ["curves", "mesh", "outlines", "info"]
@@ -76,6 +86,11 @@ def region_rings(items, step):
                     pip_one(rings[q][0], rings[k])]
                 regs.append((rr, float(P[k][:, 2].mean())))
     return regs
+
+
+def ring_area2(r):
+    return 0.5 * float(np.sum(r[:, 0] * np.roll(r[:, 1], -1)
+                              - np.roll(r[:, 0], -1) * r[:, 1]))
 
 
 def pip_one(p, r):
@@ -314,9 +329,31 @@ def runs_inside(P, m, idx):
 
 # ================================================== texture
 
-def texture_mesh(regs, idx, tex, cell):
-    """Areas as meshes, coloured from the texture meshes."""
-    from scipy.spatial import Delaunay
+def image_colours(path, size, angle, ctr):
+    """Colour function of an image repeated over the plane:
+    one copy is 'size' wide, turned by 'angle'."""
+    from PIL import Image
+    a = np.asarray(Image.open(path).convert("RGB"))
+    h, w = a.shape[:2]
+    tw = size
+    th = size * h / float(w)
+    ca, sa = math.cos(math.radians(angle)), math.sin(
+        math.radians(angle))
+
+    def fn(P):
+        q = P - ctr
+        x = q[:, 0] * ca + q[:, 1] * sa
+        y = -q[:, 0] * sa + q[:, 1] * ca
+        u = np.mod(x / tw, 1.0) * w
+        v = (1.0 - np.mod(y / th, 1.0)) * h
+        c = np.clip(u.astype(int), 0, w - 1)
+        r = np.clip(v.astype(int), 0, h - 1)
+        return a[r, c].astype(float)
+    return fn
+
+
+def mesh_colours(tex):
+    """Colour function of coloured meshes, seen from above."""
     Vs, Ts, As = [], [], []
     for m in tex:
         V, F, argb = mesh_arrays(m)
@@ -344,6 +381,19 @@ def texture_mesh(regs, idx, tex, cell):
     ny = int((hi[1] - lo[1]) / tc) + 2
     _, col = raster_heights(V, T, lo[0], lo[1], tc, nx, ny,
                             upward=False, attr=rgb)
+
+    def fn(P):
+        r_ = (P[:, 1] - lo[1]) / tc
+        c_ = (P[:, 0] - lo[0]) / tc
+        return np.column_stack([ndimage.map_coordinates(
+            col[:, :, q], [r_, c_], order=1, mode="nearest")
+            for q in range(3)])
+    return fn
+
+
+def texture_mesh(regs, idx, colour_fn, cell):
+    """Areas as meshes, coloured by colour_fn(xy)."""
+    from scipy.spatial import Delaunay
     meshes = []
     for k, (rings, z) in enumerate(regs):
         B = np.vstack([densify2(np.vstack([r, r[:1]]), cell)
@@ -366,12 +416,7 @@ def texture_mesh(regs, idx, tex, cell):
         tri = tri[ins & (which == k)]
         if tri.shape[0] == 0:
             continue
-        r_ = (Pts[:, 1] - lo[1]) / tc
-        c_ = (Pts[:, 0] - lo[0]) / tc
-        cols = np.column_stack([ndimage.map_coordinates(
-            col[:, :, q], [r_, c_], order=1, mode="nearest")
-            for q in range(3)])
-        cols = np.clip(cols, 0, 255).astype(np.int64)
+        cols = np.clip(colour_fn(Pts), 0, 255).astype(np.int64)
         a = 0xFF000000 | (cols[:, 0] << 16) | (cols[:, 1] << 8) | \
             cols[:, 2]
         Vm = np.column_stack([Pts, np.full(Pts.shape[0], z)])
@@ -433,19 +478,49 @@ def main():
                             size[1] + gap))
     tex = [m for g in resolve(raw_items("texture"))
            for m in to_meshes(g, False)]
-    if tex:
-        cell = get_opt("cell", 0.0, float)
+    img = str(globals().get("image") or "").strip().strip('"')
+    if img and not os.path.exists(img):
+        error("'image' not found: {}".format(img))
+        img = ""
+    cell = get_opt("cell", 0.0, float)
+    area = sum(abs(ring_area2(r)) * (1 if k == 0 else -1)
+               for rings, z in regs for k, r in enumerate(rings))
+    if img:
+        isize = get_opt("image_size", 0.0, float)
+        if isize <= 0:
+            isize = ext / 10.0
+        if cell <= 0:
+            cell = isize / 40.0
+        # at most about 2 million mesh points
+        cmin = math.sqrt(max(area, 1e-12) / 2.0e6)
+        if cell < cmin:
+            cell = cmin
+            if cell > isize / 8.0:
+                warn("The image repeats too often to show at this "
+                     "size: raise 'image_size'.")
+        ctr = np.array([(bb.Min.X + bb.Max.X) / 2.0,
+                        (bb.Min.Y + bb.Max.Y) / 2.0])
+        try:
+            fn = image_colours(img, isize,
+                               get_opt("angle", 0.0, float), ctr)
+            out["mesh"] = texture_mesh(regs, idx, fn, cell)
+            info.append("image repeated every {:.3g}, mesh cell "
+                        "{:.3g}".format(isize, cell))
+        except Exception as e:
+            error("Image could not be used: {}".format(e))
+    elif tex:
         if cell <= 0:
             cell = ext / 300.0
         try:
-            out["mesh"] = texture_mesh(regs, idx, tex, cell)
+            out["mesh"] = texture_mesh(regs, idx, mesh_colours(tex),
+                                       cell)
             info.append("texture: {} mesh(es), cell {:.3g}".format(
                 len(out["mesh"]), cell))
         except ValueError as e:
             error(str(e))
-    if not pat and not tex:
-        remark("Connect curves to 'pattern' or a coloured mesh to "
-               "'texture'.")
+    if not pat and not tex and not img:
+        remark("Connect curves to 'pattern', an image file to "
+               "'image' or a coloured mesh to 'texture'.")
     out["info"] = "\n".join(info + ["time: {:.1f} s".format(
         time.time() - T0)])
     return out

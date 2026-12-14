@@ -931,10 +931,9 @@
 "meadow": "Meadow and grass.\nOutlines, or flat surfaces when 'fill' is True.",
 "field": "Fields (farmland).\nOutlines, or flat surfaces when 'fill' is True.",
 "other": "The whole area as the bottom layer (the paper): it\nfills every gap between the other layers (squares,\nyards, unmapped ground).\nOutlines, or flat surfaces when 'fill' is True.",
-"contours": "Contour lines (minor) when 'contour' is set.",
-"contour_majors": "Every 5th contour line.",
-"roof_plan": "False = figure-ground plan (Schwarzplan): buildings\nas black areas (default).\nTrue = roof plan (Dachaufsicht): light roofs with\ntheir roof lines (ridges, hips, valleys, eaves) from\nswissBUILDINGS3D, downloaded once per 1 km tile\n(can be large in towns), or from 'buildings3d'.",
-"buildings3d": "3D buildings (optional, List Access), e.g. from\nImport DXF of swissBUILDINGS3D, in the model. Used\nfor the roof lines instead of a download.",
+"contours": "Contour lines when 'contour' is set.",
+"tree_points": "Centre of every single tree, e.g. for Symbols\n'places' (with 'trees' the symbols also take the\ncrown size).",
+"roof_plan": "False = figure-ground plan (Schwarzplan): buildings\nas black areas (default).\nTrue = roof plan (Dachaufsicht): light roofs with\ntheir roof lines (ridges, hips, valleys, eaves) from\nswissBUILDINGS3D, downloaded once per 1 km tile\n(can be large in towns; up to about 5 x 5 km).",
 "fill": "True = every layer as flat surfaces (with holes)\ninstead of outlines, e.g. for Custom Preview or\nPattern Fill. Default False.",
 "contour": "Contour interval in model units (0 = none, default).\nFrom the terrain if one is connected, otherwise from\nswissALTI3D (2 m grid, downloaded once per tile)."
 },
@@ -1106,9 +1105,11 @@
 "stagger": "True = every other row shifted by half a tile, like\nbricks or a planting in triangles. Default False.",
 "whole": "True = only copies that lie fully inside an area\n(signs are never cut). False = the pattern is cut\nexactly at the outline (default).",
 "texture": "Coloured mesh (List Access), e.g. 'mesh' of Slope\nAnalysis (hillshade, slope) or any coloured terrain.\nIts colours, seen from above, are printed into the\nareas: output 'mesh'.",
-"cell": "Size of the mesh triangles for 'texture' in model\nunits. Default: 1/300 of the areas' extent. Smaller\n= sharper colours, heavier mesh.",
+"image": "Image file (JPG, PNG ...) repeated over the areas like\na wallpaper, e.g. a scan of a hand-drawn texture.\nOutput 'mesh'. Turned with 'angle'.",
+"image_size": "Width of one copy of the image in model units\n(default: 1/10 of the areas' extent).",
+"cell": "Size of the mesh triangles for 'texture' or 'image'\nin model units. Default: 1/300 of the areas' extent,\nfor an image 1/40 of 'image_size' (at most about 2\nmillion points). Smaller = sharper, heavier mesh.",
 "curves": "The pattern inside the areas.",
-"mesh": "The areas as meshes in the colours of 'texture'.",
+"mesh": "The areas as meshes in the colours of 'texture' or\n'image'.",
 "outlines": "Outlines of the areas (for reference)."
 },
 "70_symbols": {

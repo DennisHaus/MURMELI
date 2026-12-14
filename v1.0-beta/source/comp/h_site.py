@@ -38,16 +38,14 @@ INPUTS
   crown     float  crown diameter of single trees, m (default 6)
   roof_plan bool   False = Schwarzplan (default), True =
                    Dachaufsicht with roof lines
-  buildings3d List Access, GeometryBase   3D buildings for the
-                   roof lines (optional, else downloaded)
   fill      bool   flat surfaces instead of outlines (default
                    False)
   contour   float  contour interval (default 0 = none)
   layer     str    parent layer name (default 'Site plan')
   bake      bool   Button: bake into Rhino layers
 OUTPUTS
-  buildings, roof_lines, paths, trees, rail, roads, shrubs,
-  rivers, lakes, forest, glacier, rock, wetland, orchards,
-  gardens, meadow, field, other, contours, contour_majors,
-  outlines, names, colors, centrelines, area_out, shift, info
+  buildings, roof_lines, paths, trees, tree_points, rail,
+  roads, shrubs, rivers, lakes, forest, glacier, rock, wetland,
+  orchards, gardens, meadow, field, other, contours, outlines,
+  names, colors, centrelines, area_out, shift, info
 """

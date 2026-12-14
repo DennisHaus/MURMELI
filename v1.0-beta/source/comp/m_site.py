@@ -73,11 +73,14 @@ LAYER_DESC = {
         "The whole area as the bottom layer (the paper): it\n"
         "fills every gap between the other layers (squares,\n"
         "yards, unmapped ground)."),
-    "contours": "Contour lines (minor) when 'contour' is set.",
-    "contour_majors": "Every 5th contour line.",
+    "contours": "Contour lines when 'contour' is set.",
+    "tree_points": (
+        "Centre of every single tree, e.g. for Symbols\n"
+        "'places' (with 'trees' the symbols also take the\n"
+        "crown size)."),
 }
 for _k, _v in LAYER_DESC.items():
-    if _k not in ("roof_lines", "contours", "contour_majors"):
+    if _k not in ("roof_lines", "contours", "tree_points"):
         LAYER_DESC[_k] = _v + (
             "\nOutlines, or flat surfaces when 'fill' is True.")
 DESCRIPTIONS.update(LAYER_DESC)
@@ -88,11 +91,7 @@ DESCRIPTIONS.update({
         "True = roof plan (Dachaufsicht): light roofs with\n"
         "their roof lines (ridges, hips, valleys, eaves) from\n"
         "swissBUILDINGS3D, downloaded once per 1 km tile\n"
-        "(can be large in towns), or from 'buildings3d'."),
-    "buildings3d": (
-        "3D buildings (optional, List Access), e.g. from\n"
-        "Import DXF of swissBUILDINGS3D, in the model. Used\n"
-        "for the roof lines instead of a download."),
+        "(can be large in towns; up to about 5 x 5 km)."),
     "fill": (
         "True = every layer as flat surfaces (with holes)\n"
         "instead of outlines, e.g. for Custom Preview or\n"
@@ -103,14 +102,14 @@ DESCRIPTIONS.update({
         "swissALTI3D (2 m grid, downloaded once per tile)."),
 })
 OUTPUT_NAMES = ["buildings", "roof_lines", "paths", "trees",
-                "rail", "roads", "shrubs", "rivers", "lakes",
-                "forest", "glacier", "rock", "wetland", "orchards",
-                "gardens", "meadow", "field", "other", "contours",
-                "contour_majors", "outlines", "names", "colors",
+                "tree_points", "rail", "roads", "shrubs", "rivers",
+                "lakes", "forest", "glacier", "rock", "wetland",
+                "orchards", "gardens", "meadow", "field", "other",
+                "contours", "outlines", "names", "colors",
                 "centrelines", "area_out", "shift", "info"]
 # drawing order, bottom to top: name, colour, output
 CLASSES = [
-    ("Other", (238, 235, 228), "other"),
+    ("Other", (226, 233, 212), "other"),
     ("Field", (240, 232, 206), "field"),
     ("Meadow", (224, 232, 202), "meadow"),
     ("Gardens and parks", (206, 224, 184), "gardens"),
@@ -122,9 +121,9 @@ CLASSES = [
     ("Lakes and ponds", (156, 192, 222), "lakes"),
     ("Rivers and streams", (140, 182, 216), "rivers"),
     ("Shrubs", (172, 194, 152), "shrubs"),
-    ("Roads and squares", (218, 212, 202), "roads"),
-    ("Rail", (150, 146, 140), "rail"),
-    ("Paths and tracks", (238, 232, 220), "paths"),
+    ("Roads and squares", (196, 196, 196), "roads"),
+    ("Rail", (128, 128, 128), "rail"),
+    ("Paths and tracks", (214, 214, 214), "paths"),
     ("Buildings", (40, 40, 42), "buildings"),
 ]
 TREES_AFTER = "Rail"           # trees are drawn above the rail
@@ -207,17 +206,44 @@ def lv95_to_wgs84(e, n):
 
 # ======================================================= network
 
-def get_url(url, data=None):
+def get_url(url, data=None, timeout=90):
     import urllib.request
     import gzip
     req = urllib.request.Request(url, data=data, headers={
         "User-Agent": "MURMELI Grasshopper plug-in",
         "Accept-Encoding": "gzip"})
-    with urllib.request.urlopen(req, timeout=90) as r:
+    with urllib.request.urlopen(req, timeout=timeout) as r:
         b = r.read()
     if b[:2] == b"\x1f\x8b":
         b = gzip.decompress(b)
     return b
+
+
+def vt_tile(z, x, y):
+    """One map tile, from the disk cache or the server, with
+    three tries (a slow answer or a dropped connection is
+    common with many tiles). -> bytes or None."""
+    path = os.path.join(cache_dir(), "vt", "{}_{}_{}.pbf".format(
+        z, x, y))
+    if os.path.exists(path) and \
+            time.time() - os.path.getmtime(path) < 30 * 86400:
+        with open(path, "rb") as fh:
+            return fh.read()
+    err = None
+    for k in range(3):
+        try:
+            b = get_url(BASE_VT.format(z, x, y), timeout=30)
+            d = os.path.dirname(path)
+            if not os.path.isdir(d):
+                os.makedirs(d)
+            with open(path + ".part", "wb") as fh:
+                fh.write(b)
+            os.replace(path + ".part", path)
+            return b
+        except Exception as e:
+            err = e
+            time.sleep(1.0 + 2.0 * k)
+    return None
 
 
 # ===================================================== MVT (pbf)
@@ -592,8 +618,9 @@ def clip_line(P, lo, hi):
     return runs
 
 
-def band(P, width):
-    """Polyline -> closed outline at 'width' with round ends."""
+def band(P, width, round0=True, round1=True):
+    """Polyline -> closed outline at 'width'. Ends are round
+    (round0/round1) or cut square across the line."""
     P = np.asarray(P, float)
     keep = np.r_[True, np.hypot(*np.diff(P, axis=0).T) > 1e-6]
     P = P[keep]
@@ -611,12 +638,38 @@ def band(P, width):
     L = P + nv * k[:, None]
     R = P - nv * k[:, None]
     t = np.linspace(0, math.pi, 9)[1:-1]
-    ae = math.atan2(n[-1, 1], n[-1, 0]) - t
-    ab = math.atan2(n[0, 1], n[0, 0]) + math.pi - t
-    ce = P[-1] + h * np.column_stack([np.cos(ae), np.sin(ae)])
-    cb = P[0] + h * np.column_stack([np.cos(ab), np.sin(ab)])
+    if round1:
+        ae = math.atan2(n[-1, 1], n[-1, 0]) - t
+        ce = P[-1] + h * np.column_stack([np.cos(ae), np.sin(ae)])
+    else:
+        ce = np.zeros((0, 2))
+    if round0:
+        ab = math.atan2(n[0, 1], n[0, 0]) + math.pi - t
+        cb = P[0] + h * np.column_stack([np.cos(ab), np.sin(ab)])
+    else:
+        cb = np.zeros((0, 2))
     ring = np.vstack([L, ce, R[::-1], cb])
     return np.vstack([ring, ring[:1]])
+
+
+def joined_ends(runs, tol_):
+    """For every line: (start joined, end joined) - True where
+    the end touches another line (a junction, or the next piece
+    of the same road at a tile seam)."""
+    if not runs:
+        return []
+    from scipy.spatial import cKDTree
+    V = np.vstack(runs)
+    rid = np.repeat(np.arange(len(runs)), [r.shape[0] for r in runs])
+    tree = cKDTree(V)
+    out = []
+    for k, r in enumerate(runs):
+        res = []
+        for p in (r[0], r[-1]):
+            hits = tree.query_ball_point(p, tol_)
+            res.append(any(rid[h] != k for h in hits))
+        out.append(tuple(res))
+    return out
 
 
 # ============================================= swisstopo tiles
@@ -711,11 +764,23 @@ def swisstopo(bb, log):
             for ty in range(y0, y1 + 1)]
     # the tiles are fetched side by side (8 at a time)
     from concurrent.futures import ThreadPoolExecutor
-    with ThreadPoolExecutor(8) as ex:
-        bufs = list(ex.map(lambda k: get_url(BASE_VT.format(
-            z, k[0], k[1])), keys))
-    nt = len(keys)
+    with ThreadPoolExecutor(4) as ex:
+        bufs = list(ex.map(lambda k: vt_tile(z, k[0], k[1]), keys))
+    bad = [k for k, b_ in zip(keys, bufs) if b_ is None]
+    if len(bad) == len(keys):
+        raise ValueError(
+            "the swisstopo map server did not answer (no tile of "
+            "{} arrived). Check the internet connection, a VPN or "
+            "proxy, then press again; tiles that arrived are kept"
+            .format(len(keys)))
+    if bad:
+        warn("{} of {} map tiles did not arrive and are missing "
+             "in the plan. Run again to fetch them (the others are "
+             "kept).".format(len(bad), len(keys)))
+    nt = len(keys) - len(bad)
     for (tx, ty), buf in zip(keys, bufs):
+        if buf is None:
+            continue
         lays, ext = mvt_decode(buf, want)
         box = ((0.0, 0.0), (float(ext), float(ext)))
         pend = []                  # (type, class, extra, arrays)
@@ -1098,17 +1163,31 @@ def bake_all(groups, parent):
     hidx = hp.Index if hp is not None else 0
     t_ = doc_.ModelAbsoluteTolerance
     n = 0
-    for gr in groups:
-        if not gr["crvs"] and not gr.get("lines"):
-            continue
-        li = layer_(gr["name"], gr["fill"], top)
+    # layers are made top first, so the layer panel reads like
+    # the plan (buildings at the top, the background at the
+    # bottom); the objects get a draw order that puts the upper
+    # layers in front
+    live = [gr for gr in groups if gr["crvs"] or gr.get("lines")]
+    lidx = {}
+    for gr in reversed(live):
+        lidx[gr["name"]] = layer_(gr["name"], gr["fill"], top)
+    for order, gr in enumerate(live):
+        li = lidx[gr["name"]]
         at = Rhino.DocObjects.ObjectAttributes()
         at.LayerIndex = li
+        try:
+            at.DisplayOrder = order + 1
+        except Exception:
+            pass
         for u in gr["units"]:
             for h in rg.Hatch.Create(u, hidx, 0.0, 1.0, t_) or []:
                 doc_.Objects.AddHatch(h, at)
         al = Rhino.DocObjects.ObjectAttributes()
         al.LayerIndex = li
+        try:
+            al.DisplayOrder = order + 1
+        except Exception:
+            pass
         if gr.get("line") is not None:
             al.ColorSource = Rhino.DocObjects.ObjectColorSource \
                 .ColorFromObject
@@ -1226,6 +1305,7 @@ def main():
                                 (P[:, 1] - oy) / s])
     polys = {n: [] for n, _, _ in CLASSES}
     cl = {k: [] for k in LINE_KINDS}
+    lines_ = []
     pts = []
     crown = max(0.5, get_opt("crown", 6.0, float))
     for typ, cls, extra, geo in feats:
@@ -1243,9 +1323,15 @@ def main():
                 cls = old_class(cls)
             for run in clip_line(mod(geo), lo, hi):
                 cl[kind].append(run)
-                b_ = band(run, wd / s)
-                if b_ is not None:
-                    polys[cls] += clip_poly([b_], lo, hi)
+                lines_.append((cls, wd / s, run))
+    # roads, paths, rail and streams as bands: flat ends where a
+    # line really ends (or is cut by the area), round only where
+    # it meets another line (fills the corner of the junction)
+    conn = joined_ends([r for _, _, r in lines_], 1.0 / s)
+    for (cls, wd, run), (c0, c1) in zip(lines_, conn):
+        b_ = band(run, wd, c0, c1)
+        if b_ is not None:
+            polys[cls] += clip_poly([b_], lo, hi)
     # ---- 'Other': the whole area as the bottom layer (paper),
     # so every gap between the other layers is filled, with an
     # exact outline (no raster steps)
@@ -1325,6 +1411,10 @@ def main():
                  "line": None, "crvs": trees,
                  "units": [[c] for c in trees]}
     per_out["trees"] = planar(trees, z_plan, t_) if fill else trees
+    per_out["tree_points"] = [
+        rg.Point3d(float(p[0]), float(p[1]), float(
+            zfun(np.array([p]))[0]) if zfun is not None else 0.0)
+        for p, r in pts]
     # ---- roof lines (Dachaufsicht)
     roofs = []
     if roof_plan:
@@ -1347,8 +1437,7 @@ def main():
         groups.insert(0, {"name": "Contours", "fill": (150, 120, 90),
                           "line": None, "crvs": [],
                           "units": [], "lines": cmin + cmaj})
-    per_out["contours"] = cmin
-    per_out["contour_majors"] = cmaj
+    per_out["contours"] = cmin + cmaj
     for k_, v in per_out.items():
         out[k_] = v
     out["outlines"] = tree_of(branches)
@@ -1505,20 +1594,10 @@ def chain_segments(S, tol_):
 
 
 def building_meshes(lo, hi, ox, oy, s, log):
-    """swissBUILDINGS3D meshes (model units): from the input
-    'buildings3d', or downloaded once per 1 km tile into the
-    temp folder."""
+    """swissBUILDINGS3D meshes (model units), downloaded once
+    per 1 km tile into the temp folder."""
     import zipfile
-    ms = []
-    for g in resolve(raw_items("buildings3d")):
-        ms += to_meshes(g, False)
-    ms = [m for m in ms if m is not None and m.IsValid]
     parts = []
-    if ms:
-        for m in ms:
-            parts.append(mesh_tris(m))
-        log.append("roof lines from 'buildings3d'")
-        return parts
     e0, n0 = ox + lo[0] * s, oy + lo[1] * s
     e1, n1 = ox + hi[0] * s, oy + hi[1] * s
     tiles = stac_newest("ch.swisstopo.swissbuildings3d_2",
@@ -1527,8 +1606,7 @@ def building_meshes(lo, hi, ox, oy, s, log):
         raise ValueError(
             "{} tiles of swissBUILDINGS3D are too many to download "
             "and read (up to 25, about 5 x 5 km). Draw a smaller "
-            "'area' for the roof plan, or connect the buildings "
-            "to 'buildings3d'".format(len(tiles)))
+            "'area' for the roof plan".format(len(tiles)))
     for tile, (year, it) in sorted(tiles.items()):
         href = pick_asset(it, (".dxf.zip", ".dxf"))
         if href is None:
