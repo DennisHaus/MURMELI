@@ -18,10 +18,9 @@ DESCRIPTIONS = {
         "press 'Use this area'; the tab then closes itself.\n"
         "The choice is kept until you choose again."),
     "origin": (
-        "LV95 coordinates of the model origin, e.g. the\n"
-        "'shift' output of an import. Empty = the lower left\n"
-        "kilometre corner of a map area, or LV95 coordinates\n"
-        "for a drawn 'area'."),
+        "LV95 coordinates of the model origin, e.g. 'shift'.\n"
+        "Empty = no shift: everything stays in LV95, like the\n"
+        "files the imports read."),
     "product": (
         "0 = swissSURFACE3D (LiDAR point cloud, .laz), roughly\n"
         "    15-20 million points per km2: for small sites\n"
@@ -53,9 +52,12 @@ DESCRIPTIONS = {
         "The area as a rectangle in the model. It carries its\n"
         "LV95 position: Site Plan 'area' needs nothing else."),
     "shift": (
-        "LV95 point at the model origin. Connect it to\n"
-        "'origin' of the imports so the data lands on\n"
-        "'area_out'."),
+        "Suggested model origin in LV95: the lower left\n"
+        "kilometre corner of the area (or 'origin', when it\n"
+        "is given). Nothing is moved by default. Connect it to\n"
+        "'origin' here and of the imports to work near 0/0:\n"
+        "steadier display and more reliable Rhino commands\n"
+        "than at 2'600'000 / 1'200'000."),
 }
 OUTPUT_NAMES = ["files", "tiles", "area_out", "shift", "info"]
 
@@ -178,11 +180,7 @@ def main():
         e1, n1 = ox + bb.Max.X * s, oy + bb.Max.Y * s
     elif ext:
         e0, n0, e1, n1 = ext
-        if org:
-            ox, oy = org[0].X, org[0].Y
-        else:
-            ox = math.floor(e0 / 1000.0) * 1000.0
-            oy = math.floor(n0 / 1000.0) * 1000.0
+        ox, oy = (org[0].X, org[0].Y) if org else (0.0, 0.0)
     else:
         remark("Draw the area and connect it to 'area', or press "
                "'browse'.")
@@ -192,7 +190,7 @@ def main():
         error("The area is not in Switzerland in LV95. Connect the "
               "'shift' of an import to 'origin'.")
         return out
-    out["shift"] = rg.Point3d(ox, oy, 0.0)
+    out["shift"] = suggested_shift(org, ox, oy, e0, n0)
     corners = [rg.Point3d((e - ox) / s, (n - oy) / s, 0.0)
                for e, n in ((e0, n0), (e1, n0), (e1, n1), (e0, n1),
                             (e0, n0))]

@@ -10,14 +10,16 @@ press 'browse' and draw it on the swisstopo map in your default
 web browser, with the 1 km tile grid on it. The newest tile of
 every 1 km square is taken, zip files are unpacked. The
 download runs in the background, so Rhino stays usable.
-Connect 'files' to the matching import and 'shift' to its
-'origin'.
+Connect 'files' to the matching import. Nothing is shifted by
+default: all stays in LV95, like the imports. 'shift' suggests
+a nearby origin; connect it to 'origin' here and of the imports
+to work near 0/0.
 
 INPUTS
   area      List Access, Curve   outline(s) of the area (optional)
   browse    bool   Button: choose the area on the swisstopo map
-  origin    Point3d  LV95 point at the model origin (the 'shift'
-                     of an import); empty = automatic
+  origin    Point3d  LV95 point at the model origin (e.g.
+                     'shift'); empty = no shift
   product   int    0 swissSURFACE3D, 1 swissALTI3D 0.5 m,
                    2 swissALTI3D 2 m, 3 swissBUILDINGS3D
   folder    str    where the files are saved

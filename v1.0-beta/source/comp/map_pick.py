@@ -360,3 +360,13 @@ def _stac_newest(coll, e0, n0, e1, n1):
         if tile not in newest or year > newest[tile][0]:
             newest[tile] = (year, it)
     return newest
+
+
+def suggested_shift(org, ox, oy, e0, n0):
+    """'shift' output: the origin in use when one is given or
+    the area carries one, else the lower left kilometre corner
+    of the area as a suggestion (nothing is moved)."""
+    if org or ox or oy:
+        return rg.Point3d(ox, oy, 0.0)
+    return rg.Point3d(math.floor(e0 / 1000.0) * 1000.0,
+                      math.floor(n0 / 1000.0) * 1000.0, 0.0)

@@ -13,7 +13,8 @@ DESCRIPTIONS = {
     "origin": (
         "LV95 coordinates of the model origin, e.g. the\n"
         "'shift' of the LAS import. Not needed when the model\n"
-        "is in LV95 (E 2'xxx'xxx, N 1'xxx'xxx)."),
+        "is in LV95 (E 2'xxx'xxx, N 1'xxx'xxx) or the area\n"
+        "comes from 'browse' (empty = no shift)."),
     "source": (
         "0 = swisstopo base map: swissTLM3D and the buildings\n"
         "    of the official survey (default)\n"
@@ -45,9 +46,12 @@ DESCRIPTIONS = {
         "'shift'), or at 'origin' if given."),
     "area_out": "The area of the plan as a rectangle in the model.",
     "shift": (
-        "LV95 point at the model origin. Connect it to\n"
-        "'origin' of swisstopo Download or the imports, so\n"
-        "terrain and buildings land on the plan."),
+        "Suggested model origin in LV95: the lower left\n"
+        "kilometre corner of the area (or 'origin', when it\n"
+        "is given). Nothing is moved by default. Connect it to\n"
+        "'origin' here and of the imports to work near 0/0:\n"
+        "steadier display and more reliable Rhino commands\n"
+        "than at 2'600'000 / 1'200'000."),
 }
 LAYER_DESC = {
     "buildings": "Buildings (footprints).",
@@ -1341,11 +1345,7 @@ def main():
     lo, hi, mesh, tag = model_box(log)
     if lo is None and ext is not None:
         # area from the map, no model needed
-        if org:
-            ox, oy = org[0].X, org[0].Y
-        else:
-            ox = math.floor(ext[0] / 1000.0) * 1000.0
-            oy = math.floor(ext[1] / 1000.0) * 1000.0
+        ox, oy = (org[0].X, org[0].Y) if org else (0.0, 0.0)
         lo = ((ext[0] - ox) / s, (ext[1] - oy) / s)
         hi = ((ext[2] - ox) / s, (ext[3] - oy) / s)
     elif lo is None:
@@ -1366,7 +1366,8 @@ def main():
               "choose the area with 'browse'.")
         out["info"] = "No origin."
         return out
-    out["shift"] = rg.Point3d(ox, oy, 0.0)
+    out["shift"] = suggested_shift(org, ox, oy, ox + lo[0] * s,
+                                   oy + lo[1] * s)
     out["area_out"] = tag_lv95(rg.PolylineCurve([
         rg.Point3d(x, y, 0.0) for x, y in
         ((lo[0], lo[1]), (hi[0], lo[1]), (hi[0], hi[1]),

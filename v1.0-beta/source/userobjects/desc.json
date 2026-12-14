@@ -2,7 +2,7 @@
 "01_swisstopo_download": {
 "area": "Outline(s) of the area in the model (List Access).\nEvery 1 km tile it touches is downloaded. Empty =\nthe area chosen with 'browse'.",
 "browse": "Connect a Button: opens the swisstopo map in your\ndefault web browser, with the 1 km tiles of the\nswisstopo data drawn on it. Click two corners of the\narea ('Snap to 1 km tiles' takes whole tiles) and\npress 'Use this area'; the tab then closes itself.\nThe choice is kept until you choose again.",
-"origin": "LV95 coordinates of the model origin, e.g. the\n'shift' output of an import. Empty = the lower left\nkilometre corner of a map area, or LV95 coordinates\nfor a drawn 'area'.",
+"origin": "LV95 coordinates of the model origin, e.g. 'shift'.\nEmpty = no shift: everything stays in LV95, like the\nfiles the imports read.",
 "product": "0 = swissSURFACE3D (LiDAR point cloud, .laz), roughly\n    15-20 million points per km2: for small sites\n1 = swissALTI3D 0.5 m (terrain, .xyz), 4 million\n    points per km2\n2 = swissALTI3D 2 m (terrain, .xyz), 250'000 points\n    per km2: for large areas\n3 = swissBUILDINGS3D (buildings, .dxf)\nAll come in the same 1 km tiles.",
 "folder": "Folder for the downloaded files.",
 "download": "Connect a Button: fetches the missing tiles in the\nbackground (Rhino stays usable, 'info' shows the\nprogress). When all tiles of the area are in\n'folder', 'files' gives them, also later without\npressing.",
@@ -12,7 +12,7 @@
 "files": "Downloaded files, ready for the import components.",
 "tiles": "Tiles found for the area (id and year).",
 "area_out": "The area as a rectangle in the model. It carries its\nLV95 position: Site Plan 'area' needs nothing else.",
-"shift": "LV95 point at the model origin. Connect it to\n'origin' of the imports so the data lands on\n'area_out'."
+"shift": "Suggested model origin in LV95: the lower left\nkilometre corner of the area (or 'origin', when it\nis given). Nothing is moved by default. Connect it to\n'origin' here and of the imports to work near 0/0:\nsteadier display and more reliable Rhino commands\nthan at 2'600'000 / 1'200'000."
 },
 "02_swissimage_colour": {
 "ortho": "True = colour the points with the SWISSIMAGE\northophoto (needs internet; default False).\nOrthophotos saved by swisstopo Download ('ortho')\nare used on their own, offline; False = never.",
@@ -915,7 +915,7 @@
 "59_site_plan": {
 "terrain": "Terrain mesh (List Access, optional): sets the area\nwhen 'area' is empty, and the heights for 'drape'.\nNot needed: without it the plan lies flat at 0.",
 "area": "Closed curve or rectangle in the model: the plan\ncovers its bounding box (optional; or use 'browse').\n'area_out' of swisstopo Download works on its own:\nit carries its LV95 position, no 'origin' needed.",
-"origin": "LV95 coordinates of the model origin, e.g. the\n'shift' of the LAS import. Not needed when the model\nis in LV95 (E 2'xxx'xxx, N 1'xxx'xxx).",
+"origin": "LV95 coordinates of the model origin, e.g. the\n'shift' of the LAS import. Not needed when the model\nis in LV95 (E 2'xxx'xxx, N 1'xxx'xxx) or the area\ncomes from 'browse' (empty = no shift).",
 "source": "0 = swisstopo base map: swissTLM3D and the buildings\n    of the official survey (default)\n1 = OpenStreetMap\n2 = swisstopo, and OpenStreetMap for the classes\n    swisstopo has nothing of (often gardens, trees)",
 "drape": "True = outlines draped on the terrain.\nFalse = flat at the lowest point, for a plan\n(default).",
 "crown": "Crown diameter of single trees in m (default 6).",
@@ -927,7 +927,7 @@
 "centrelines": "Centre lines of roads, paths, rail and streams\n(tree, branches in this order).",
 "browse": "Connect a Button: choose the area on the swisstopo\nmap in your default web browser (1 km grid shown).\nNo terrain or model needed; the plan is placed with\nthe lower left kilometre corner at the origin (see\n'shift'), or at 'origin' if given.",
 "area_out": "The area of the plan as a rectangle in the model.",
-"shift": "LV95 point at the model origin. Connect it to\n'origin' of swisstopo Download or the imports, so\nterrain and buildings land on the plan.",
+"shift": "Suggested model origin in LV95: the lower left\nkilometre corner of the area (or 'origin', when it\nis given). Nothing is moved by default. Connect it to\n'origin' here and of the imports to work near 0/0:\nsteadier display and more reliable Rhino commands\nthan at 2'600'000 / 1'200'000.",
 "buildings": "Buildings (footprints).\nOutlines, or flat surfaces when 'fill' is True.",
 "roof_lines": "Roof lines (ridges, hips, valleys, eaves) when\n'roof_plan' is True.",
 "paths": "Paths and tracks.\nOutlines, or flat surfaces when 'fill' is True.",
@@ -1141,7 +1141,7 @@
 "71_orthophoto": {
 "area": "Outline of the area in the model (List Access).\n'area_out' of swisstopo Download or Site Plan works\non its own. Empty = the area chosen with 'browse'.",
 "browse": "Connect a Button: choose the area on the swisstopo\nmap in your default web browser.",
-"origin": "LV95 coordinates of the model origin, e.g. 'shift'\nof an import. Not needed with 'area_out', 'browse'\nor a model in LV95.",
+"origin": "LV95 coordinates of the model origin, e.g. 'shift'\nof an import. Not needed with 'area_out', 'browse'\nor a model in LV95 (empty = no shift).",
 "pixel": "Pixel size in metres (default 0.5). SWISSIMAGE is\nsharp down to 0.1. Half the pixel = four times the\ndata: 10 x 10 km at 0.5 m are 400 million pixels\n(about 150 MB of JPG).",
 "layer": "0 = SWISSIMAGE orthophoto (default)\n1 = swisstopo map in colour\n2 = swisstopo map in grey",
 "folder": "Folder for the images (default: a MURMELI folder in\nthe temp folder). Sheets already there are not\ndownloaded again.",
@@ -1152,7 +1152,7 @@
 "frames": "Rectangle of every sheet in the model.",
 "mesh": "Coloured preview mesh of the whole area.",
 "area_out": "The area as a rectangle in the model.",
-"shift": "LV95 point at the model origin."
+"shift": "Suggested model origin in LV95: the lower left\nkilometre corner of the area (or 'origin', when it\nis given). Nothing is moved by default. Connect it to\n'origin' here and of the imports to work near 0/0:\nsteadier display and more reliable Rhino commands\nthan at 2'600'000 / 1'200'000."
 },
 "72_overlay": {
 "terrain": "Terrain to edit: point cloud (e.g. from the LAS/LAZ\nimport), mesh, Brep, surface or block. Several\npieces allowed. The output has the same type.\nSettings: List Access, Type Hint GeometryBase.",

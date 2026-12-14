@@ -11,7 +11,7 @@ DESCRIPTIONS = {
     "origin": (
         "LV95 coordinates of the model origin, e.g. 'shift'\n"
         "of an import. Not needed with 'area_out', 'browse'\n"
-        "or a model in LV95."),
+        "or a model in LV95 (empty = no shift)."),
     "pixel": (
         "Pixel size in metres (default 0.5). SWISSIMAGE is\n"
         "sharp down to 0.1. Half the pixel = four times the\n"
@@ -39,7 +39,13 @@ DESCRIPTIONS = {
     "frames": "Rectangle of every sheet in the model.",
     "mesh": "Coloured preview mesh of the whole area.",
     "area_out": "The area as a rectangle in the model.",
-    "shift": "LV95 point at the model origin.",
+    "shift": (
+        "Suggested model origin in LV95: the lower left\n"
+        "kilometre corner of the area (or 'origin', when it\n"
+        "is given). Nothing is moved by default. Connect it to\n"
+        "'origin' here and of the imports to work near 0/0:\n"
+        "steadier display and more reliable Rhino commands\n"
+        "than at 2'600'000 / 1'200'000."),
 }
 OUTPUT_NAMES = ["images", "frames", "mesh", "area_out", "shift",
                 "info"]
@@ -241,11 +247,7 @@ def main():
         e1, n1 = ox + hi[0] * s, oy + hi[1] * s
     elif ext:
         e0, n0, e1, n1 = ext
-        if org:
-            ox, oy = org[0].X, org[0].Y
-        else:
-            ox = math.floor(e0 / 1000.0) * 1000.0
-            oy = math.floor(n0 / 1000.0) * 1000.0
+        ox, oy = (org[0].X, org[0].Y) if org else (0.0, 0.0)
     else:
         remark("Draw an area, connect 'area_out', or press 'browse'.")
         out["info"] = "Choose an area."
@@ -254,7 +256,7 @@ def main():
         error("The area is not in Switzerland in LV95. Connect "
               "'origin' (e.g. 'shift' of an import).")
         return out
-    out["shift"] = rg.Point3d(ox, oy, 0.0)
+    out["shift"] = suggested_shift(org, ox, oy, e0, n0)
     out["area_out"] = tag_lv95(rg.PolylineCurve([
         rg.Point3d((e - ox) / s, (n - oy) / s, 0.0) for e, n in
         ((e0, n0), (e1, n0), (e1, n1), (e0, n1), (e0, n0))]), ox, oy)
