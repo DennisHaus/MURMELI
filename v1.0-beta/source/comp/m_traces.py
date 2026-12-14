@@ -193,6 +193,7 @@ def main():
     tail = max(0.0, get_opt("tail", 3.0, float))
     out["film"] = film_publish({
         "name": "traces", "unit": "min", "t0": 0.0,
+        "ground": film_ground_of(w),
         "t1": float(nsteps * iv), "legend": out.get("legend"),
         "layers": [{"type": "tracks", "xyz": X,
                     "times": [k_ * iv for k_ in range(K)],

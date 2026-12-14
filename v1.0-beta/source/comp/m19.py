@@ -11,21 +11,24 @@ DESCRIPTIONS.update({
         "line length divided by n)."),
     "cuts": "The section lines in plan.",
 })
-OUTPUT_NAMES = ["section", "profile", "cloud",
-                "cuts", "length", "zmin",
-                "zmax", "info"]
+OUTPUT_NAMES = ["section", "profile", "cloud", "band", "film",
+                "cuts", "length", "zmin", "zmax", "info"]
 
 
 def main():
     out = dict.fromkeys(OUTPUT_NAMES)
-    mesh = load_surface("terrain")
+    items = resolve(raw_items("terrain"))
     lines = load_curves("line")
-    if mesh is None or not lines:
+    groups = split_states(items) if items else []
+    fs = state_samplers(groups) if lines else []
+    if not fs or not lines:
         remark("Connect 'terrain' and a line to 'line'.")
         out["info"] = "Connect terrain and a line."
         return out
     c = lines[0]
-    bb = mesh.GetBoundingBox(True)
+    V = np.vstack([f.V for f in fs])
+    bb = rg.BoundingBox(rg.Point3d(*V.min(0).tolist()),
+                        rg.Point3d(*V.max(0).tolist()))
     size = max(bb.Max.X - bb.Min.X, bb.Max.Y - bb.Min.Y)
     p0, p1 = c.PointAtStart, c.PointAtEnd
     d = np.array([p1.X - p0.X, p1.Y - p0.Y])
@@ -57,7 +60,23 @@ def main():
     ox = org[0].X if org else bb.Max.X + 0.1 * size
     oy = org[0].Y if org else bb.Max.Y
     gap = (bb.Max.Z - bb.Min.Z) * 1.5 + 0.05 * size
-    sec, prof, L, z0, z1 = section_outputs(sampler(mesh), polys,
+    times, date0 = parse_times(get_list("times"), len(fs))
+    res = state_sections(fs, polys, step, ox, oy, gap, times,
+                         date0)
+    out["band"] = tree_of(res["band"])
+    out["cuts"] = cuts
+    if len(fs) > 1:
+        out["section"] = tree_of(res["section"])
+        out["profile"] = tree_of(res["profile"])
+        out["film"] = res["film"]
+        for k in ("length", "zmin", "zmax"):
+            out[k] = res[k]
+        out["info"] = ("{} states x {} sections\n"
+                       "one branch per section, one item per "
+                       "state").format(len(fs), n)
+        summary("{} states".format(len(fs)))
+        return out
+    sec, prof, L, z0, z1 = section_outputs(fs[0], polys,
                                            step, ox, oy, gap)
     depth = get_opt("depth", 1.0 / m_per_unit(), float)
     slabs = slab_clouds(polys, depth, step)

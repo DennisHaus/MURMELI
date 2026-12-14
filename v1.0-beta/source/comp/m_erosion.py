@@ -175,6 +175,7 @@ def main():
         "t1": float(done), "layers": [{
             "type": "grid", "x0": ras.x0, "y0": ras.y0,
             "cell": ras.cell, "times": yrs_f,
+            "z": np.asarray(z0, np.float32),
             "values": [d.astype(np.float32) for d in dzs],
             "pal": [(0.0, (164, 64, 40)), (0.5, (241, 236, 222)),
                     (1.0, (31, 45, 82))],

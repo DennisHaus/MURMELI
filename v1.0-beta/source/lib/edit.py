@@ -59,7 +59,7 @@ def mesh_arrays(m):
 
 def load_terrain(name="terrain"):
     """Read an input into a Terrain object."""
-    items = resolve(raw_items(name))
+    items = one_state(resolve(raw_items(name)), name)
     t = Terrain()
     clouds = [g for g in items if isinstance(g, rg.PointCloud)]
     pts = [p for p in (to_point(g) for g in items) if p is not None]
@@ -82,7 +82,7 @@ def load_terrain(name="terrain"):
     ms = []
     for g in items:
         ms += to_meshes(g, True)
-    ms = [m for m in ms if m is not None and m.IsValid]
+    ms = [m for m in ms if usable(m)]
     if not ms:
         return None
     t.kind = "mesh"

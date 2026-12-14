@@ -500,8 +500,91 @@ class LineLayer(object):
         composite(img, self.acc[0], self.acc[1], 0.92)
 
 
+class ProfileLayer(object):
+    """'profiles': a section changing from state to state (from
+    Section): the ground filled grey, the profile line in the
+    terrain colours, the first state as a thin grey line."""
+
+    def __init__(self, L, cam, gb):
+        self.L = L
+        self.cam = cam
+        self.s = np.asarray(L["s"], float)
+        self.Z = np.asarray(L["z"], float)
+        self.ts = np.asarray(L["times"], float)
+        rgb = L.get("rgb")
+        self.C = None if rgb is None else np.asarray(rgb, float)
+        self.first = None
+
+    def at(self, t):
+        ts = self.ts
+        if t <= ts[0] or len(ts) == 1:
+            return self.Z[0], None if self.C is None else self.C[0]
+        if t >= ts[-1]:
+            return self.Z[-1], None if self.C is None else \
+                self.C[-1]
+        k = int(np.searchsorted(ts, t, "right") - 1)
+        f = (t - ts[k]) / max(ts[k + 1] - ts[k], 1e-12)
+        z = (1 - f) * self.Z[k] + f * self.Z[k + 1]
+        c = None if self.C is None else \
+            (1 - f) * self.C[k] + f * self.C[k + 1]
+        return z, c
+
+    def screen(self, z, s=None):
+        L = self.L
+        s = self.s if s is None else s
+        e = L.get("exag", 1.0)
+        P = np.column_stack([L["x0"] + s,
+                             L["y0"] + (z - L["zb"]) * e,
+                             np.zeros_like(z)])
+        return self.cam.project(P)
+
+    def line(self, img, z, rgb, width):
+        ok = ~np.isnan(z)
+        if ok.sum() < 2:
+            return
+        S = self.screen(np.where(ok, z, 0.0))
+        i, f = dense(S[:, :2], 0.6)
+        good = ok[i] & ok[i + 1]
+        Q = S[i] * (1 - f[:, None]) + S[i + 1] * f[:, None]
+        col = np.asarray(rgb, float)
+        if col.ndim == 2:
+            col = col[i] * (1 - f[:, None]) + col[i + 1] * f[:, None]
+            col = col[good]
+        splat(img, Q[good, 0], Q[good, 1], width / 2.0, col, 1.0)
+
+    def draw(self, img, t):
+        H, W = img.shape[:2]
+        z, c = self.at(t)
+        ok = ~np.isnan(z)
+        if ok.sum() < 2:
+            return
+        S = self.screen(np.where(ok, z, 0.0))
+        base = self.screen(np.full(1, self.L["zb"]),
+                           self.s[:1])[0, 1]
+        cols = np.arange(W) + 0.5
+        o = np.argsort(S[:, 0])
+        sx, sy = S[o, 0], S[o, 1]
+        yp = np.interp(cols, sx, sy, left=np.nan, right=np.nan)
+        okc = np.interp(cols, sx, ok[o].astype(float),
+                        left=0, right=0) > 0.5
+        rows = (np.arange(H) + 0.5)[:, None]
+        fill = (rows >= yp[None, :]) & (rows <= base) & okc[None, :]
+        img[fill] = img[fill] * 0.25 + np.array([206.0, 206, 200]) \
+            * 0.75
+        if self.first is None:
+            self.first = self.Z[0]
+        w = max(2.0, W / 480.0)
+        self.line(img, self.first, (150, 150, 150), w * 0.5)
+        if c is not None:
+            self.line(img, z, c, w * 3.2)
+            self.line(img, z, INK, w * 0.6)
+        else:
+            self.line(img, z, INK, w * 1.6)
+
+
 LAYERS = {"grid": GridLayer, "tracks": TrackLayer,
-          "lines": LineLayer, "strokes": LineLayer}
+          "lines": LineLayer, "strokes": LineLayer,
+          "profiles": ProfileLayer}
 
 
 # ------------------------------------------------------- text, io
@@ -598,6 +681,37 @@ def fmt_time(t, unit):
 
 # ----------------------------------------------------------- main
 
+def film_ground(films):
+    """Without 'terrain': the ground the film was computed on
+    (water and erosion films carry their height raster)."""
+    for f in films:
+        cands = ([f["ground"]] if f.get("ground") else []) + \
+            [L for L in f["layers"] if L["type"] == "grid"]
+        for L in cands:
+            z = L.get("z")
+            if z is None:
+                continue
+            z = np.asarray(z, float)
+            k = max(1, int(math.ceil(math.sqrt(z.size / 400000.0))))
+            zs = z[::k, ::k]
+            ny, nx = zs.shape
+            st = k * L["cell"]
+            X, Y = np.meshgrid(L["x0"] + np.arange(nx) * st,
+                               L["y0"] + np.arange(ny) * st)
+            V = np.column_stack([X.ravel(), Y.ravel(), zs.ravel()])
+            idx = np.arange(nx * ny).reshape(ny, nx)
+            ok = ~np.isnan(zs)
+            q = ok[:-1, :-1] & ok[:-1, 1:] & ok[1:, 1:] & ok[1:, :-1]
+            a, b = idx[:-1, :-1][q], idx[:-1, 1:][q]
+            c, d = idx[1:, 1:][q], idx[1:, :-1][q]
+            T = np.vstack([np.column_stack([a, b, c]),
+                           np.column_stack([a, c, d])])
+            V[np.isnan(V[:, 2]), 2] = float(np.nanmin(zs))
+            if T.shape[0]:
+                return (V, T, None)
+    return None
+
+
 def film_bounds(films):
     lo, hi = np.full(3, np.inf), np.full(3, -np.inf)
     for f in films:
@@ -608,6 +722,12 @@ def film_bounds(films):
                 y1 = L["y0"] + (v.shape[0] - 1) * L["cell"]
                 lo[:2] = np.minimum(lo[:2], [L["x0"], L["y0"]])
                 hi[:2] = np.maximum(hi[:2], [x1, y1])
+                z = L.get("z")
+                if z is not None and np.isfinite(z).any():
+                    lo[2] = min(lo[2], float(np.nanmin(z)))
+                    hi[2] = max(hi[2], float(np.nanmax(z)))
+                else:
+                    lo[2], hi[2] = min(lo[2], 0.0), max(hi[2], 0.0)
             elif L["type"] == "tracks":
                 X = L["xyz"].reshape(-1, 3)
                 X = X[~np.isnan(X[:, 0])]
@@ -644,7 +764,12 @@ def main():
         out["info"] = "Connect films."
         return out
     s = m_per_unit()
-    t = load_terrain("terrain")
+    flat = all(f.get("flat") for f in films)
+    if any(f.get("flat") for f in films) and not flat:
+        warn("Section films are drawings: export them on their "
+             "own, not with map films.")
+        films = [f for f in films if not f.get("flat")]
+    t = None if flat else load_terrain("terrain")
     terr = None
     if t is not None:
         if t.kind == "mesh":
@@ -658,6 +783,8 @@ def main():
             rgb = np.column_stack([(a >> 16) & 255, (a >> 8) & 255,
                                    a & 255]).astype(float)
         terr = (V, T, rgb)
+    if terr is None and not flat:
+        terr = film_ground(films)
     lo, hi = film_bounds(films)
     if terr is not None:
         lo = np.minimum(lo, terr[0].min(0))
@@ -669,7 +796,17 @@ def main():
     if not np.isfinite(lo).all():
         error("The films are empty.")
         return out
-    view = 1 if get_opt("view", 0, int) == 1 else 0
+    if flat:
+        # a drawing: a margin and at least a 16:9 frame
+        dx, dy = hi[0] - lo[0], hi[1] - lo[1]
+        m = 0.06 * max(dx, dy)
+        lo[:2] -= m
+        hi[:2] += m
+        dy2 = (hi[0] - lo[0]) * 9 / 16.0
+        if hi[1] - lo[1] < dy2:
+            c = (hi[1] + lo[1]) / 2.0
+            lo[1], hi[1] = c - dy2 / 2, c + dy2 / 2
+    view = 1 if get_opt("view", 0, int) == 1 and not flat else 0
     W = max(160, get_opt("width", 1920, int)) // 2 * 2
     if view == 0:
         dx, dy = hi[0] - lo[0], hi[1] - lo[1]

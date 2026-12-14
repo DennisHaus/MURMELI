@@ -3,10 +3,14 @@
 DESCRIPTIONS = {
     "states": (
         "States in time order: meshes, Breps or clouds, e.g.\n"
-        "Erosion 'states' or Flood 'states' (List Access)."),
+        "Erosion, Flood or Wetness 'states', or section\n"
+        "curves, one per state (Section 'section' of several\n"
+        "states): these are lined up one behind the other,\n"
+        "time running across the cut (List Access)."),
     "times": (
-        "Time of every state, e.g. Erosion 'years_out' or\n"
-        "Flood 'state_times' (default 0, 1, 2 ...)."),
+        "Time of every state, e.g. Erosion 'years_out',\n"
+        "Flood 'state_times' or Wetness 'state_dates' (dates\n"
+        "count in days; default 0, 1, 2 ...)."),
     "edges": (
         "One curve per state, e.g. Flood 'state_edges'.\n"
         "They are joined into the skin (List Access)."),
@@ -85,25 +89,86 @@ def height_at(st, x, y):
     return None if np.isnan(z[0, 0]) else float(z[0, 0])
 
 
+def curve_stack(crvs, tl, out):
+    """Section curves, one per state: each moved across the cut
+    by its time, joined into a skin (a space-time sheet)."""
+    Ps = [curve_polyline(c, c.GetLength() / 2000.0) for c in crvs]
+    a, b = Ps[0][0], Ps[0][-1]
+    d = b[:2] - a[:2]
+    L = float(np.hypot(*d)) or 1.0
+    nrm = np.array([-d[1], d[0]]) / L
+    allP = np.vstack(Ps)
+    H = get_opt("height", 0.0, float)
+    if H <= 0:
+        H = 0.6 * L
+    t0, t1 = min(tl), max(tl)
+    span = (t1 - t0) or 1.0
+    offs = [(t - t0) / span * H for t in tl]
+    zb = float(allP[:, 2].min()) - 0.05 * float(
+        np.ptp(allP[:, 2]) or 1.0)
+    layers, frames, rings = [], [], []
+    for P, o in zip(Ps, offs):
+        Q = P.copy()
+        Q[:, :2] += nrm * o
+        layers.append(rg.PolylineCurve(
+            [rg.Point3d(*q) for q in Q.tolist()]))
+        frames.append(rg.PolylineCurve(
+            [rg.Point3d(*q) for q in Q.tolist()] +
+            [rg.Point3d(Q[-1, 0], Q[-1, 1], zb),
+             rg.Point3d(Q[0, 0], Q[0, 1], zb),
+             rg.Point3d(*Q[0].tolist())]))
+        # resample to a common count along the curve
+        seg = np.linalg.norm(np.diff(Q, axis=0), axis=1)
+        cum = np.concatenate([[0], np.cumsum(seg)])
+        s = np.linspace(0, cum[-1], RING)
+        rings.append(np.column_stack(
+            [np.interp(s, cum, Q[:, k]) for k in range(3)]))
+    out["layers"] = layers
+    out["frames"] = frames
+    Vs, Fs, nv = [], [], 0
+    for r0, r1 in zip(rings[:-1], rings[1:]):
+        if np.hypot(*(r0[0, :2] - r1[0, :2])) > \
+                np.hypot(*(r0[0, :2] - r1[-1, :2])):
+            r1 = r1[::-1]
+        i = np.arange(RING - 1)
+        Fs.append(np.column_stack([i, i + 1, RING + i + 1,
+                                   RING + i]) + nv)
+        Vs.append(np.vstack([r0, r1]))
+        nv += 2 * RING
+    if Vs:
+        out["skin"] = build_mesh(np.vstack(Vs), np.vstack(Fs))
+    pts = load_points("point")
+    if pts:
+        x, y = pts[0].X, pts[0].Y
+        hist, ax = [], []
+        for P, o in zip(Ps, offs):
+            k = int(np.argmin(np.hypot(P[:, 0] - x, P[:, 1] - y)))
+            hist.append(round(float(P[k, 2]), 4))
+            q = P[k, :2] + nrm * o
+            ax.append(rg.Point3d(q[0], q[1], P[k, 2]))
+        out["history"] = hist
+        out["axis"] = rg.PolylineCurve(ax)
+    out["info"] = "\n".join([
+        "{} section states, t {:g} to {:g}".format(len(Ps), t0, t1),
+        "time runs across the cut: {:.3g} deep, {:.3g} per time "
+        "unit".format(H, H / span),
+        "skin: {}".format("yes" if out["skin"] else "no")])
+    return out
+
+
 def main():
     out = dict.fromkeys(OUTPUT_NAMES)
     items = resolve(raw_items("states"))
+    crvs = [g for g in items if isinstance(g, rg.Curve)]
+    if len(crvs) >= 2 and len(crvs) == len(items):
+        tl, _ = parse_times(get_list("times"), len(crvs))
+        return curve_stack(crvs, tl, out)
     sts = [st for st in (state_arrays(g) for g in items) if st]
     if len(sts) < 2:
         remark("Connect two or more states to 'states'.")
         out["info"] = "Connect states."
         return out
-    tl = []
-    for v in get_list("times"):
-        try:
-            tl.append(float(v))
-        except Exception:
-            tl.append(None)
-    if len(tl) != len(sts) or any(t is None for t in tl):
-        if tl:
-            warn("'times' does not match the states; 0, 1, 2 ... "
-                 "is used.")
-        tl = list(range(len(sts)))
+    tl, _ = parse_times(get_list("times"), len(sts))
     lo = np.full(3, np.inf)
     hi = np.full(3, -np.inf)
     for st in sts:

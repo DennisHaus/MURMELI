@@ -242,6 +242,7 @@ def make_film(w, frames, days, name):
         "layers": [{
             "type": "grid", "x0": g.xs[0], "y0": g.ys[0],
             "cell": g.cell, "times": [float(k) for k, _ in frames],
+            "z": np.where(ok, w["zz"], np.nan).astype(np.float32),
             "values": [np.where(ok, np.nan_to_num(full(ok, v)), 0)
                        .astype(np.float32) for _, v in frames],
             "pal": PAL_DAYS, "lo": 0.0, "hi": 1.0, "cut": 0.2,

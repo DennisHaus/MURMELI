@@ -292,6 +292,16 @@ def auto_min_depth(zz, ok, s):
     return max(0.01 / s, 4.0 * noise)
 
 
+def film_ground_of(w):
+    """The height raster a film was made on, so Export Video
+    can show it without a 'terrain'."""
+    g = w["g"]
+    return {"x0": float(g.xs[0]), "y0": float(g.ys[0]),
+            "cell": float(g.cell),
+            "z": np.where(w["ok"], w["zz"], np.nan).astype(
+                np.float32)}
+
+
 def display_mesh(w):
     """The input terrain as triangles, refined where it is much
     coarser than the raster, so colours show the detail."""

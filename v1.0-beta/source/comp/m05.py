@@ -46,7 +46,7 @@ def main():
         ms = []
         for g in geos:
             ms += to_meshes(g, False)
-        per_file.append([m for m in ms if m and m.IsValid])
+        per_file.append([m for m in ms if usable(m)])
     meshes = [m for ms in per_file for m in ms]
     if not meshes:
         warn("No buildings found in the file(s).")

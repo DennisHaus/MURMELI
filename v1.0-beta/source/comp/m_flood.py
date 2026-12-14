@@ -156,6 +156,8 @@ def main():
             "layers": [{
                 "type": "grid", "x0": g.xs[0], "y0": g.ys[0],
                 "cell": g.cell,
+                "z": np.where(ok, w["zz"], np.nan).astype(
+                    np.float32),
                 "times": [0.0] + [t_ / 60.0 for t_, _ in fr],
                 "values": [np.zeros_like(fr[0][1],
                                          dtype=np.float32)] +

@@ -530,7 +530,7 @@ def main():
         name = "hachures"
     out["film"] = film_publish({
         "name": name, "unit": unit, "t0": t0, "t1": t1,
-        "layers": film_layers})
+        "layers": film_layers, "ground": film_ground_of(w)})
     n_up = sum(1 for h in res if h["up"])
     summary("{:,} strokes".format(len(res)))
     out["info"] = "\n".join([

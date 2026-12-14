@@ -50,7 +50,7 @@ def split_kinds(items):
             continue
         if isinstance(g, rg.Brep):
             ms = [m for m in to_meshes(g, False)
-                  if m is not None and m.IsValid]
+                  if usable(m)]
             if not ms:
                 continue
             m = join_meshes(ms)

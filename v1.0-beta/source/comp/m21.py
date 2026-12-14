@@ -155,7 +155,8 @@ def flow_film(w, paths, sp_paths):
                         "rgb": (28, 52, 96), "width": wd,
                         "period": per, "speed": per * 24})
     return film_publish({"name": "flow lines", "unit": "",
-                         "t0": 0.0, "t1": 1.0, "layers": lay})
+                         "t0": 0.0, "t1": 1.0, "layers": lay,
+                         "ground": film_ground_of(w)})
 
 
 def main():

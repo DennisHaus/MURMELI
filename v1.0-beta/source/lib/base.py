@@ -353,6 +353,92 @@ def to_meshes(g, fine=True):
     return []
 
 
+def usable(m):
+    """A mesh with faces, repaired where Rhino calls it invalid
+    (degenerate faces from analysis meshes are common)."""
+    if m is None:
+        return False
+    try:
+        if m.IsValid:
+            return True
+        m.Faces.CullDegenerateFaces()
+        m.Vertices.CullUnused()
+        m.Normals.ComputeNormals()
+        return m.Faces.Count > 0
+    except Exception:
+        return False
+
+
+def overlap(a, b):
+    """Shared XY area of two boxes over the larger box."""
+    w = min(a.Max.X, b.Max.X) - max(a.Min.X, b.Min.X)
+    h = min(a.Max.Y, b.Max.Y) - max(a.Min.Y, b.Min.Y)
+    if w <= 0 or h <= 0:
+        return 0.0
+    aa = (a.Max.X - a.Min.X) * (a.Max.Y - a.Min.Y)
+    ab = (b.Max.X - b.Min.X) * (b.Max.Y - b.Min.Y)
+    return w * h / max(aa, ab, 1e-12)
+
+
+def split_states(items):
+    """Several meshes of the same site are states (Wetness,
+    Erosion or Flood 'states', design variants); tiles side by
+    side, or a terrain with buildings, are one terrain.
+    -> list of item lists, one per state."""
+    kinds = (rg.Mesh, rg.Brep, rg.Surface, rg.Extrusion, rg.SubD)
+    if len(items) < 2 or not all(isinstance(g, kinds)
+                                 for g in items):
+        return [items]
+    bbs = [g.GetBoundingBox(True) for g in items]
+    if all(overlap(bbs[0], b) > 0.8 for b in bbs[1:]):
+        return [[g] for g in items]
+    return [items]
+
+
+def one_state(items, name="terrain"):
+    """For tools that read one terrain: of several states the
+    last is used (graft the wire for one result per state)."""
+    groups = split_states(items)
+    if len(groups) > 1:
+        warn("'{}' holds {} states of the same site: the last "
+             "is used. Graft the wire for one result per state."
+             .format(name, len(groups)))
+    return groups[-1]
+
+
+def parse_times(vals, n):
+    """Times of n states from numbers or dates (2026-03-01,
+    2026-03, 2026). -> (times, date0 or None). Falls back to
+    0, 1, 2 ... when they do not fit."""
+    import datetime
+    nums, days, d0 = [], [], None
+    for v in vals:
+        try:
+            nums.append(float(v))
+            continue
+        except Exception:
+            nums.append(None)
+        s = str(v).strip()[:10]
+        d = None
+        for fmt in ("%Y-%m-%d", "%Y-%m", "%d.%m.%Y", "%Y"):
+            try:
+                d = datetime.datetime.strptime(s, fmt).date()
+                break
+            except Exception:
+                continue
+        days.append(d)
+    if len(nums) == n and all(x is not None for x in nums):
+        return nums, None
+    if len(days) == n and all(d is not None for d in days):
+        d0 = min(days)
+        return [float((d - d0).days) for d in days], \
+            d0.isoformat()
+    if vals:
+        warn("'times' does not match the states; 0, 1, 2 ... "
+             "is used.")
+    return [float(k) for k in range(n)], None
+
+
 def join_meshes(ms):
     m = rg.Mesh()
     m.Vertices.UseDoublePrecisionVertices = True
@@ -365,7 +451,7 @@ def load_mesh(name, fine=True):
     ms = []
     for g in resolve(raw_items(name)):
         ms += to_meshes(g, fine)
-    ms = [m for m in ms if m is not None and m.IsValid]
+    ms = [m for m in ms if usable(m)]
     return join_meshes(ms) if ms else None
 
 
@@ -741,13 +827,18 @@ def mesh_tris(mesh):
 
 def load_surface(name, cell=0.0):
     """Mesh from meshes/Breps, or a grid mesh from point clouds."""
-    items = resolve(raw_items(name))
+    return surface_of(one_state(resolve(raw_items(name)), name),
+                      cell)
+
+
+def surface_of(items, cell=0.0, quiet=False):
+    """Mesh from geometry items (meshes, Breps, clouds)."""
     clouds = [g for g in items if isinstance(g, rg.PointCloud)]
     pts = [p for p in (to_point(g) for g in items) if p is not None]
     ms = []
     for g in items:
         ms += to_meshes(g, True)
-    ms = [m for m in ms if m is not None and m.IsValid]
+    ms = [m for m in ms if usable(m)]
     if ms:
         m = join_meshes(ms)
         m.Normals.ComputeNormals()
@@ -777,6 +868,8 @@ def load_surface(name, cell=0.0):
                          idx[1:, 1:][q], idx[1:, :-1][q]])
     m = build_mesh(v, f)
     m.Vertices.CullUnused()
+    if quiet:
+        return m
     remark("Point cloud converted to a {:.2f} grid mesh.".format(
         ras.cell))
     return m
@@ -825,8 +918,8 @@ def safe_run(fn, label, own):
     status_meter_off()
     if (PROG["used"] or PROG["summary"]) and not PROG["keep"]:
         try:
-            COMP.Message = PROG["summary"] or u"done, {:.1f} s".format(
-                time.time() - PROG["t0"])
+            COMP.Message = PROG["summary"] or \
+                u"done, {:.1f} s".format(time.time() - PROG["t0"])
         except Exception:
             pass
 

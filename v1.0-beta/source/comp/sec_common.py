@@ -21,20 +21,30 @@ SEC_DESCRIPTIONS = {
 
 
 def sampler(mesh):
-    """Function xy (n,2) -> z (n,) with NaN where no terrain."""
-    bb = mesh.GetBoundingBox(True)
-    top = bb.Max.Z + 1.0
-    ray = rg.Intersect.Intersection.MeshRay
-    down = -rg.Vector3d.ZAxis
+    """Function xy (n,2) -> z (n,) with NaN where no terrain.
+    Works on the triangles in numpy: any mesh, also the
+    coloured meshes of the water and erosion tools."""
+    V, F, argb = mesh_arrays(mesh)
+    T = triangles(F)
+    idx = TriIndex(V, T)
 
     def f(xy):
-        z = np.full(xy.shape[0], np.nan)
-        for k, (x, y) in enumerate(xy.tolist()):
-            t = ray(mesh, rg.Ray3d(rg.Point3d(x, y, top), down))
-            if t >= 0:
-                z[k] = top - t
-        return z
+        return idx.height_at(np.asarray(xy, float))
+    f.V = V
+    f.rgb = _rgb_of(argb) if argb is not None and \
+        len(argb) == V.shape[0] else None
     return f
+
+
+def colour_at(f, xy):
+    """Terrain colour (n,3) at xy: nearest vertex."""
+    if f.rgb is None:
+        return None
+    from scipy.spatial import cKDTree
+    if not hasattr(f, "kd"):
+        f.kd = cKDTree(f.V[:, :2])
+    _, k = f.kd.query(np.asarray(xy, float))
+    return f.rgb[k]
 
 
 def cut_along(f, poly, step):
@@ -60,6 +70,46 @@ def cut_along(f, poly, step):
     if len(cur) > 1:
         runs.append(cur)
     return runs, total
+
+
+def cut_grid(poly, step):
+    """Sample positions along a plan polyline."""
+    seg = np.diff(poly[:, :2], axis=0)
+    L = np.hypot(seg[:, 0], seg[:, 1])
+    total = float(L.sum())
+    n = int(max(2, min(20000, total / step + 1)))
+    s = np.linspace(0, total, n)
+    cum = np.concatenate([[0], np.cumsum(L)])
+    k = np.clip(np.searchsorted(cum, s, "right") - 1, 0, len(L) - 1)
+    t = (s - cum[k]) / np.maximum(L[k], 1e-12)
+    return poly[k, :2] + seg[k] * t[:, None], s, total
+
+
+def longest_run(z):
+    """Slice of the longest stretch without NaN."""
+    ok = ~np.isnan(z)
+    best, cur, b0, c0 = 0, 0, 0, 0
+    for i, v in enumerate(ok.tolist()):
+        if v:
+            if cur == 0:
+                c0 = i
+            cur += 1
+            if cur > best:
+                best, b0 = cur, c0
+        else:
+            cur = 0
+    return slice(b0, b0 + best)
+
+
+def band_mesh(x, y, z, rgb, depth):
+    """Coloured strip 'depth' deep under a profile in the XZ
+    plane at y: the terrain colours along the cut."""
+    n = x.size
+    V = np.vstack([np.column_stack([x, np.full(n, y), z]),
+                   np.column_stack([x, np.full(n, y), z - depth])])
+    i = np.arange(n - 1)
+    F = np.column_stack([i, i + 1, n + i + 1, n + i])
+    return build_mesh_rgb(V, F, np.vstack([rgb, rgb]))
 
 
 def section_outputs(f, polys, step, ox, oy, gap):
@@ -175,4 +225,110 @@ def slab_clouds(polys, depth, step):
         P = np.column_stack([xy[ok], z[ok]])
         res.append([make_cloud(P, _colors_of(col[ok]))
                     if col is not None else make_cloud(P)])
+    return res
+
+
+SEC_DESCRIPTIONS.update({
+    "times": (
+        "Time of every state when 'terrain' holds several\n"
+        "states: numbers (years, minutes) or dates such as\n"
+        "Wetness 'state_dates'. Used for the film and its\n"
+        "time stamp (default 0, 1, 2 ...)."),
+    "band": (
+        "Strip under every profile in the colours of the\n"
+        "terrain along the cut (only for coloured meshes or\n"
+        "clouds, e.g. Wetness, Slope, Orthophoto)."),
+    "film": (
+        "With several states: the profile changing from state\n"
+        "to state, for Export Video 'films'."),
+})
+
+
+def state_samplers(groups):
+    """One sampler per state (groups from split_states)."""
+    fs = []
+    for k, g in enumerate(groups):
+        if len(groups) > 1:
+            stage(k, len(groups), "state {} of {}".format(
+                k + 1, len(groups)))
+        m = surface_of(g, quiet=True)
+        if m is not None:
+            fs.append(sampler(m))
+    return fs
+
+
+def state_sections(fs, polys, step, ox, oy, gap, times, date0):
+    """Sections of every state along every cut.
+    -> dict of outputs; trees have one branch per cut and one
+    item per state."""
+    zall = np.concatenate([f.V[:, 2] for f in fs])
+    relief = float(zall.max() - zall.min()) or 1.0
+    # the film exaggerates heights when the cut is long and flat
+    lmax = max(np.hypot(*np.diff(p[:, :2], axis=0).T).sum()
+               for p in polys)
+    ex = 1
+    for e in (1, 2, 5, 10, 20, 50, 100):
+        ex = e
+        if relief * 1.15 * e >= 0.2 * lmax:
+            break
+    res = dict(section=[], profile=[], band=[], length=[],
+               zmin=[], zmax=[])
+    layers = []
+    y = oy
+    fy = 0.0
+    for poly in polys:
+        xy, s, total = cut_grid(poly, step)
+        Z = np.vstack([f(xy) for f in fs])
+        C = [colour_at(f, xy) for f in fs]
+        secs, profs, bands = [], [], []
+        for k in range(len(fs)):
+            r = longest_run(Z[k])
+            if r.stop - r.start < 2:
+                secs.append(None)
+                profs.append(None)
+                bands.append(None)
+                continue
+            zz = Z[k, r]
+            secs.append(rg.PolylineCurve([
+                rg.Point3d(a, b, c) for (a, b), c in
+                zip(xy[r].tolist(), zz.tolist())]))
+            profs.append(rg.PolylineCurve([
+                rg.Point3d(ox + d, y, c) for d, c in
+                zip(s[r].tolist(), zz.tolist())]))
+            bands.append(band_mesh(ox + s[r], y, zz, C[k][r],
+                                   relief * 0.04)
+                         if C[k] is not None else None)
+        res["section"].append(secs)
+        res["profile"].append(profs)
+        res["band"].append(bands)
+        res["length"].append(round(total * m_per_unit(), 3))
+        ok = ~np.isnan(Z)
+        res["zmin"].append(round(float(Z[ok].min()), 4)
+                           if ok.any() else None)
+        res["zmax"].append(round(float(Z[ok].max()), 4)
+                           if ok.any() else None)
+        if ok.any():
+            zb = float(Z[ok].min()) - 0.15 * relief
+            layers.append({
+                "type": "profiles", "s": s, "z": Z,
+                "rgb": (np.stack(C).astype(np.float32)
+                        if all(c is not None for c in C) else None),
+                "times": list(times), "x0": 0.0, "y0": fy,
+                "zb": zb, "exag": ex,
+                "pts": [np.array([[0, fy, 0],
+                                  [s[-1], fy + (float(
+                                      Z[ok].max()) - zb) * ex,
+                                   0]])]})
+            fy -= (float(Z[ok].max()) - zb) * ex * 1.35
+        y -= gap
+    film = {"name": "section" if ex == 1 else
+            "section, heights x{}".format(ex),
+            "unit": "days" if date0 else
+            ("" if get_list("times") else "state"), "t0": float(min(times)),
+            "t1": float(max(times)), "legend": None,
+            "flat": True, "layers": layers}
+    if date0:
+        film["date0"] = date0
+    res["film"] = film_publish(film) if layers and \
+        max(times) > min(times) else None
     return res
