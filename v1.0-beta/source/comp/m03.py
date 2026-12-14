@@ -130,6 +130,9 @@ def main():
             except Exception as e:
                 warn("Mesh colours failed: {}".format(e))
     out["shift"] = rg.Point3d(*origin.tolist())
+    summary("{:,} points{}".format(int(xyz.shape[0]), ", mesh" if
+                                   out.get("mesh") is not None
+                                   else ""))
     out["info"] = "\n".join([
         "{} file(s), {:,} of {:,} points ({:g} %)".format(
             len(files), xyz.shape[0], n_all, pct),

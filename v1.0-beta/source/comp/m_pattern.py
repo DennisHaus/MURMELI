@@ -355,8 +355,10 @@ def image_colours(path, size, angle, ctr):
     return fn
 
 
-def mesh_colours(tex):
-    """Colour function of coloured meshes, seen from above."""
+def mesh_colours(tex, lo_r, hi_r, cell):
+    """Colour function of coloured meshes, seen from above, read
+    on a raster over the areas only (lo_r, hi_r): a large
+    texture (a whole valley) costs nothing outside them."""
     Vs, Ts, As = [], [], []
     for m in tex:
         V, F, argb = mesh_arrays(m)
@@ -378,8 +380,13 @@ def mesh_colours(tex):
     rgb = np.column_stack([(argb >> 16) & 255, (argb >> 8) & 255,
                            argb & 255]).astype(float)
     # texture colours on a fine raster, sampled smoothly
-    lo, hi = V[:, :2].min(0), V[:, :2].max(0)
-    tc = max(cell / 2.0, max(hi - lo) / 3000.0)
+    pad = 2.0 * cell
+    lo = np.maximum(V[:, :2].min(0), np.asarray(lo_r) - pad)
+    hi = np.minimum(V[:, :2].max(0), np.asarray(hi_r) + pad)
+    if np.any(hi <= lo):
+        raise ValueError("'texture' does not lie under the areas")
+    tc = max(cell / 2.0, max(hi - lo) / 3000.0,
+             math.sqrt((hi[0] - lo[0]) * (hi[1] - lo[1]) / 6.0e6))
     nx = int((hi[0] - lo[0]) / tc) + 2
     ny = int((hi[1] - lo[1]) / tc) + 2
     _, col = raster_heights(V, T, lo[0], lo[1], tc, nx, ny,
@@ -515,8 +522,10 @@ def main():
         if cell <= 0:
             cell = ext / 300.0
         try:
-            out["mesh"] = texture_mesh(regs, idx, mesh_colours(tex),
-                                       cell)
+            out["mesh"] = texture_mesh(
+                regs, idx, mesh_colours(
+                    tex, (bb.Min.X, bb.Min.Y), (bb.Max.X, bb.Max.Y),
+                    cell), cell)
             info.append("texture: {} mesh(es), cell {:.3g}".format(
                 len(out["mesh"]), cell))
         except ValueError as e:

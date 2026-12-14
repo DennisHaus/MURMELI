@@ -311,6 +311,7 @@ def main():
         out["info"] = "\n".join(lines)
         return out
     out["images"] = [p for _, p in done]
+    summary("{} sheet(s), {:g} m".format(len(done), px))
     show_progress(0.5, "preview")
     if get_opt("preview", True, bool):
         try:

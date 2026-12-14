@@ -22,7 +22,8 @@ T = [
   ("Position", ["07 Scan Alignment", "20 Shift to Zero",
                 "21 Shift Z to Zero"]),
   ("Print", ["22 Print Tiles", "23 Print Check"]),
-  ("2D drawing", ["69 Pattern Fill", "70 Symbols"])]),
+  ("2D drawing", ["69 Pattern Fill", "70 Symbols",
+                  "72 Overlay"])]),
  ("3 Analysis", [
   ("Lines and sections", ["24 Contours", "25 Hachures",
                           "26 Section",

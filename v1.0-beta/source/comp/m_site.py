@@ -1572,7 +1572,9 @@ def main():
                 nb, parent))
         except Exception as e:
             error("Bake failed: {}".format(e))
-    show_message("")
+    summary("{} lines, {:.1f} x {:.1f} km".format(
+        sum(len(b_) for b_ in branches) + len(trees),
+        (bb[2] - bb[0]) / 1000.0, (bb[3] - bb[1]) / 1000.0))
     out["info"] = "\n".join(
         log + ["area {:.0f} x {:.0f} m".format(
             bb[2] - bb[0], bb[3] - bb[1]),

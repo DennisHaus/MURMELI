@@ -37,7 +37,8 @@ def remark(msg):
     COMP.AddRuntimeMessage(LEVEL.Remark, msg)
 
 
-PROG = {"used": False, "keep": False, "t": 0.0}
+PROG = {"used": False, "keep": False, "t": 0.0, "meter": None,
+        "summary": None, "t0": time.time()}
 
 
 def show_progress(frac, text="", keep=False):
@@ -60,6 +61,37 @@ def show_progress(frac, text="", keep=False):
     if keep or now - PROG["t"] > 0.33:
         PROG["t"] = now
         repaint()
+    if not keep:
+        # Grasshopper does not redraw the canvas while it solves:
+        # the meter in Rhino's status bar does
+        status_meter(frac, text)
+
+
+def status_meter(frac, text):
+    try:
+        import Rhino.UI
+        lab = u"MURMELI " + (COMP.NickName or u"") + (
+            u": " + text if text else u"")
+        if PROG.get("meter") != lab:
+            if PROG.get("meter"):
+                Rhino.UI.StatusBar.HideProgressMeter()
+            Rhino.UI.StatusBar.ShowProgressMeter(0, 1000, lab, True,
+                                                 True)
+            PROG["meter"] = lab
+        Rhino.UI.StatusBar.UpdateProgressMeter(
+            int(1000 * min(max(float(frac), 0.0), 1.0)), True)
+    except Exception:
+        pass
+
+
+def status_meter_off():
+    if PROG.get("meter"):
+        try:
+            import Rhino.UI
+            Rhino.UI.StatusBar.HideProgressMeter()
+        except Exception:
+            pass
+        PROG["meter"] = None
 
 
 def stage(i, n, text="", frac=0.0):
@@ -75,6 +107,12 @@ def show_message(text=""):
         COMP.Message = text
     except Exception:
         pass
+
+
+def summary(text):
+    """Short result shown under the component when it is done,
+    e.g. '1,234 lines' (after a progress bar)."""
+    PROG["summary"] = text
 
 
 def repaint():
@@ -782,10 +820,13 @@ def safe_run(fn, label, own):
     except Exception as e:
         error("Unexpected error: {}".format(e))
         publish({"info": "Error: {}".format(e)})
-    # a progress bar of this solution is done: clear it
-    if PROG["used"] and not PROG["keep"]:
+    # a progress bar of this solution is done: show the result
+    # (or the time it took) instead
+    status_meter_off()
+    if (PROG["used"] or PROG["summary"]) and not PROG["keep"]:
         try:
-            COMP.Message = ""
+            COMP.Message = PROG["summary"] or u"done, {:.1f} s".format(
+                time.time() - PROG["t0"])
         except Exception:
             pass
 

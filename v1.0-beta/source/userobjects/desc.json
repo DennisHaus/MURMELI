@@ -1138,5 +1138,28 @@
 "mesh": "Coloured preview mesh of the whole area.",
 "area_out": "The area as a rectangle in the model.",
 "shift": "LV95 point at the model origin."
+},
+"72_overlay": {
+"terrain": "Terrain to edit: point cloud (e.g. from the LAS/LAZ\nimport), mesh, Brep, surface or block. Several\npieces allowed. The output has the same type.\nSettings: List Access, Type Hint GeometryBase.",
+"refine": "Meshes only: finest edge length where the terrain\nchanges, in model units. Coarse meshes are\nsubdivided there so the form shows.\n0 = automatic (default), -1 = off.",
+"inside": "Where the slope lies:\nFalse = the curve or radius is the outline of the\n    full form, the slope lies outside (default)\nTrue = the slope lies inside and meets the\n    existing terrain exactly at the curve.",
+"result": "Edited terrain, same type as the input.",
+"cut": "Cut volume in m3.",
+"fill": "Fill volume in m3.",
+"net": "Fill minus cut in m3 (positive = material needed).",
+"info": "Summary of the operation.",
+"slope": "True = orient along the terrain: wave crests and\ntile rows follow the contour lines (perpendicular\nto the slope), stamps face downhill. 'angle' then\nturns them further. False = fixed direction\n(default).",
+"layer": "Coloured mesh(es) that lie on top (List Access), e.g.\n'mesh' of Slope Analysis with a hillshade.",
+"base": "Coloured mesh(es) underneath (optional), e.g. 'mesh' of\nOrthophoto or Pattern Fill. With a base the two are\nmixed into one flat mesh and image. Without, the\nresult is a transparent layer for over anything.",
+"mode": "Blend mode, as in Photoshop:\n0 = normal, 1 = multiply (default; darkens, good for\nhillshades), 2 = screen (lightens), 3 = overlay,\n4 = soft light, 5 = darken, 6 = lighten.\nWithout 'base' only 0-2 are possible (the others need\nthe colours below).",
+"opacity": "Opacity of the layer, 0-1 (default 0.5).",
+"regions": "Closed curves (optional): the layer only inside them,\ne.g. 'forest' of Site Plan.",
+"res": "Pixel size in model units. Default: 1/1500 of the\nextent (at most about 4 million pixels).",
+"z": "Height of the flat layer in model units. Default: just\nabove the highest point of the inputs.",
+"file": "PNG file to write (default: in the MURMELI temp\nfolder). With a world file (.pgw).",
+"bake": "Connect a Button: adds the PNG as a picture frame on\nthe layer 'Overlay' (shows the transparency).",
+"mesh": "The flat layer as a coloured mesh (mixed with the base;\nwithout a base the colours carry the transparency,\nwhich some display modes do not show - see 'image').",
+"image": "The layer as a PNG with transparency.",
+"frame": "Rectangle of the image in the model."
 }
 }

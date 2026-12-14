@@ -250,6 +250,8 @@ def main():
     out["lengths"] = lens
     out["drops"] = drops
     out["mesh"], out["legend"] = accumulation_mesh(w)
+    summary("{} lines, {} streams".format(len(lines),
+                                          len(streams)))
     out["info"] = "\n".join([
         "{} flow lines, {} streams (from {:,.0f} m2 upstream)"
         .format(len(lines), len(streams), thr),

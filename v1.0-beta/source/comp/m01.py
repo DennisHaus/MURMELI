@@ -178,6 +178,7 @@ def main():
     if pct >= 5 and xyz.shape[0] > 20000000:
         warn("{:,} points: lower 'pct' if Rhino gets slow.".format(
             xyz.shape[0]))
+    summary("{:,} points".format(xyz.shape[0]))
     out["info"] = "\n".join([
         "{} file(s) ({}), {:,} points ({})".format(
             len(files), ", ".join(sorted(set(kinds))),

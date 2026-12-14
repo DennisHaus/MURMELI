@@ -532,6 +532,7 @@ def main():
         "name": name, "unit": unit, "t0": t0, "t1": t1,
         "layers": film_layers})
     n_up = sum(1 for h in res if h["up"])
+    summary("{:,} strokes".format(len(res)))
     out["info"] = "\n".join([
         "{:,} hachures in {} rows ({} uphill on hilltops)".format(
             len(res), nrow, n_up),

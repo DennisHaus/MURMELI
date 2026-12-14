@@ -112,6 +112,8 @@ comps = [
  ("70_symbols", "", "h_symbols", "m_symbols", []),
  ("71_orthophoto", "", "h_ortho", "m_ortho",
   ["ortho_common", "map_pick"]),
+ ("72_overlay", "", "h_overlay", "m_overlay",
+  ["tri", "edit", "map_pick"]),
  ("65_export_video", "# r: imageio-ffmpeg\n# r: pillow\n", "h_video",
   "m_video", ["ana", "tri", "edit", "film"]),
 ]

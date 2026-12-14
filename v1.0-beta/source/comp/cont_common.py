@@ -342,5 +342,6 @@ def contour_main(refine):
     if drop:
         info.append("{} lines shorter than {:.3g} removed".format(
             n_drop, min_len))
+    summary("{} lines".format(len(minor) + len(majors)))
     out["info"] = "\n".join(info)
     return out
