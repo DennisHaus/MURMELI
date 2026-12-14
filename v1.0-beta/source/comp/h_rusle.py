@@ -31,7 +31,8 @@ INPUTS
   limit      float  outline from this loss, t/ha/yr (default 4)
   lmax       float  longest slope length in m (default 300)
   cell       float  raster size (0 = auto)
-  min_depth  float  min. depth of a depression (default 1 cm)
+  min_depth  float  depth of a pond (default: auto,
+                    4 x terrain roughness, min. 1 cm)
 OUTPUTS
   mesh, cover, risk_zones, loss, mean, legend, info
 """

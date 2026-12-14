@@ -57,7 +57,7 @@ comps = [
  ("22_print_tiles", "", "h27", "m27",
   ["tri", "edit", "solid", "stl"]),
  ("23_print_check", "", "h_check", "m_check", []),
- ("24_contours", "", "h17", "m17", ["cont_common"]),
+ ("24_contours", "", "h17", "m17", ["tri", "cont_common"]),
  ("25_hachures", "", "h_hach", "m_hach", W),
  ("26_section", "", "h18", "m18",
   ["ana", "tri", "edit", "sec_common"]),

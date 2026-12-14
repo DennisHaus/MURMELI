@@ -19,7 +19,8 @@ INPUTS
   rain       float  rain intensity in mm/h (default 30)
   rough      float  roughness, Manning n (default 0.05 meadow)
   cell       float  raster size (0 = auto)
-  min_depth  float  min. depth of a depression (default 1 cm)
+  min_depth  float  depth of a pond (default: auto,
+                    4 x terrain roughness, min. 1 cm)
   tail       float  film: tail behind each particle in
                     minutes (default 3; 0 = points pile up)
 OUTPUTS

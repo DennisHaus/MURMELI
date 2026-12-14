@@ -3,29 +3,49 @@
 DESCRIPTIONS = dict(WATER_DESCRIPTIONS)
 DESCRIPTIONS.update({
     "scale": (
-        "Map scale 1:x the hachures are drawn for (0 = the\n"
-        "terrain fills about 25 cm). Sets the spacing (0.8 mm\n"
-        "on paper) and the row height."),
+        "Map scale the hachures are drawn for: the number\n"
+        "after the colon, e.g. 20000 for 1:20'000 (0.00005\n"
+        "or 1/20000 also works). Sets everything else: the\n"
+        "strokes are 0.8 mm apart on paper and about 2-4 mm\n"
+        "long. Larger number = coarser, fewer strokes.\n"
+        "Default: the scale at which the terrain is about\n"
+        "25 cm wide on paper. Values that would give more\n"
+        "than about 40'000 strokes are coarsened (see info)."),
     "spacing": (
-        "Distance between strokes in model units (0 = from\n"
-        "the scale)."),
+        "Distance between neighbouring strokes in model\n"
+        "units. Overrides the scale. Smaller = denser and\n"
+        "darker, more strokes, slower. Default: 0.8 mm on\n"
+        "paper at 'scale'."),
     "step": (
-        "Height between two rows in model units (0 = from\n"
-        "the scale and the steepest slopes)."),
+        "Height between two rows of strokes in model units:\n"
+        "every row starts on a contour and ends on the next.\n"
+        "Smaller = shorter strokes, more rows. Default: from\n"
+        "the spacing and the slopes (strokes about 4 x the\n"
+        "spacing long on average slopes)."),
     "min_slope": (
-        "Below this slope in degrees strokes stop: flat\n"
-        "ground stays white (default 2)."),
+        "Below this slope (degrees) no strokes are drawn:\n"
+        "flat ground stays white. Larger = more white on\n"
+        "valley floors and plateaus. Default 2."),
     "smooth": (
-        "Smoothing passes of the terrain before hachuring\n"
-        "(default 2; 0 = raw)."),
+        "Smoothing passes of the terrain before hachuring.\n"
+        "Hachures need simple forms: more passes = calmer,\n"
+        "more generalised strokes, small bumps disappear.\n"
+        "Default 2, 0 = raw terrain."),
     "style": (
-        "0 = slope: the steeper, the darker (default)\n"
+        "0 = slope: the steeper, the darker (Lehmann,\n"
+        "default)\n"
         "1 = shadow: darker away from the north-west light\n"
-        "2 = slope and aspect: colour by the facing direction"),
+        "2 = slope and aspect: width by slope, colour by the\n"
+        "facing direction"),
     "heads": (
         "True = round heads at the upper end of the strokes\n"
         "('blob and streak', as drawn by hand); softens the\n"
-        "top of steep slopes (default True)."),
+        "top of steep slopes. Default True."),
+    "cell": (
+        "Raster size for reading the terrain, in model\n"
+        "units. Default: automatic, about 500 cells on the\n"
+        "longer side. Smaller = strokes follow finer forms,\n"
+        "slower."),
     "strokes": "Centre line of every stroke, on the terrain.",
     "wedges": (
         "All strokes as one mesh of tapering bands, width\n"
@@ -58,7 +78,7 @@ class Occupancy(object):
         self.cs = d
         self.lo = lo
         n = np.ceil((hi - lo) / d).astype(int) + 3
-        while n[0] * n[1] > 16e6:
+        while n[0] * n[1] > 4e6:
             self.cs *= 1.5
             n = np.ceil((hi - lo) / self.cs).astype(int) + 3
         self.n = n
@@ -364,6 +384,9 @@ def params(w, zz, ok):
     g, s = w["g"], w["s"]
     size = max(g.xs[-1] - g.xs[0], g.ys[-1] - g.ys[0])
     M = get_opt("scale", 0.0, float)
+    if 0 < M < 1:
+        M = 1.0 / M
+        remark("'scale' read as 1:{:,.0f}.".format(M))
     if M <= 0:
         raw = size * s / 0.25
         e10 = 10 ** math.floor(math.log10(raw))
@@ -371,6 +394,17 @@ def params(w, zz, ok):
                  if n * e10 >= raw)
     lmin = 0.0008 * M / s                   # 0.8 mm on paper
     e = get_opt("spacing", 0.0, float) or lmin
+    # keep the number of strokes manageable (memory, Rhino):
+    # about area / (4 e^2) strokes, at most ~40000
+    area = float(ok.sum()) * g.cell ** 2
+    e_min = max(math.sqrt(area / (4.0 * 40000.0)), 0.5 * g.cell)
+    if e < e_min:
+        warn("Spacing {:.3g} would give far too many strokes; "
+             "using {:.3g} (= 1:{:,.0f}). For 1:20'000 enter "
+             "20000 in 'scale'.".format(e, e_min,
+                                         e_min * s / 0.0008))
+        e = e_min
+        M = e * s / 0.0008
     zf = np.where(ok, zz, np.nanmean(zz))
     gy, gx = np.gradient(ndimage.uniform_filter(zf, 3), g.cell)
     sl = np.hypot(gx, gy)[ok]
@@ -380,6 +414,7 @@ def params(w, zz, ok):
     # typical strokes about four spacings (Samsonov, Fig. 13b)
     h = get_opt("step", 0.0, float) or max(e * tmax, 4 * e * tmed,
                                            1e-6)
+    h = max(h, 1e-9)
     zr = float(np.nanmax(zz) - np.nanmin(zz))
     if zr / h > 120:
         h = zr / 120.0

@@ -29,7 +29,8 @@ INPUTS
   zone_cover  List Access, int  cover for every zone
   show        float  time to show in hours (default: end of rain)
   cell        float  raster size (0 = auto)
-  min_depth   float  min. depth of a depression (default 1 cm)
+  min_depth   float  depth of a pond (default: auto,
+                     4 x terrain roughness, min. 1 cm)
 OUTPUTS
   mesh, wet_zones, times, saturated, runoff, total, coeff,
   legend, info

@@ -25,7 +25,8 @@ INPUTS
   depth      float  water from this depth counts, in m
                     (default 0.02)
   cell       float  raster size (0 = auto)
-  min_depth  float  min. depth of a depression (default 1 cm)
+  min_depth  float  depth of a pond (default: auto,
+                    4 x terrain roughness, min. 1 cm)
 OUTPUTS
   mesh, ever, always, bands, share, legend, info
 """

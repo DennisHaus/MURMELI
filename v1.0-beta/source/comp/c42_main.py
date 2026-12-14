@@ -12,6 +12,7 @@ DESCRIPTIONS = {
         "inside = True: total width, where the form meets\n"
         "the terrain."),
     "sa": "Maximum slope angle in degrees (default 33).",
+    "level": LEVEL_DESC,
 }
 
 
@@ -26,6 +27,42 @@ def main():
         remark("Connect one or more curves to 'crv'.")
     if ins and w <= 0:
         warn("With inside = True, set 'w' (the total width).")
+    lv, hl = get_level()
+    if lv:
+        if hl is None:
+            return run_operation(lambda xyz: xyz[:, 2], "")
+        slope = math.tan(math.radians(sa))
+        half = w / 2.0
+        polys = [curve_polyline(c, max(half / 4.0, 1e-3)
+                                if half > 0 else 1.0)
+                 for c in crvs]
+
+        def regions_lv(t):
+            pad = half if ins else half + level_pad(t, hl, slope)
+            return curves_rect(polys, pad)
+
+        def op_lv(xyz):
+            z = xyz[:, 2].copy()
+            tz = np.full(z.shape, hl)
+            zmin, zmax = float(z.min()), float(z.max())
+            pad = max(abs(hl - zmin), abs(hl - zmax)) / slope
+            for poly in polys:
+                nr = bbox_near(xyz[:, :2], poly, half + pad)
+                if not nr.any():
+                    continue
+                d, _ = seg_nearest(xyz[nr, :2], poly)
+                if ins:
+                    z[nr] = absolute_inside(z[nr], tz[nr], half - d,
+                                            slope, 0)
+                else:
+                    z[nr] = absolute(z[nr], tz[nr],
+                                     np.maximum(0.0, d - half),
+                                     slope, 0.0, 0)
+            return z
+        return run_operation(
+            op_lv, "Relative Path, level at {:g}: w {:g}, "
+            "{:g} deg".format(hl, w, sa),
+            half / 3.0 if half > 0 else None, regions_lv)
     L = abs(h) * math.pi / (2.0 * math.tan(math.radians(sa)))
     half = w / 2.0
     Li = min(L, half) if (ins and half > 0) else L

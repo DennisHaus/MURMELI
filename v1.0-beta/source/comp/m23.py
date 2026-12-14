@@ -5,36 +5,36 @@ DESCRIPTIONS.update({
     "select": (
         "Catchments to pick (List Access): points (set one\n"
         "with a Point param and click into the catchment) or\n"
-        "numbers, 0 = the largest, 1 = the next ..."),
+        "numbers, 0 = the first point, 1 = the second ..."),
     "picked": "Outline(s) of the picked catchment(s).",
     "picked_mesh": "Terrain of the picked catchment(s) only.",
     "picked_area": "Area of the picked catchment(s) in m2.",
 })
 DESCRIPTIONS.update({
     "pts": (
-        "Outlet points (List Access). Empty = all catchments\n"
-        "of the site. With points: the area upstream of\n"
-        "each point (snapped to the strongest flow nearby)."),
-    "min_area": (
-        "Smallest catchment that is shown, in m2\n"
-        "(0 = automatic, 1 % of the site)."),
+        "Points (List Access): for each point the whole area\n"
+        "whose water flows through it (its catchment). Set a\n"
+        "point on a stream or at a valley exit; it is moved\n"
+        "to the strongest flow within 'snap'. Several points\n"
+        "along a river give nested catchments. Empty = the\n"
+        "catchment of the main outlet of the site."),
     "rain": "Rain in mm for the runoff (default 10).",
     "coeff": "Runoff coefficient 0-1 (default 1).",
     "snap": (
-        "Search radius in model units to snap outlet points\n"
-        "onto the flow path (default 2 cells, 0 = off)."),
+        "Search radius in model units: each point moves to\n"
+        "the strongest flow within it, so it sits on the\n"
+        "stream and not beside it. Default 5 cells (see\n"
+        "'cell'), 0 = use the point as it is. Too large and\n"
+        "it may jump into a neighbouring valley."),
     "outline": (
         "Outline of every catchment as a smooth curve on the\n"
         "terrain (tree, one branch per catchment)."),
     "area": "Area of every catchment in m2.",
     "runoff": "Runoff of every catchment for 'rain', in m3.",
-    "outlet": (
-        "Where every catchment drains: the lowest point of\n"
-        "its depression, its exit at the edge, or the\n"
-        "snapped outlet point."),
+    "outlet": "The snapped points (where each catchment drains).",
     "mesh": (
-        "Your terrain coloured by catchment; areas smaller\n"
-        "than min_area stay grey."),
+        "Your terrain coloured by catchment, the rest grey.\n"
+        "Nested catchments: the smaller one on top."),
 })
 OUTPUT_NAMES = ["outline", "area", "runoff", "outlet", "mesh",
                 "picked", "picked_mesh", "picked_area",
@@ -52,22 +52,6 @@ def upstream_mask(recv, order, outlet, n):
     return np.frombuffer(bytes(up), dtype=np.uint8).astype(bool)
 
 
-def smooth_labels(lab, n):
-    """Remove one-cell fingers: every cell takes the label that
-    is strongest in its neighbourhood."""
-    if n == 0:
-        return lab
-    best = np.zeros(lab.shape)
-    out = np.zeros_like(lab)
-    for k in range(1, n + 1):
-        f = ndimage.gaussian_filter((lab == k).astype(float), 1.5)
-        take = f > best
-        best = np.where(take, f, best)
-        out = np.where(take, k, out)
-    out[lab == 0] = 0
-    return out
-
-
 def main():
     out = dict.fromkeys(OUTPUT_NAMES)
     w = water_setup()
@@ -80,54 +64,40 @@ def main():
     site = ok.sum() * w["cell_m2"]
     masks, outlets = [], []
     pts = load_points("pts")
+    cells = []
     if pts:
-        snap = get_opt("snap", 2.0 * g.cell, float)
+        snap = get_opt("snap", 5.0 * g.cell, float)
         for p in pts:
             c = snap_outlet(g, w["acc_d8"], p.X, p.Y,
                             max(0.0, snap))
             if c is None or not ok.ravel()[c]:
-                warn("An outlet point is outside the terrain.")
+                warn("A point is outside the terrain.")
                 continue
-            m = upstream_mask(w["recv"], w["order"], c,
-                              zz.size).reshape(zz.shape) & ok
-            masks.append(m)
-            j, i = divmod(c, g.nx)
-            outlets.append(rg.Point3d(float(g.xs[i]),
-                                      float(g.ys[j]),
-                                      float(zz[j, i])))
+            cells.append(c)
     else:
-        nb = len(w["basins"])
-        lab = catchment_labels(w["recv"], w["order"],
-                               w["basin_lab"], nb).reshape(zz.shape)
-        lab[~ok] = 0
-        labs, counts = np.unique(lab[ok], return_counts=True)
-        thr = get_opt("min_area", 0.0, float)
-        if thr <= 0:
-            thr = site * 0.01
-        keep = [(l, c) for l, c in zip(labs.tolist(),
-                                       counts.tolist())
-                if c * w["cell_m2"] >= thr]
-        keep.sort(key=lambda lc: -lc[1])
-        for l, _ in keep:
-            masks.append(lab == l)
-            if l <= nb:
-                b = w["basins"][l - 1]["mask"]
-                k = np.argmin(np.where(b, zz, np.inf))
-            else:
-                k = l - nb - 1
-            j, i = divmod(int(k), g.nx)
-            outlets.append(rg.Point3d(float(g.xs[i]),
-                                      float(g.ys[j]),
-                                      float(zz[j, i])))
+        # no point: the place where most water leaves the site
+        edge = (w["recv"] < 0) & ok.ravel()
+        acc = np.where(edge, w["acc_d8"], -1.0)
+        cells.append(int(np.argmax(acc)))
+        remark("No point given: catchment of the main outlet. "
+               "Set a point in 'pts' for your own.")
+    for c in cells:
+        m = upstream_mask(w["recv"], w["order"], c,
+                          zz.size).reshape(zz.shape) & ok
+        masks.append(m)
+        j, i = divmod(c, g.nx)
+        outlets.append(rg.Point3d(float(g.xs[i]),
+                                  float(g.ys[j]),
+                                  float(zz[j, i])))
+    # nested catchments: the smaller ones are coloured on top
     labels = np.zeros(zz.shape, dtype=np.int64)
-    for k, m in enumerate(masks, 1):
-        labels[m & (labels == 0)] = k
-    if not pts:
-        labels = smooth_labels(labels, len(masks))
+    for k in sorted(range(1, len(masks) + 1),
+                    key=lambda k: masks[k - 1].sum()):
+        labels[masks[k - 1] & (labels == 0)] = k
     outl, area = [], []
     for k in range(1, len(masks) + 1):
-        m = labels == k if not pts else masks[k - 1]
-        area.append(round(float(m.sum()) * w["cell_m2"], 2))
+        m = masks[k - 1]
+        area.append(round(float(m.sum() * w["cell_m2"]), 2))
         f = ndimage.gaussian_filter(m.astype(float), 1.2)
         f[~ok] = np.nan
         crvs = smooth_curves(w, f, 0.5, rounds=3, min_len=8)
@@ -190,9 +160,11 @@ def main():
     out["mesh"] = build_mesh_rgb(V, np.column_stack([T, T[:, 2]]),
                                  vcol)
     out["info"] = "\n".join([
-        "{} catchment(s){}, total {:,.1f} m2 of {:,.1f} m2"
-        .format(len(masks), " upstream of points" if pts else "",
-                sum(area), site),
+        "{} catchment(s) upstream of {}, site {:,.1f} m2".format(
+            len(masks), "your point(s)" if pts else
+            "the main outlet", site),
+        "areas: " + ", ".join("{:,.0f} m2".format(a)
+                              for a in area),
         "raster {} x {}, cell {:.3f}".format(g.nx, g.ny, g.cell),
     ])
     return out

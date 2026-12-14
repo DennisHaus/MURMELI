@@ -68,12 +68,19 @@ WATER_DESCRIPTIONS = {
         "(List Access, GeometryBase)."),
     "cell": (
         "Raster size for the water calculation in model\n"
-        "units (0 = automatic, about 500 cells on the longer\n"
-        "side). The results are drawn on your terrain, not\n"
+        "units. Empty = automatic, about 500 cells on the\n"
+        "longer side. Smaller = finer detail (narrow channels,\n"
+        "small ditches) but slower; larger = only the big\n"
+        "valleys. The results are drawn on your terrain, not\n"
         "on the raster."),
     "min_depth": (
-        "Minimum depth of a depression to count as a basin,\n"
-        "in model units (default 1 cm)."),
+        "How deep a hollow must be to hold water as a pond,\n"
+        "in model units. Flow ends in such ponds; shallower\n"
+        "hollows are filled and the water runs on through\n"
+        "them. Empty = automatic: 4 x the roughness of the\n"
+        "terrain (scan or survey noise), at least 1 cm.\n"
+        "Larger = fewer ponds, longer lines and streams;\n"
+        "raise it if lines stop on a flat valley floor."),
 }
 
 
@@ -148,11 +155,15 @@ def water_setup(route=True, max_cells=1000000, name="terrain",
     if not route:
         return {"mesh": mesh, "V": V, "T": T, "idx": idx, "g": g,
                 "zz": zz, "ok": ok, "s": s, "cell_m2": cell_m2}
-    filled, recv, order = flow_routing(zz, g.cell)
+    min_depth = get_opt("min_depth", 0.0, float)
+    if min_depth <= 0:
+        min_depth = auto_min_depth(zz, ok, s)
+    zr, n_flat = route_surface(zz, ok, g.cell, min_depth / 4.0)
+    filled, recv, order = flow_routing(zr, g.cell)
     acc_d8 = accumulate(recv, order, ok * cell_m2)
     acc = mfd_accumulate(filled, recv, order, ok * cell_m2, g.cell)
-    depth = np.where(ok, filled - zz, 0.0)
-    min_depth = get_opt("min_depth", 0.01 / s, float)
+    depth = np.where(ok, filled - zr, 0.0)
+    w_md = min_depth
     lab_all, n_all = label_regions(depth > 1e-9)
     basins = []
     for k in range(1, n_all + 1):
@@ -174,7 +185,107 @@ def water_setup(route=True, max_cells=1000000, name="terrain",
             "cell_m2": cell_m2, "filled": filled, "recv": recv,
             "order": order, "acc": acc, "acc_d8": acc_d8,
             "depth": depth, "basins": basins,
-            "basin_lab": basin_lab}
+            "basin_lab": basin_lab, "min_depth": w_md,
+            "zr": zr, "n_flat": n_flat}
+
+
+def route_surface(zz, ok, cell, noise):
+    """Heights for routing water across flat ground.
+
+    On flat valley floors the measured heights are mostly noise,
+    and water would spread in many parallel threads. There the
+    floor is smoothed (keeping its fall down the valley) and
+    tilted slightly away from the higher ground on either side
+    and towards lower ground (a channel), so the water gathers
+    in the channel or, without one, in the middle of the floor
+    and runs down it as one river (after Garbrecht & Martz
+    1997).
+    -> (heights, number of flat cells)."""
+    if ok.sum() < 50:
+        return zz, 0
+    hole = ~ok
+    if hole.any():
+        ii = ndimage.distance_transform_edt(
+            hole, return_distances=False, return_indices=True)
+        zf = zz[ii[0], ii[1]]
+    else:
+        zf = zz
+    s2 = ndimage.gaussian_filter(zf, 2.0, mode="nearest")
+    gy, gx = np.gradient(s2, cell)
+    slope = np.hypot(gx, gy)
+    thr = max(3.0 * noise / cell, 0.005)
+    flat = ok & (slope < thr)
+    flat = ndimage.binary_opening(flat, iterations=2)
+    lab, n = ndimage.label(flat)
+    if n == 0:
+        return zz, 0
+    size = ndimage.sum(flat, lab, np.arange(1, n + 1))
+    big = np.zeros(n + 1, dtype=bool)
+    big[1:] = size >= 100
+    flat = big[lab]
+    if not flat.any():
+        return zz, 0
+    # level of the nearest flat cell, seen from every cell
+    jj = ndimage.distance_transform_edt(
+        ~flat, return_distances=False, return_indices=True)
+    lvl = s2[jj[0], jj[1]]
+    high = ~flat & ok & (s2 > lvl + noise)
+    low = ~flat & ok & (s2 < lvl - noise)
+    d_high = ndimage.distance_transform_edt(~high) * cell \
+        if high.any() else np.zeros(zz.shape)
+    # towards lower ground (a channel, the valley exit)
+    d_low = ndimage.distance_transform_edt(~low) * cell \
+        if low.any() else np.zeros(zz.shape)
+    # smooth the floor with floor cells only: the slopes
+    # beside it must not lift its edges
+    fw = flat.astype(float)
+    s6 = ndimage.gaussian_filter(np.where(flat, zf, 0.0), 6.0,
+                                 mode="nearest")
+    s6 = s6 / np.maximum(ndimage.gaussian_filter(
+        fw, 6.0, mode="nearest"), 1e-9)
+    # tilt by at most 2 x the noise: enough to give the floor a
+    # direction, too little to lift it above a real channel or
+    # the foot of a slope (heights are only ever lowered)
+    lab, n = ndimage.label(flat)
+    idx = np.arange(1, n + 1)
+    mh = np.r_[1.0, np.maximum(ndimage.maximum(d_high, lab, idx),
+                               1e-9)]
+    ml = np.r_[1.0, np.maximum(ndimage.maximum(d_low, lab, idx),
+                               1e-9)]
+    th = d_high / mh[lab]
+    tl = 1.0 - d_low / ml[lab] if low.any() else 0.0 * th
+    # cross tilt about as steep as the fall down the valley, so
+    # water reaches the river within about one floor width
+    gy6, gx6 = np.gradient(s6, cell)
+    fall = np.r_[0.0, ndimage.median(np.hypot(gx6, gy6), lab, idx)]
+    amp_h = np.maximum(noise, fall * mh)
+    # the pull towards lower ground is the stronger one: a
+    # channel off the middle of the floor still wins
+    amp_l = np.maximum(noise, 2.5 * fall * ml)
+    zr = zz.copy()
+    zr[flat] = s6[flat] - (amp_h[lab] * th + amp_l[lab] * tl)[flat]
+    # the banks of a channel next to the floor are kept below
+    # the lowered floor beside them, so water can run in
+    dist_f, near = ndimage.distance_transform_edt(
+        ~flat, return_indices=True)
+    bank = low & (dist_f <= 10)
+    if bank.any():
+        zn = zr[near[0], near[1]] - noise * dist_f / 10.0
+        zr[bank] = np.minimum(zz[bank], zn[bank])
+    return zr, int(flat.sum())
+
+
+def auto_min_depth(zz, ok, s):
+    """Depressions shallower than the roughness of the terrain
+    are noise (scan or survey), not ponds: 4 x the typical
+    height noise, at least 1 cm."""
+    zf = np.where(ok, zz, np.nanmean(zz))
+    r = zf - ndimage.gaussian_filter(zf, 1.5, mode="nearest")
+    r = r[ok]
+    if r.size == 0:
+        return 0.01 / s
+    noise = 1.4826 * float(np.median(np.abs(r - np.median(r))))
+    return max(0.01 / s, 4.0 * noise)
 
 
 def display_mesh(w):
@@ -203,6 +314,15 @@ def colored_terrain(w, values, colorize):
     val = w["g"].sample(np.nan_to_num(values), V[:, :2])
     rgb = colorize(val)
     return build_mesh_rgb(V, np.column_stack([T, T[:, 2]]), rgb)
+
+
+def on_terrain_many(w, xys):
+    """on_terrain for a list of xy arrays in one pass."""
+    if not xys:
+        return []
+    n = [x.shape[0] for x in xys]
+    z = on_terrain(w, np.vstack(xys))
+    return np.split(z, np.cumsum(n)[:-1])
 
 
 def on_terrain(w, xy):
@@ -288,7 +408,7 @@ def flow_paths(w, seeds_xy, step=0.4, stop=None):
 
     -> list of (k, 2) world xy arrays."""
     g = w["g"]
-    zs = np.where(w["ok"], w["zz"], np.nan)
+    zs = np.where(w["ok"], w.get("zr", w["zz"]), np.nan)
     # fill only small pits, keep real basins
     small = (w["depth"] > 0) & (w["basin_lab"] == 0)
     zs = np.where(small, w["filled"], zs)
@@ -307,6 +427,7 @@ def flow_paths(w, seeds_xy, step=0.4, stop=None):
     zprev = ndimage.map_coordinates(zs, P.T, order=1)
     stopm = None if stop is None else stop.astype(float)
     okf = w["ok"].astype(float)
+    soft = np.zeros(m, dtype=bool)
 
     def grad(Q):
         a = ndimage.map_coordinates(gr, Q.T, order=1,
@@ -338,6 +459,9 @@ def flow_paths(w, seeds_xy, step=0.4, stop=None):
             okf, Qn.T, order=0, mode="constant", cval=0) < 0.5
         move = ~(flat | out_ | up | off)
         end = ~move
+        # stuck on flat ground (not at the edge): continue
+        # along the routing below
+        soft[ia[(flat | up) & ~(out_ | off)]] = True
         if stopm is not None:
             hit = ndimage.map_coordinates(stopm, Qn.T, order=0,
                                           mode="nearest") > 0.5
@@ -353,11 +477,47 @@ def flow_paths(w, seeds_xy, step=0.4, stop=None):
     I, Pp = I[o], Pp[o]
     cut = np.flatnonzero(np.diff(I)) + 1
     lines = []
-    for L in np.split(Pp, cut):
+    ids = I[np.r_[0, cut]] if I.size else I
+    for k, L in zip(ids.tolist(), np.split(Pp, cut)):
+        if soft[k]:
+            L = continue_on_flats(w, L, stop)
         if L.shape[0] < 4:
             continue
         lines.append(g.world(L))
     return lines
+
+
+def continue_on_flats(w, L, stop):
+    """Where the terrain gets too flat for the steepest-descent
+    line, follow the flow routing (which also crosses flat
+    valley floors and filled pits) to the edge or a basin."""
+    g = w["g"]
+    recv = w["recv"]
+    ok = w["ok"].ravel()
+    st = None if stop is None else stop.ravel()
+    j = int(np.clip(round(L[-1, 0]), 0, g.ny - 1))
+    i = int(np.clip(round(L[-1, 1]), 0, g.nx - 1))
+    c = j * g.nx + i
+    tail = []
+    seen = set()
+    for _ in range(g.nx * g.ny):
+        if c in seen or not ok[c]:
+            break
+        seen.add(c)
+        if st is not None and st[c]:
+            break
+        r = int(recv[c])
+        if r < 0:
+            break
+        tail.append(divmod(r, g.nx))
+        c = r
+    if not tail:
+        return L
+    T = np.array(tail, dtype=float)
+    # smooth the 8-direction steps of the routing a little
+    if T.shape[0] > 4:
+        T = chaikin_xy(T, 2, False)
+    return np.vstack([L, T])
 
 
 def _fill(z, vol, hi, k, st, depth=0):

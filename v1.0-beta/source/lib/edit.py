@@ -185,6 +185,33 @@ def get_inside():
     return bool(get_opt("inside", False, bool))
 
 
+LEVEL_DESC = (
+    "False (default) = 'h' is added to the terrain: the\n"
+    "form follows the slope, e.g. 4 m higher everywhere.\n"
+    "True = 'h' is a height to cut and fill to, e.g. 400\n"
+    "(m a.s.l. in swisstopo models): the result is level,\n"
+    "joined to the terrain by an embankment of 'sa'.")
+
+
+def get_level():
+    """-> (level mode, h) ; h None if level mode lacks h."""
+    lv = bool(get_opt("level", False, bool))
+    if not lv:
+        return False, None
+    h = get_opt("h", None, float)
+    if h is None:
+        error("With level = True, set 'h' to the height to cut "
+              "and fill to, e.g. 400.")
+    return True, h
+
+
+def level_pad(t, h, slope):
+    """Reach of an embankment down/up to the level h."""
+    z = t.xyz[:, 2]
+    dz = max(abs(h - float(z.min())), abs(h - float(z.max())))
+    return dz / max(slope, 1e-6)
+
+
 def ramp_profile(d_out, L, inside_mode, size):
     """Share of the full height (0..1) for relative forms.
 

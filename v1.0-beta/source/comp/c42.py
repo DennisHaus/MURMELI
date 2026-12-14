@@ -15,6 +15,9 @@ INPUTS
   sa       float  max. slope angle in degrees (default 33)
   inside   bool   slope inside w instead of outside (default False)
   refine   float  mesh edge length (0 = auto, -1 = off)
+  level    bool   False = add h (parallel to the slope),
+                  True = cut and fill to the height h, level
+                  (default False)
 OUTPUTS
   result, cut, fill, net, info
 """

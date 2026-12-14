@@ -21,18 +21,24 @@ def flow_routing(zz, cell):
 
     zl = np.where(valid, zz, np.inf).ravel().tolist()
     vl = valid.ravel().tolist()
+    # tie-break on flat ground: the lower line of the terrain
+    # seen at a larger scale (the valley centre) drains first,
+    # so water on a flat valley floor runs down its middle
+    zf = np.where(valid, zz, np.nanmean(zz) if valid.any() else 0)
+    sm = ndimage.gaussian_filter(zf, 4.0, mode="nearest")
+    sm = sm.ravel().tolist()
     filled = list(zl)
     recv = [-1] * n
     seen = bytearray(n)
     heap = []
     for c in np.flatnonzero(seed).tolist():
-        heap.append((zl[c], c))
+        heap.append((zl[c], sm[c], c))
         seen[c] = 1
     heapq.heapify(heap)
     order = []
     push, pop = heapq.heappush, heapq.heappop
     while heap:
-        fz, c = pop(heap)
+        fz, _s, c = pop(heap)
         order.append(c)
         j, i = divmod(c, nx)
         for dj, di in OFFS:
@@ -49,7 +55,7 @@ def flow_routing(zz, cell):
                 z2 = fz
             filled[nb] = z2
             recv[nb] = c
-            push(heap, (z2, nb))
+            push(heap, (z2, sm[nb], nb))
 
     filled = np.array(filled).reshape(ny, nx)
     filled[~valid] = np.nan

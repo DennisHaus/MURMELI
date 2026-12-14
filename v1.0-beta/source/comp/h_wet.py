@@ -14,7 +14,8 @@ INPUTS
   wet        float  index from which the ground counts as wet
                     (default 0 = the wettest 20 %)
   cell       float  raster size (0 = auto)
-  min_depth  float  min. depth of a depression (default 1 cm)
+  min_depth  float  depth of a pond (default: auto,
+                    4 x terrain roughness, min. 1 cm)
 OUTPUTS
   mesh, wet_zones, share, legend, info
 """

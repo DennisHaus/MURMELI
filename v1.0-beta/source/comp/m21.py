@@ -34,13 +34,26 @@ OUTPUT_NAMES = ["lines", "ends", "lengths", "drops", "streams",
                 "mesh", "blue", "film", "legend", "info"]
 
 
-def to_curve(w, xy, every=3):
-    """World xy path -> smooth curve on the terrain."""
+def thin_xy(xy, every=3):
     if xy.shape[0] > 2 * every:
         keep = np.r_[np.arange(0, xy.shape[0] - 1, every),
                      xy.shape[0] - 1]
         xy = xy[keep]
-    z = on_terrain(w, xy)
+    return xy
+
+
+def to_curves(w, xys):
+    """World xy paths -> smooth curves on the terrain."""
+    xys = [thin_xy(xy) for xy in xys]
+    return [to_curve(w, xy, z) for xy, z in
+            zip(xys, on_terrain_many(w, xys))]
+
+
+def to_curve(w, xy, z=None):
+    """World xy path -> smooth curve on the terrain."""
+    if z is None:
+        xy = thin_xy(xy)
+        z = on_terrain(w, xy)
     pts = [rg.Point3d(float(a), float(b), float(c))
            for (a, b), c in zip(xy.tolist(), z.tolist())]
     if len(pts) < 2:
@@ -76,14 +89,16 @@ def blue_ribbons(w, line_xy, stream_xy):
     lift = size * 0.001
     for xys, wd, col in ((line_xy, size / 900.0, BLUE),
                          (stream_xy, size / 380.0, BLUE_DEEP)):
+        prep = []
         for xy in xys:
             if xy.shape[0] < 2:
                 continue
             if xy.shape[0] > 8:
                 xy = xy[np.r_[np.arange(0, xy.shape[0] - 1, 4),
                               xy.shape[0] - 1]]
-            xy = chaikin_xy(xy, 1, False)
-            P = np.column_stack([xy, on_terrain(w, xy) + lift])
+            prep.append(chaikin_xy(xy, 1, False))
+        for xy, z in zip(prep, on_terrain_many(w, prep)):
+            P = np.column_stack([xy, z + lift])
             d = np.gradient(P[:, :2], axis=0)
             n = np.hypot(d[:, 0], d[:, 1])[:, None]
             nr = np.column_stack([-d[:, 1], d[:, 0]]) / np.maximum(
@@ -113,10 +128,9 @@ def flow_film(w, paths, sp_paths):
 
     def pack(xys):
         pts, tv = [], []
-        for xy in xys:
-            if xy.shape[0] < 2:
-                continue
-            z = on_terrain(w, xy) + lift
+        xys = [xy for xy in xys if xy.shape[0] >= 2]
+        for xy, z in zip(xys, on_terrain_many(w, xys)):
+            z = z + lift
             P = np.column_stack([xy, z])
             seg = np.linalg.norm(np.diff(P, axis=0), axis=1)
             pts.append(P)
@@ -177,8 +191,7 @@ def main():
     paths = flow_paths(w, sxy, stop=basin)
     lines, ends, lens, drops = [], [], [], []
     line_xy, stream_xy = [], []
-    for xy in paths:
-        crv = to_curve(w, xy)
+    for xy, crv in zip(paths, to_curves(w, paths)):
         if crv is None:
             continue
         lines.append(crv)
@@ -212,7 +225,7 @@ def main():
     sp_paths = flow_paths(w, hxy, stop=basin)
     sp_paths.sort(key=lambda p: -p.shape[0])
     occ = np.zeros(w["zz"].shape, dtype=bool)
-    streams = []
+    streams, parts = [], []
     for xy in sp_paths:
         rr, cc = g.rc(xy)
         ri = np.clip(np.rint(rr).astype(int), 0, g.ny - 1)
@@ -223,10 +236,11 @@ def main():
         part = xy[:min(xy.shape[0], k + 1)]
         occ[ri[:k], ci[:k]] = True
         if part.shape[0] >= 4:
-            crv = to_curve(w, part)
-            if crv is not None:
-                streams.append(crv)
-                stream_xy.append(part)
+            parts.append(part)
+    for part, crv in zip(parts, to_curves(w, parts)):
+        if crv is not None:
+            streams.append(crv)
+            stream_xy.append(part)
     out["streams"] = streams
     out["film"] = flow_film(w, paths, sp_paths)
     out["blue"] = blue_ribbons(w, line_xy, stream_xy)
@@ -239,8 +253,8 @@ def main():
     out["info"] = "\n".join([
         "{} flow lines, {} streams (from {:,.0f} m2 upstream)"
         .format(len(lines), len(streams), thr),
-        "{} depressions deeper than min_depth".format(
-            len(w["basins"])),
+        "{} ponds deeper than min_depth {:.3g}".format(
+            len(w["basins"]), w["min_depth"]),
         "raster {} x {}, cell {:.3f}".format(g.nx, g.ny, g.cell),
         "time: {:.1f} s".format(time.time() - T0),
     ])

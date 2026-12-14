@@ -31,7 +31,8 @@ INPUTS
   storage    float  soil water the ground can hold, mm (def. 120)
   decay      float  TOPMODEL m: how fast drainage falls, mm (25)
   cell       float  raster size (0 = auto)
-  min_depth  float  min. depth of a depression (default 1 cm)
+  min_depth  float  depth of a pond (default: auto,
+                    4 x terrain roughness, min. 1 cm)
 OUTPUTS
   mesh, difference, states, state_dates, states_compare, film,
   film_compare, days, saturated, runoff, dates, legend, info
