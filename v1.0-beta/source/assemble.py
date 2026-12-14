@@ -7,7 +7,8 @@ lib = {k: R(L + k + ".py") for k in
         "slicer", "hydro2", "film")}
 part = {k: R(C + k + ".py") for k in
         ("imp_common", "cont_common", "sec_common", "water_helpers",
-         "zcommon", "gen_common", "tile_common", "ortho_common")}
+         "zcommon", "gen_common", "tile_common", "ortho_common",
+         "map_pick")}
 # No '# r:' lines: MURMELI installs its packages itself (lib/boot.py,
 # once, into ~/.rhinocode/murmeli-site). The boot code goes right
 # after the docstring, before the first import of numpy.
@@ -33,7 +34,7 @@ comps = [
  ("04_import_xyz", "", "h03", "m03", ["imp_common", "ortho_common"]),
  ("05_import_dxf", "", "h05", "m05", ["imp_common"]),
  ("01_swisstopo_download", "", "h_download", "m_download",
-  ["ortho_common"]),
+  ["ortho_common", "map_pick"]),
  ("02_swissimage_colour", "", "h_colorize", "m_colorize",
   ["imp_common", "ortho_common"]),
  ("07_scan_alignment", "", "h_align", "m_align", ["tri", "reg"]),
@@ -77,7 +78,8 @@ comps = [
  ("38_soil_water", "", "h_soil", "m_soil", W),
  ("39_flood", "", "h_flood", "m_flood", W),
  ("60_wetness_over_time", "", "h_wetp", "m_wetp", W),
- ("59_site_plan", "", "h_site", "m_site", ["ana", "tri"]),
+ ("59_site_plan", "", "h_site", "m_site",
+  ["ana", "tri", "map_pick"]),
  ("55_traces", "", "h_traces", "m_traces", W),
  ("56_bands", "", "h_bands", "m_bands", W),
  ("57_space_time_stack", "", "h_stack", "m_stack",

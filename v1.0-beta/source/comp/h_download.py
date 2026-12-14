@@ -6,10 +6,12 @@ Downloads the swisstopo tiles for an area directly from the
 federal STAC API (data.geo.admin.ch): swissSURFACE3D (LiDAR,
 newest tiles as .copc.laz), swissALTI3D (elevation model) or
 swissBUILDINGS3D (buildings). Draw the area in your model, or
-press 'browse' and draw it on the swisstopo map in
-your web browser. The newest tile of
-every 1 km square is taken, zip files are unpacked. Connect
-'files' to the matching import and 'shift' to its 'origin'.
+press 'browse' and draw it on the swisstopo map in your default
+web browser, with the 1 km tile grid on it. The newest tile of
+every 1 km square is taken, zip files are unpacked. The
+download runs in the background, so Rhino stays usable.
+Connect 'files' to the matching import and 'shift' to its
+'origin'.
 
 INPUTS
   area      List Access, Curve   outline(s) of the area (optional)

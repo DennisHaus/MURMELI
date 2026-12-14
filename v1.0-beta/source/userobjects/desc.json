@@ -1,11 +1,11 @@
 {
 "01_swisstopo_download": {
 "area": "Outline(s) of the area in the model (List Access).\nEvery 1 km tile it touches is downloaded. Empty =\nthe area chosen with 'browse'.",
-"browse": "Connect a Button: opens the swisstopo map in your\nweb browser. Click two\ncorners of the area and press 'Use this area'. The\nchoice is kept until you choose again.",
+"browse": "Connect a Button: opens the swisstopo map in your\ndefault web browser, with the 1 km tiles of the\nswisstopo data drawn on it. Click two corners of the\narea ('Snap to 1 km tiles' takes whole tiles) and\npress 'Use this area'; the tab then closes itself.\nThe choice is kept until you choose again.",
 "origin": "LV95 coordinates of the model origin, e.g. the\n'shift' output of an import. Empty = the lower left\nkilometre corner of a map area, or LV95 coordinates\nfor a drawn 'area'.",
 "product": "0 = swissSURFACE3D (LiDAR point cloud, .las/.laz)\n1 = swissALTI3D (elevation model, .xyz)\n2 = swissBUILDINGS3D (buildings, .dxf)",
 "folder": "Folder for the downloaded files.",
-"download": "Connect a Button. Without pressing it, the component\nonly lists the tiles.",
+"download": "Connect a Button: fetches the missing tiles in the\nbackground (Rhino stays usable, 'info' shows the\nprogress). When all tiles of the area are in\n'folder', 'files' gives them, also later without\npressing.",
 "collection": "Other STAC collection id (optional).",
 "ortho": "True = also save the SWISSIMAGE orthophoto of every\ntile next to it (JPG with world file). The LAS and\nXYZ imports then colour the points with it, without\ninternet. Default False.",
 "pixel": "Pixel size of the saved orthophotos in m (default\n0.25: 4 images of 500 x 500 m per 1 km tile).",
@@ -898,8 +898,8 @@
 "legend": "Legend of the colours."
 },
 "59_site_plan": {
-"terrain": "Terrain mesh (List Access): sets the area when\n'area' is empty and the heights for 'drape'.",
-"area": "Closed curve or rectangle in the model: the plan\ncovers its bounding box (optional).",
+"terrain": "Terrain mesh (List Access, optional): sets the area\nwhen 'area' is empty, and the heights for 'drape'.\nNot needed: without it the plan lies flat at 0.",
+"area": "Closed curve or rectangle in the model: the plan\ncovers its bounding box (optional; or use 'browse').",
 "origin": "LV95 coordinates of the model origin, e.g. the\n'shift' of the LAS import. Not needed when the model\nis in LV95 (E 2'xxx'xxx, N 1'xxx'xxx).",
 "source": "0 = swisstopo base map: swissTLM3D and the buildings\n    of the official survey (default)\n1 = OpenStreetMap\n2 = swisstopo, and OpenStreetMap for the classes\n    swisstopo has nothing of (often gardens, trees)",
 "drape": "True = outlines draped on the terrain.\nFalse = flat at the lowest point, for a plan\n(default).",
@@ -910,7 +910,10 @@
 "names": "Class of every branch of 'outlines'.",
 "colors": "Colour of every class (for Custom Preview).",
 "centrelines": "Centre lines of roads, paths, rail and streams\n(tree, branches in this order).",
-"trees": "Single trees as crown circles."
+"trees": "Single trees as crown circles.",
+"browse": "Connect a Button: choose the area on the swisstopo\nmap in your default web browser (1 km grid shown).\nNo terrain or model needed; the plan is placed with\nthe lower left kilometre corner at the origin (see\n'shift'), or at 'origin' if given.",
+"area_out": "The area of the plan as a rectangle in the model.",
+"shift": "LV95 point at the model origin. Connect it to\n'origin' of swisstopo Download or the imports, so\nterrain and buildings land on the plan."
 },
 "60_wetness_over_time": {
 "terrain": "Terrain: mesh, Brep, surface or point cloud\n(List Access, GeometryBase).",

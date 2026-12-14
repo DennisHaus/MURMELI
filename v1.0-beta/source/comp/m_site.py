@@ -2,11 +2,12 @@
 
 DESCRIPTIONS = {
     "terrain": (
-        "Terrain mesh (List Access): sets the area when\n"
-        "'area' is empty and the heights for 'drape'."),
+        "Terrain mesh (List Access, optional): sets the area\n"
+        "when 'area' is empty, and the heights for 'drape'.\n"
+        "Not needed: without it the plan lies flat at 0."),
     "area": (
         "Closed curve or rectangle in the model: the plan\n"
-        "covers its bounding box (optional)."),
+        "covers its bounding box (optional; or use 'browse')."),
     "origin": (
         "LV95 coordinates of the model origin, e.g. the\n"
         "'shift' of the LAS import. Not needed when the model\n"
@@ -35,9 +36,20 @@ DESCRIPTIONS = {
         "Centre lines of roads, paths, rail and streams\n"
         "(tree, branches in this order)."),
     "trees": "Single trees as crown circles.",
+    "browse": (
+        "Connect a Button: choose the area on the swisstopo\n"
+        "map in your default web browser (1 km grid shown).\n"
+        "No terrain or model needed; the plan is placed with\n"
+        "the lower left kilometre corner at the origin (see\n"
+        "'shift'), or at 'origin' if given."),
+    "area_out": "The area of the plan as a rectangle in the model.",
+    "shift": (
+        "LV95 point at the model origin. Connect it to\n"
+        "'origin' of swisstopo Download or the imports, so\n"
+        "terrain and buildings land on the plan."),
 }
 OUTPUT_NAMES = ["outlines", "names", "colors", "centrelines",
-                "trees", "info"]
+                "trees", "area_out", "shift", "info"]
 # drawing order, bottom to top: name, colour
 CLASSES = [
     ("Field", (240, 232, 206)),
@@ -848,23 +860,50 @@ def model_box(log):
 
 def main():
     out = dict.fromkeys(OUTPUT_NAMES)
+    import scriptcontext as sc
     log = []
-    lo, hi, mesh = model_box(log)
-    if lo is None:
-        remark("Connect a terrain or draw an area.")
-        out["info"] = "No area."
-        return out
     s = m_per_unit()
     org = load_points("origin")
-    if org:
+    ext = sc.sticky.get(map_key())
+    if not isinstance(ext, tuple):
+        ext = None
+    if get_opt("browse", False, bool):
+        try:
+            open_map(ext, map_key())
+            remark("The map opened in your web browser. Choose "
+                   "the area and press 'Use this area'.")
+        except Exception as e:
+            error("The map could not be opened: {}".format(e))
+    lo, hi, mesh = model_box(log)
+    if lo is None and ext is not None:
+        # area from the map, no model needed
+        if org:
+            ox, oy = org[0].X, org[0].Y
+        else:
+            ox = math.floor(ext[0] / 1000.0) * 1000.0
+            oy = math.floor(ext[1] / 1000.0) * 1000.0
+        lo = ((ext[0] - ox) / s, (ext[1] - oy) / s)
+        hi = ((ext[2] - ox) / s, (ext[3] - oy) / s)
+    elif lo is None:
+        remark("Draw an area, connect a terrain, or press "
+               "'browse' to choose the area on the map.")
+        out["info"] = "No area."
+        return out
+    elif org:
         ox, oy = org[0].X, org[0].Y
     elif 2.4e6 < lo[0] * s < 2.9e6 and 1.0e6 < lo[1] * s < 1.4e6:
         ox = oy = 0.0
     else:
         error("Give 'origin' (LV95 of the model origin, e.g. the "
-              "'shift' of the LAS import), or work in LV95.")
+              "'shift' of the LAS import), work in LV95, or "
+              "choose the area with 'browse'.")
         out["info"] = "No origin."
         return out
+    out["shift"] = rg.Point3d(ox, oy, 0.0)
+    out["area_out"] = rg.PolylineCurve([
+        rg.Point3d(x, y, 0.0) for x, y in
+        ((lo[0], lo[1]), (hi[0], lo[1]), (hi[0], hi[1]),
+         (lo[0], hi[1]), (lo[0], lo[1]))])
     bb = (ox + lo[0] * s, oy + lo[1] * s,
           ox + hi[0] * s, oy + hi[1] * s)
     if not (2.4e6 < bb[0] < 2.9e6 and 1.0e6 < bb[1] < 1.4e6):
@@ -872,7 +911,6 @@ def main():
               ". Check 'origin'.".format(bb[0], bb[1]))
         return out
     src = min(2, max(0, get_opt("source", 0, int)))
-    import scriptcontext as sc
     key = "murmeli_site_{}_{:.0f}_{:.0f}_{:.0f}_{:.0f}".format(
         src, *bb)
     feats = sc.sticky.get(key)

@@ -12,9 +12,11 @@ DESCRIPTIONS = {
         "the area chosen with 'browse'."),
     "browse": (
         "Connect a Button: opens the swisstopo map in your\n"
-        "web browser. Click two\n"
-        "corners of the area and press 'Use this area'. The\n"
-        "choice is kept until you choose again."),
+        "default web browser, with the 1 km tiles of the\n"
+        "swisstopo data drawn on it. Click two corners of the\n"
+        "area ('Snap to 1 km tiles' takes whole tiles) and\n"
+        "press 'Use this area'; the tab then closes itself.\n"
+        "The choice is kept until you choose again."),
     "origin": (
         "LV95 coordinates of the model origin, e.g. the\n"
         "'shift' output of an import. Empty = the lower left\n"
@@ -26,8 +28,11 @@ DESCRIPTIONS = {
         "2 = swissBUILDINGS3D (buildings, .dxf)"),
     "folder": "Folder for the downloaded files.",
     "download": (
-        "Connect a Button. Without pressing it, the component\n"
-        "only lists the tiles."),
+        "Connect a Button: fetches the missing tiles in the\n"
+        "background (Rhino stays usable, 'info' shows the\n"
+        "progress). When all tiles of the area are in\n"
+        "'folder', 'files' gives them, also later without\n"
+        "pressing."),
     "collection": "Other STAC collection id (optional).",
     "ortho": (
         "True = also save the SWISSIMAGE orthophoto of every\n"
@@ -55,17 +60,6 @@ PRODUCTS = [
                                   ".xyz.zip", ".tif")),
     ("ch.swisstopo.swissbuildings3d_2", (".dxf.zip", ".dxf")),
 ]
-
-
-def lv95_to_wgs84(e, n):
-    """swisstopo approximation, accurate to about 1 m."""
-    y = (e - 2600000.0) / 1e6
-    x = (n - 1200000.0) / 1e6
-    lam = (2.6779094 + 4.728982 * y + 0.791484 * y * x
-           + 0.1306 * y * x * x - 0.0436 * y ** 3)
-    phi = (16.9023892 + 3.238272 * x - 0.270978 * y * y
-           - 0.002528 * x * x - 0.0447 * y * y * x - 0.0140 * x ** 3)
-    return lam * 100.0 / 36.0, phi * 100.0 / 36.0
 
 
 def get_json(url):
@@ -112,19 +106,60 @@ def pick_asset(item, prefs):
     return None
 
 
-def fetch(href, folder):
+INDEX = "murmeli_tiles.json"
+
+
+def read_index(folder):
+    try:
+        with open(os.path.join(folder, INDEX)) as fh:
+            return json.load(fh)
+    except Exception:
+        return {}
+
+
+def write_index(folder, idx):
+    try:
+        with open(os.path.join(folder, INDEX), "w") as fh:
+            json.dump(idx, fh, indent=0)
+    except Exception:
+        pass
+
+
+def local_files(href, folder, idx):
+    """Files of a tile that are already on disk, or None."""
+    name = href.split("/")[-1]
+    path = os.path.join(folder, name)
+    if name.lower().endswith(".zip"):
+        lst = idx.get(name)
+        if lst and all(os.path.exists(os.path.join(folder, f))
+                       for f in lst):
+            return [os.path.join(folder, f) for f in lst]
+        return None
+    return [path] if os.path.exists(path) else None
+
+
+def fetch(href, folder, idx, stop=None):
+    """Download one tile (to .part, renamed when complete, so a
+    broken download is never taken for a file)."""
+    got = local_files(href, folder, idx)
+    if got:
+        return got
     name = href.split("/")[-1]
     path = os.path.join(folder, name)
     if not os.path.exists(path):
+        part = path + ".part"
         req = urllib.request.Request(href, headers={
             "User-Agent": "MURMELI Grasshopper plug-in"})
-        with urllib.request.urlopen(req, timeout=300) as r, \
-                open(path, "wb") as fh:
+        with urllib.request.urlopen(req, timeout=120) as r, \
+                open(part, "wb") as fh:
             while True:
+                if stop is not None and stop():
+                    raise RuntimeError("stopped")
                 chunk = r.read(1 << 20)
                 if not chunk:
                     break
                 fh.write(chunk)
+        os.replace(part, path)
     if path.lower().endswith(".zip"):
         out = []
         with zipfile.ZipFile(path) as z:
@@ -133,186 +168,14 @@ def fetch(href, folder):
                     continue
                 target = os.path.join(folder, os.path.basename(n))
                 if not os.path.exists(target):
-                    with z.open(n) as src, open(target, "wb") as dst:
+                    with z.open(n) as src, \
+                            open(target + ".part", "wb") as dst:
                         dst.write(src.read())
-                out.append(target)
-        return out
+                    os.replace(target + ".part", target)
+                out.append(os.path.basename(target))
+        idx[name] = out
+        return [os.path.join(folder, f) for f in out]
     return [path]
-
-
-def wgs84_to_lv95(lon, lat):
-    p = (lat * 3600.0 - 169028.66) / 10000.0
-    l = (lon * 3600.0 - 26782.5) / 10000.0
-    e = (2600072.37 + 211455.93 * l - 10938.51 * l * p
-         - 0.36 * l * p * p - 44.54 * l ** 3)
-    n = (1200147.07 + 308807.95 * p + 3745.25 * l * l
-         + 76.63 * p * p - 194.56 * l * l * p + 119.79 * p ** 3)
-    return e, n
-
-
-MAP_HTML = """<!DOCTYPE html><html><head><meta charset="utf-8">
-<link rel="stylesheet"
- href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js">
-</script>
-<style>
-html,body{margin:0;height:100%;font:13px Helvetica,Arial,sans-serif}
-#map{position:absolute;top:0;left:0;right:0;bottom:44px}
-#bar{position:absolute;left:0;right:0;bottom:0;height:44px;
- display:flex;align-items:center;gap:10px;padding:0 10px;
- border-top:1px solid #000;background:#fff}
-#txt{flex:1}
-button{font:13px Helvetica,Arial,sans-serif;padding:6px 12px;
- border:1px solid #000;background:#fff;cursor:pointer}
-button.main{background:#000;color:#fff}
-</style></head><body>
-<div id="map"></div>
-<div id="bar"><span id="txt">Click the first corner of the
-area.</span><button onclick="clearA()">Clear</button>
-<button onclick="done('cancel')">Cancel</button>
-<button class="main" onclick="useA()">Use this area</button>
-</div>
-<script>
-var W='https://wmts.geo.admin.ch/1.0.0/';
-function lay(n,f){return L.tileLayer(W+n+
- '/default/current/3857/{z}/{x}/{y}.'+f,{maxZoom:19,
- attribution:'&copy; swisstopo'});}
-var karte=lay('ch.swisstopo.pixelkarte-farbe','jpeg');
-var bild=lay('ch.swisstopo.swissimage','jpeg');
-var map=L.map('map',{layers:[karte]}).setView(
- [__LAT__,__LON__],__ZOOM__);
-L.control.layers({'Map':karte,'SWISSIMAGE':bild}).addTo(map);
-var a=null,b=null,rect=null,mk=null;
-function lv(lat,lon){var p=(lat*3600-169028.66)/10000,
- l=(lon*3600-26782.5)/10000;
- return [2600072.37+211455.93*l-10938.51*l*p-0.36*l*p*p
- -44.54*l*l*l,1200147.07+308807.95*p+3745.25*l*l+76.63*p*p
- -194.56*l*l*p+119.79*p*p*p];}
-function show(){if(!a||!b)return;
- if(rect)map.removeLayer(rect);
- rect=L.rectangle([a,b],{color:'#000',weight:2,
- fillOpacity:0.08}).addTo(map);
- var p=lv(Math.min(a.lat,b.lat),Math.min(a.lng,b.lng)),
- q=lv(Math.max(a.lat,b.lat),Math.max(a.lng,b.lng));
- var t=(Math.floor(q[0]/1000)-Math.floor(p[0]/1000)+1)*
- (Math.floor(q[1]/1000)-Math.floor(p[1]/1000)+1);
- document.getElementById('txt').innerHTML='LV95 '+
- p[0].toFixed(0)+' / '+p[1].toFixed(0)+' &ndash; '+
- q[0].toFixed(0)+' / '+q[1].toFixed(0)+' &middot; '+
- ((q[0]-p[0])).toFixed(0)+' x '+((q[1]-p[1])).toFixed(0)+
- ' m &middot; about '+t+' tile(s)';}
-map.on('click',function(e){
- if(!a||(a&&b)){a=e.latlng;b=null;if(rect){map.removeLayer(rect);
- rect=null;}if(mk)map.removeLayer(mk);
- mk=L.circleMarker(a,{radius:4,color:'#000'}).addTo(map);
- document.getElementById('txt').innerHTML=
- 'Click the opposite corner.';}
- else{b=e.latlng;if(mk){map.removeLayer(mk);mk=null;}show();}});
-function clearA(){a=b=null;if(rect)map.removeLayer(rect);
- if(mk)map.removeLayer(mk);rect=mk=null;
- document.getElementById('txt').innerHTML=
- 'Click the first corner of the area.';}
-function done(s){var u=(s=='cancel')?'/cancel':'/area?v='+s;
- fetch(u).then(function(){document.getElementById('bar')
- .innerHTML='<span id="txt">'+(s=='cancel'?'Cancelled.':
- 'Area sent to Grasshopper.')+' You can close this tab.</span>';
- });}
-function useA(){if(!a||!b){alert('Click two corners first.');
- return;}var p=lv(Math.min(a.lat,b.lat),Math.min(a.lng,b.lng)),
- q=lv(Math.max(a.lat,b.lat),Math.max(a.lng,b.lng));
- done(p[0].toFixed(1)+','+p[1].toFixed(1)+','+q[0].toFixed(1)+
- ','+q[1].toFixed(1));}
-__INIT__
-</script></body></html>"""
-
-
-def map_html(prev):
-    lon, lat, zoom, init = 8.23, 46.8, 8, ""
-    if prev:
-        lon0, lat0 = lv95_to_wgs84(prev[0], prev[1])
-        lon1, lat1 = lv95_to_wgs84(prev[2], prev[3])
-        lon, lat = (lon0 + lon1) / 2, (lat0 + lat1) / 2
-        span = max(prev[2] - prev[0], prev[3] - prev[1], 200.0)
-        zoom = int(max(8, min(17, 17 - math.log2(span / 500.0))))
-        init = ("a=L.latLng({:.7f},{:.7f});b=L.latLng({:.7f},"
-                "{:.7f});show();".format(lat0, lon0, lat1, lon1))
-    return (MAP_HTML.replace("__LAT__", "{:.6f}".format(lat))
-            .replace("__LON__", "{:.6f}".format(lon))
-            .replace("__ZOOM__", str(zoom))
-            .replace("__INIT__", init))
-
-
-def open_map(prev, key):
-    """The swisstopo map in the web browser, served from this
-    computer (127.0.0.1). The chosen area comes back by a small
-    request; the component then runs again by itself. Nothing
-    opens inside Rhino, so nothing can lock it up."""
-    import threading
-    import webbrowser
-    import scriptcontext as sc
-    from http.server import BaseHTTPRequestHandler, HTTPServer
-    old = sc.sticky.get(key + "_srv")
-    if old is not None:
-        try:
-            old.shutdown()
-            old.server_close()
-        except Exception:
-            pass
-    html = map_html(prev).encode("utf-8")
-    comp = ghenv.Component
-
-    def rerun():
-        try:
-            comp.ExpireSolution(True)
-        except Exception:
-            pass
-
-    class H(BaseHTTPRequestHandler):
-        def log_message(self, *a):
-            pass
-
-        def reply(self, body, ctype="text/html; charset=utf-8"):
-            self.send_response(200)
-            self.send_header("Content-Type", ctype)
-            self.send_header("Content-Length", str(len(body)))
-            self.end_headers()
-            self.wfile.write(body)
-
-        def do_GET(self):
-            path = self.path
-            if path.startswith("/area?v="):
-                try:
-                    v = tuple(float(x) for x in
-                              path.split("=", 1)[1].split(","))
-                    if len(v) == 4:
-                        sc.sticky[key] = v
-                except Exception:
-                    pass
-                self.reply(b"ok", "text/plain")
-                Rhino.RhinoApp.InvokeOnUiThread(System.Action(rerun))
-                threading.Thread(target=srv.shutdown,
-                                 daemon=True).start()
-            elif path.startswith("/cancel"):
-                self.reply(b"ok", "text/plain")
-                threading.Thread(target=srv.shutdown,
-                                 daemon=True).start()
-            else:
-                self.reply(html)
-    srv = HTTPServer(("127.0.0.1", 0), H)
-    sc.sticky[key + "_srv"] = srv
-    th = threading.Thread(target=srv.serve_forever, daemon=True)
-    th.start()
-    # stop waiting after 20 minutes
-    tm = threading.Timer(1200.0, srv.shutdown)
-    tm.daemon = True
-    tm.start()
-    url = "http://127.0.0.1:{}/".format(srv.server_address[1])
-    webbrowser.open(url)
-    return url
-
-
-def map_key():
-    return "murmeli_map_" + str(ghenv.Component.InstanceGuid)
 
 
 def main():
@@ -365,12 +228,21 @@ def main():
     prod = min(max(get_opt("product", 0, int), 0), 2)
     coll, prefs = PRODUCTS[prod]
     coll = str(globals().get("collection") or coll).strip()
-    try:
-        items = find_items(coll, (min(lon0, lon1), min(lat0, lat1),
-                                  max(lon0, lon1), max(lat0, lat1)))
-    except Exception as e:
-        error("STAC request failed: {}".format(e))
-        return out
+    bbox = (min(lon0, lon1), min(lat0, lat1),
+            max(lon0, lon1), max(lat0, lat1))
+    # the tile list is kept: Grasshopper may solve the component
+    # often, the swisstopo server is asked once per area
+    ckey = (coll,) + tuple(round(v, 6) for v in bbox)
+    cache = sc.sticky.setdefault("murmeli_stac_cache", {})
+    if ckey in cache:
+        items = cache[ckey]
+    else:
+        try:
+            items = find_items(coll, bbox)
+        except Exception as e:
+            error("STAC request failed: {}".format(e))
+            return out
+        cache[ckey] = items
     newest = {}
     for it in items:
         tile, year = tile_key(it)
@@ -380,48 +252,124 @@ def main():
                     sorted(newest.items())]
     lines = ["{}: {} tile(s) for {:.0f} x {:.0f} m".format(
         coll, len(newest), e1 - e0, n1 - n0)]
+    folder = str(globals().get("folder") or "").strip()
+    jobs = []
+    for tile, (year, it) in sorted(newest.items()):
+        href = pick_asset(it, prefs)
+        if href is None:
+            warn("No suitable file for tile {}.".format(tile))
+            continue
+        jobs.append((tile, href))
+    jkey = map_key() + "_job"
+    job = sc.sticky.get(jkey)
+    if job is not None and job["state"] == "running":
+        lines.append("downloading tile {} of {} ({}) ...".format(
+            min(job["done"] + 1, job["total"]), job["total"],
+            job["now"]))
+        lines.append("Rhino stays usable; the files come out "
+                     "when all tiles are there.")
+        remark("Downloading in the background ...")
+        out["info"] = "\n".join(lines)
+        return out
+    if job is not None and job["state"] == "done":
+        for m in job["errors"]:
+            warn(m)
+        job["state"] = "shown"
+    if folder and os.path.isdir(folder):
+        idx = read_index(folder)
+        have = [local_files(h, folder, idx) for _, h in jobs]
+        n_have = sum(1 for x in have if x)
+    else:
+        have, n_have = [], 0
     if get_opt("download", False, bool):
-        folder = str(globals().get("folder") or "").strip()
         if not folder or not os.path.isdir(folder):
             error("Set 'folder' to an existing folder.")
             return out
-        files = []
-        for tile, (year, it) in sorted(newest.items()):
-            href = pick_asset(it, prefs)
-            if href is None:
-                warn("No suitable file for tile {}.".format(tile))
-                continue
-            try:
-                files += fetch(href, folder)
-            except Exception as e:
-                warn("Tile {} failed: {}".format(tile, e))
+        todo = [(t, h) for (t, h), x in zip(jobs, have) if not x]
+        if todo or get_opt("ortho", False, bool):
+            start_download(jkey, jobs, folder, prod)
+            lines.append("download started: {} tile(s) to fetch"
+                         .format(len(todo)))
+            out["info"] = "\n".join(lines)
+            return out
+    if jobs and n_have == len(jobs):
+        files = [f for x in have for f in x]
         out["files"] = files
         lines.append("{} file(s) in {}".format(len(files), folder))
-        if get_opt("ortho", False, bool) and prod in (0, 1):
-            px = max(0.1, get_opt("pixel", 0.25, float))
-            nimg = 0
-            for f in files:
-                low = f.lower()
-                if not low.endswith((".laz", ".las", ".xyz")):
-                    continue
-                m = re.search(r"(\d{4})-(\d{4})",
-                              os.path.basename(f))
-                if not m:
-                    continue
-                te, tn = int(m.group(1)) * 1000.0, \
-                    int(m.group(2)) * 1000.0
-                try:
-                    nimg += save_sidecars(f, te, tn, te + 1000.0,
-                                          tn + 1000.0, px)
-                except Exception as e:
-                    warn("Orthophoto for {} failed: {}".format(
-                        os.path.basename(f), e))
-            lines.append("orthophotos: {} image(s), {:g} m pixel; "
-                         "the imports use them".format(nimg, px))
+    elif n_have:
+        lines.append("{} of {} tile(s) already in the folder; "
+                     "press 'download' for the rest".format(
+                         n_have, len(jobs)))
     else:
         lines.append("press 'download' to fetch the tiles")
     out["info"] = "\n".join(lines)
     return out
+
+
+def start_download(jkey, jobs, folder, prod):
+    """Fetch the tiles in a background thread; the component
+    shows the progress and gives the files when all are there.
+    Rhino stays usable meanwhile."""
+    import threading
+    import scriptcontext as sc
+    comp = ghenv.Component
+    old = sc.sticky.get(jkey)
+    if old is not None and old["state"] == "running":
+        return
+    px = max(0.1, get_opt("pixel", 0.25, float))
+    ortho = get_opt("ortho", False, bool) and prod in (0, 1)
+    job = {"state": "running", "done": 0, "total": len(jobs),
+           "now": "", "errors": []}
+    sc.sticky[jkey] = job
+
+    def refresh():
+        try:
+            comp.ExpireSolution(True)
+        except Exception:
+            pass
+
+    def poke():
+        Rhino.RhinoApp.InvokeOnUiThread(System.Action(refresh))
+
+    def work():
+        idx = read_index(folder)
+        last = time.time()
+        for k, (tile, href) in enumerate(jobs):
+            job["now"] = tile
+            job["done"] = k
+            if time.time() - last > 2.0:
+                poke()
+                last = time.time()
+            try:
+                files = fetch(href, folder, idx)
+                write_index(folder, idx)
+            except Exception as e:
+                job["errors"].append("Tile {} failed: {}".format(
+                    tile, e))
+                continue
+            if not ortho:
+                continue
+            for f in files:
+                low = f.lower()
+                m = re.search(r"(\d{4})-(\d{4})",
+                              os.path.basename(f))
+                if not m or not low.endswith((".laz", ".las",
+                                              ".xyz")):
+                    continue
+                te = int(m.group(1)) * 1000.0
+                tn = int(m.group(2)) * 1000.0
+                try:
+                    save_sidecars(f, te, tn, te + 1000.0,
+                                  tn + 1000.0, px)
+                except Exception as e:
+                    job["errors"].append(
+                        "Orthophoto for {} failed: {}".format(
+                            os.path.basename(f), e))
+        job["done"] = len(jobs)
+        job["state"] = "done"
+        poke()
+
+    threading.Thread(target=work, daemon=True).start()
 
 
 safe_run(main, "swisstopo", DESCRIPTIONS)
