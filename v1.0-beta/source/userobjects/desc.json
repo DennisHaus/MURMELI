@@ -11,7 +11,7 @@
 "pixel": "Pixel size of the saved orthophotos in m (default\n0.25: 4 images of 500 x 500 m per 1 km tile).",
 "files": "Downloaded files, ready for the import components.",
 "tiles": "Tiles found for the area (id and year).",
-"area_out": "The area as a rectangle in the model.",
+"area_out": "The area as a rectangle in the model. It carries its\nLV95 position: Site Plan 'area' needs nothing else.",
 "shift": "LV95 point at the model origin. Connect it to\n'origin' of the imports so the data lands on\n'area_out'."
 },
 "02_swissimage_colour": {
@@ -899,7 +899,7 @@
 },
 "59_site_plan": {
 "terrain": "Terrain mesh (List Access, optional): sets the area\nwhen 'area' is empty, and the heights for 'drape'.\nNot needed: without it the plan lies flat at 0.",
-"area": "Closed curve or rectangle in the model: the plan\ncovers its bounding box (optional; or use 'browse').",
+"area": "Closed curve or rectangle in the model: the plan\ncovers its bounding box (optional; or use 'browse').\n'area_out' of swisstopo Download works on its own:\nit carries its LV95 position, no 'origin' needed.",
 "origin": "LV95 coordinates of the model origin, e.g. the\n'shift' of the LAS import. Not needed when the model\nis in LV95 (E 2'xxx'xxx, N 1'xxx'xxx).",
 "source": "0 = swisstopo base map: swissTLM3D and the buildings\n    of the official survey (default)\n1 = OpenStreetMap\n2 = swisstopo, and OpenStreetMap for the classes\n    swisstopo has nothing of (often gardens, trees)",
 "drape": "True = outlines draped on the terrain.\nFalse = flat at the lowest point, for a plan\n(default).",

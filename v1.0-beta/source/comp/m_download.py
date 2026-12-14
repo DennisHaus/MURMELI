@@ -44,7 +44,9 @@ DESCRIPTIONS = {
         "0.25: 4 images of 500 x 500 m per 1 km tile)."),
     "files": "Downloaded files, ready for the import components.",
     "tiles": "Tiles found for the area (id and year).",
-    "area_out": "The area as a rectangle in the model.",
+    "area_out": (
+        "The area as a rectangle in the model. It carries its\n"
+        "LV95 position: Site Plan 'area' needs nothing else."),
     "shift": (
         "LV95 point at the model origin. Connect it to\n"
         "'origin' of the imports so the data lands on\n"
@@ -199,7 +201,9 @@ def main():
         bb = rg.BoundingBox.Empty
         for c in crvs:
             bb.Union(c.GetBoundingBox(True))
-        ox, oy = (org[0].X, org[0].Y) if org else (0.0, 0.0)
+        tag = lv95_tag(crvs)
+        ox, oy = (org[0].X, org[0].Y) if org else (
+            tag if tag else (0.0, 0.0))
         e0, n0 = ox + bb.Min.X * s, oy + bb.Min.Y * s
         e1, n1 = ox + bb.Max.X * s, oy + bb.Max.Y * s
     elif ext:
@@ -222,7 +226,7 @@ def main():
     corners = [rg.Point3d((e - ox) / s, (n - oy) / s, 0.0)
                for e, n in ((e0, n0), (e1, n0), (e1, n1), (e0, n1),
                             (e0, n0))]
-    out["area_out"] = rg.PolylineCurve(corners)
+    out["area_out"] = tag_lv95(rg.PolylineCurve(corners), ox, oy)
     lon0, lat0 = lv95_to_wgs84(e0, n0)
     lon1, lat1 = lv95_to_wgs84(e1, n1)
     prod = min(max(get_opt("product", 0, int), 0), 2)

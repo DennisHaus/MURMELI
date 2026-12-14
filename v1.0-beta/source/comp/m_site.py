@@ -7,7 +7,9 @@ DESCRIPTIONS = {
         "Not needed: without it the plan lies flat at 0."),
     "area": (
         "Closed curve or rectangle in the model: the plan\n"
-        "covers its bounding box (optional; or use 'browse')."),
+        "covers its bounding box (optional; or use 'browse').\n"
+        "'area_out' of swisstopo Download works on its own:\n"
+        "it carries its LV95 position, no 'origin' needed."),
     "origin": (
         "LV95 coordinates of the model origin, e.g. the\n"
         "'shift' of the LAS import. Not needed when the model\n"
@@ -844,10 +846,12 @@ def bake_all(groups, trees, parent):
 # ======================================================== main
 
 def model_box(log):
-    """Plan box in model units and the terrain (or None)."""
+    """Plan box in model units, the terrain (or None) and the
+    LV95 origin stored on the area curve (or None)."""
     crvs = [c for c in load_curves("area")]
     mesh = load_surface("terrain")
     lo = hi = None
+    tag = lv95_tag(crvs)
     if crvs:
         bbs = [c.GetBoundingBox(True) for c in crvs]
         lo = (min(b.Min.X for b in bbs), min(b.Min.Y for b in bbs))
@@ -855,7 +859,7 @@ def model_box(log):
     elif mesh is not None:
         b = mesh.GetBoundingBox(True)
         lo, hi = (b.Min.X, b.Min.Y), (b.Max.X, b.Max.Y)
-    return lo, hi, mesh
+    return lo, hi, mesh, tag
 
 
 def main():
@@ -874,7 +878,7 @@ def main():
                    "the area and press 'Use this area'.")
         except Exception as e:
             error("The map could not be opened: {}".format(e))
-    lo, hi, mesh = model_box(log)
+    lo, hi, mesh, tag = model_box(log)
     if lo is None and ext is not None:
         # area from the map, no model needed
         if org:
@@ -891,6 +895,9 @@ def main():
         return out
     elif org:
         ox, oy = org[0].X, org[0].Y
+    elif tag is not None:
+        # area_out of swisstopo Download (or of a Site Plan)
+        ox, oy = tag
     elif 2.4e6 < lo[0] * s < 2.9e6 and 1.0e6 < lo[1] * s < 1.4e6:
         ox = oy = 0.0
     else:
@@ -900,10 +907,10 @@ def main():
         out["info"] = "No origin."
         return out
     out["shift"] = rg.Point3d(ox, oy, 0.0)
-    out["area_out"] = rg.PolylineCurve([
+    out["area_out"] = tag_lv95(rg.PolylineCurve([
         rg.Point3d(x, y, 0.0) for x, y in
         ((lo[0], lo[1]), (hi[0], lo[1]), (hi[0], hi[1]),
-         (lo[0], hi[1]), (lo[0], lo[1]))])
+         (lo[0], hi[1]), (lo[0], lo[1]))]), ox, oy)
     bb = (ox + lo[0] * s, oy + lo[1] * s,
           ox + hi[0] * s, oy + hi[1] * s)
     if not (2.4e6 < bb[0] < 2.9e6 and 1.0e6 < bb[1] < 1.4e6):

@@ -311,6 +311,30 @@ def load_curves(name):
     return out
 
 
+def tag_lv95(crv, ox, oy):
+    """Remember the LV95 origin on a curve (area_out), so other
+    components can place it without an 'origin' input."""
+    try:
+        crv.UserDictionary.Set("murmeli_lv95_e", float(ox))
+        crv.UserDictionary.Set("murmeli_lv95_n", float(oy))
+    except Exception:
+        pass
+    return crv
+
+
+def lv95_tag(crvs):
+    """LV95 origin stored on one of the curves, or None."""
+    for c in crvs:
+        try:
+            ok1, e = c.UserDictionary.TryGetDouble("murmeli_lv95_e")
+            ok2, n = c.UserDictionary.TryGetDouble("murmeli_lv95_n")
+            if ok1 and ok2:
+                return float(e), float(n)
+        except Exception:
+            continue
+    return None
+
+
 # ================================================= mesh refining
 
 def triangles(faces):
