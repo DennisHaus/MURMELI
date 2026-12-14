@@ -432,3 +432,7 @@ editor window settings are reused). `build_installer.py` packs
 all user objects into `MURMELI_1.0_Installer.ghuser` (renamed
 to `MURMELI_1.0_beta_Installer.ghuser` for this release); the
 installer code is `source/comp/installer_main.py`.
+
+## Source code archive
+
+[`MURMELI_1.0_beta_Source.pdf`](MURMELI_1.0_beta_Source.pdf): the source code of all components on 92 A3 pages (6 pt, two columns), every file once, with a SHA-256 fingerprint of every built script. Made with `source/userobjects/source_pdf.py`.
