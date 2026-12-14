@@ -168,6 +168,9 @@ def evolve(z0, cell, years, kt, dif, rain=1.0, max_iter=400,
     it = 0
     while t < years - 1e-9 and it < max_iter:
         it += 1
+        show_progress(t / max(years, 1e-9),
+                      "erosion, year {:.0f} of {:.0f}".format(t,
+                                                              years))
         zm = np.where(ok, z, np.nan)
         filled, recv, order = flow_routing(zm, cell)
         src, dst, val = mfd_links(filled, recv, cell)
@@ -242,6 +245,10 @@ def flood(z, cell, rain_mm_h, dt_rain, t_end, infil_mm_h, n_man,
     steps = 0
     while t < t_end - 1e-9 and steps < max_steps:
         steps += 1
+        if steps % 20 == 0:
+            show_progress(t / max(t_end, 1e-9),
+                          "flood, {:.0f} of {:.0f} min".format(
+                              t / 60.0, t_end / 60.0))
         hm = float(h.max())
         dt = 0.3 * cell / math.sqrt(G * max(hm, 0.01))
         dt = min(dt, 30.0, t_end - t)

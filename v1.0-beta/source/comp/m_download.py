@@ -23,13 +23,13 @@ DESCRIPTIONS = {
         "kilometre corner of a map area, or LV95 coordinates\n"
         "for a drawn 'area'."),
     "product": (
-        "0 = swissSURFACE3D (LiDAR point cloud, .laz), about\n"
-        "    20 million points per km2: for small sites\n"
+        "0 = swissSURFACE3D (LiDAR point cloud, .laz), roughly\n"
+        "    15-20 million points per km2: for small sites\n"
         "1 = swissALTI3D 0.5 m (terrain, .xyz), 4 million\n"
         "    points per km2\n"
-        "2 = swissBUILDINGS3D (buildings, .dxf)\n"
-        "3 = swissALTI3D 2 m (terrain, .xyz), 250'000 points\n"
+        "2 = swissALTI3D 2 m (terrain, .xyz), 250'000 points\n"
         "    per km2: for large areas\n"
+        "3 = swissBUILDINGS3D (buildings, .dxf)\n"
         "All come in the same 1 km tiles."),
     "folder": "Folder for the downloaded files.",
     "download": (
@@ -65,8 +65,8 @@ PRODUCTS = [
                                      ".las.zip", ".las")),
     ("ch.swisstopo.swissalti3d", ("_0.5_2056_5728.xyz.zip",
                                   ".xyz.zip", ".tif")),
-    ("ch.swisstopo.swissbuildings3d_2", (".dxf.zip", ".dxf")),
     ("ch.swisstopo.swissalti3d", ("_2_2056_5728.xyz.zip",)),
+    ("ch.swisstopo.swissbuildings3d_2", (".dxf.zip", ".dxf")),
 ]
 
 
@@ -242,7 +242,7 @@ def main():
                       / max(job["total"], 1),
                       "{} {}/{}".format(
                           "ortho" if job.get("step") == "orthophoto"
-                          else "tile", k, job["total"]))
+                          else "tile", k, job["total"]), keep=True)
         lines.append("downloading tile {} of {} ({}) ...".format(
             k, job["total"], job["now"]))
         lines.append("Rhino stays usable; the files come out "
@@ -298,7 +298,7 @@ def start_download(jkey, jobs, folder, prod):
     if old is not None and old["state"] == "running":
         return
     px = max(0.1, get_opt("pixel", 0.25, float))
-    ortho = get_opt("ortho", False, bool) and prod in (0, 1, 3)
+    ortho = get_opt("ortho", False, bool) and prod in (0, 1, 2)
     job = {"state": "running", "done": 0, "total": len(jobs),
            "now": "", "errors": [], "frac": 0.0, "step": ""}
     sc.sticky[jkey] = job

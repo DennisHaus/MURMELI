@@ -37,9 +37,17 @@ def remark(msg):
     COMP.AddRuntimeMessage(LEVEL.Remark, msg)
 
 
-def show_progress(frac, text=""):
+PROG = {"used": False, "keep": False, "t": 0.0}
+
+
+def show_progress(frac, text="", keep=False):
     """Progress bar in the message line under the component,
-    e.g. '■■■□□□□□□□ 30 %  tiles 12/40'."""
+    e.g. '\u25a0\u25a0\u25a0\u25a1... 30 %  routing'. Long loops may
+    call it often: the canvas is redrawn at most 3 x a second.
+    keep = True: the bar stays after the solution (background
+    jobs); otherwise it is cleared at the end."""
+    PROG["used"] = True
+    PROG["keep"] = keep
     try:
         f = min(max(float(frac), 0.0), 1.0)
         k = int(round(f * 10))
@@ -48,10 +56,21 @@ def show_progress(frac, text=""):
                         + (u"  " + text if text else u""))
     except Exception:
         pass
-    repaint()
+    now = time.time()
+    if keep or now - PROG["t"] > 0.33:
+        PROG["t"] = now
+        repaint()
+
+
+def stage(i, n, text="", frac=0.0):
+    """Step i of n (0-based) of a long job, with the share of
+    that step that is done."""
+    show_progress((i + min(max(frac, 0.0), 1.0)) / float(max(n, 1)),
+                  text)
 
 
 def show_message(text=""):
+    PROG["keep"] = True
     try:
         COMP.Message = text
     except Exception:
@@ -763,6 +782,12 @@ def safe_run(fn, label, own):
     except Exception as e:
         error("Unexpected error: {}".format(e))
         publish({"info": "Error: {}".format(e)})
+    # a progress bar of this solution is done: clear it
+    if PROG["used"] and not PROG["keep"]:
+        try:
+            COMP.Message = ""
+        except Exception:
+            pass
 
 
 

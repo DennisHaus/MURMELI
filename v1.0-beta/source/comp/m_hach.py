@@ -232,6 +232,8 @@ def hach_core(w, zz, ok, step, e, min_tan, smooth):
     lv = math.floor(zmax / step) * step
     row = 0
     while lv > zmin and len(res) < 120000:
+        show_progress((zmax - lv) / max(zmax - zmin, 1e-9),
+                      "hachures, row {}".format(row + 1))
         occ = Occupancy(lo, hi, e / 4.0)
         seeds, keys = [], []
         for li, L in enumerate(iso_lines(zmask, lv)):

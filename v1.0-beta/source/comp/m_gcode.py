@@ -180,6 +180,8 @@ def main():
     for i, m in enumerate(meshes):
         if not do_export and not (show >= 0 and i == 0):
             continue
+        stage(i, len(meshes), "slicing {} of {}".format(
+            i + 1, len(meshes)))
         top, x0, y0, lo, hi = tile_field(m, r)
         w, d = hi - lo
         hmax = float(np.nanmax(top))

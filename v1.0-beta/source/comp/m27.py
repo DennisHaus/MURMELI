@@ -170,6 +170,8 @@ def main():
         return P
     for r in range(rows):
         for q in range(cols):
+            stage(r * cols + q, rows * cols, "tile {} of {}".format(
+                r * cols + q + 1, rows * cols))
             j0, i0 = r * td, q * tw
             j1, i1 = min(ny, j0 + td), min(nx, i0 + tw)
             tm = fix_diagonals(mask[j0:j1, i0:i1])

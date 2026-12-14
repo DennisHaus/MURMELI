@@ -19,7 +19,7 @@ INPUTS
   origin    Point3d  LV95 point at the model origin (the 'shift'
                      of an import); empty = automatic
   product   int    0 swissSURFACE3D, 1 swissALTI3D 0.5 m,
-                   2 swissBUILDINGS3D, 3 swissALTI3D 2 m
+                   2 swissALTI3D 2 m, 3 swissBUILDINGS3D
   folder    str    where the files are saved
   download  bool   Button: start the download
   collection str   other STAC collection id (optional)

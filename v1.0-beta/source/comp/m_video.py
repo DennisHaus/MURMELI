@@ -736,6 +736,8 @@ def main():
     try:
         wr.send(None)
         for k in range(nfr):
+            show_progress(k / float(nfr), "frame {} of {}".format(
+                k + 1, nfr))
             tv = k / float(max(nfr - 1, 1))
             img8 = render(films, layers, cam, gb, base, tv, stamp,
                           title, s)

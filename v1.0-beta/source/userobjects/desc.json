@@ -3,7 +3,7 @@
 "area": "Outline(s) of the area in the model (List Access).\nEvery 1 km tile it touches is downloaded. Empty =\nthe area chosen with 'browse'.",
 "browse": "Connect a Button: opens the swisstopo map in your\ndefault web browser, with the 1 km tiles of the\nswisstopo data drawn on it. Click two corners of the\narea ('Snap to 1 km tiles' takes whole tiles) and\npress 'Use this area'; the tab then closes itself.\nThe choice is kept until you choose again.",
 "origin": "LV95 coordinates of the model origin, e.g. the\n'shift' output of an import. Empty = the lower left\nkilometre corner of a map area, or LV95 coordinates\nfor a drawn 'area'.",
-"product": "0 = swissSURFACE3D (LiDAR point cloud, .laz), about\n    20 million points per km2: for small sites\n1 = swissALTI3D 0.5 m (terrain, .xyz), 4 million\n    points per km2\n2 = swissBUILDINGS3D (buildings, .dxf)\n3 = swissALTI3D 2 m (terrain, .xyz), 250'000 points\n    per km2: for large areas\nAll come in the same 1 km tiles.",
+"product": "0 = swissSURFACE3D (LiDAR point cloud, .laz), roughly\n    15-20 million points per km2: for small sites\n1 = swissALTI3D 0.5 m (terrain, .xyz), 4 million\n    points per km2\n2 = swissALTI3D 2 m (terrain, .xyz), 250'000 points\n    per km2: for large areas\n3 = swissBUILDINGS3D (buildings, .dxf)\nAll come in the same 1 km tiles.",
 "folder": "Folder for the downloaded files.",
 "download": "Connect a Button: fetches the missing tiles in the\nbackground (Rhino stays usable, 'info' shows the\nprogress). When all tiles of the area are in\n'folder', 'files' gives them, also later without\npressing.",
 "collection": "Other STAC collection id (optional).",

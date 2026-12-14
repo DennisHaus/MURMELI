@@ -144,6 +144,7 @@ def water_setup(route=True, max_cells=1000000, name="terrain",
     if grid is None and g.raised and get_opt("cell", 0.0, float) > 0:
         warn("'cell' raised to {:.3f} to keep the raster "
              "manageable.".format(g.cell))
+    show_progress(0.05, "reading the terrain")
     zz = raster_heights(V, T, g.xs[0], g.ys[0], g.cell, g.nx,
                         g.ny)
     ok = ~np.isnan(zz)
@@ -159,9 +160,12 @@ def water_setup(route=True, max_cells=1000000, name="terrain",
     if min_depth <= 0:
         min_depth = auto_min_depth(zz, ok, s)
     zr, n_flat = route_surface(zz, ok, g.cell, min_depth / 4.0)
-    filled, recv, order = flow_routing(zr, g.cell)
+    show_progress(0.15, "water routing")
+    filled, recv, order = flow_routing(zr, g.cell, True)
+    show_progress(0.6, "water accumulation")
     acc_d8 = accumulate(recv, order, ok * cell_m2)
     acc = mfd_accumulate(filled, recv, order, ok * cell_m2, g.cell)
+    show_progress(0.8, "ponds")
     depth = np.where(ok, filled - zr, 0.0)
     w_md = min_depth
     lab_all, n_all = label_regions(depth > 1e-9)
@@ -435,7 +439,10 @@ def flow_paths(w, seeds_xy, step=0.4, stop=None):
         b = ndimage.map_coordinates(gc, Q.T, order=1,
                                     mode="nearest")
         return a, b
-    for _ in range(max_steps):
+    for it_ in range(max_steps):
+        if it_ % 20 == 0:
+            show_progress(0.8 + 0.2 * it_ / float(max_steps),
+                          "flow lines")
         if not act.any():
             break
         ia = np.flatnonzero(act)

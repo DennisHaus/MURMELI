@@ -185,6 +185,9 @@ def run_balance(twi, ok, days, rain, pet_s, smax, m):
     every = max(1, int(math.ceil(len(days) / float(MAX_FRAMES))))
     frames = []
     for k, (d, p) in enumerate(zip(days, rain)):
+        if k % 50 == 0:
+            stage(k, len(days), "day {} of {}".format(k + 1,
+                                                    len(days)))
         Di = D + m * (lam - tv)
         sat = Di <= 0
         f = float(sat.mean())

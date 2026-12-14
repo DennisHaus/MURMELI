@@ -71,7 +71,9 @@ def main():
         out["info"] = "Connect a file."
         return out
     parts = []
-    for f in files:
+    for i_f, f in enumerate(files):
+        stage(i_f, len(files), "file {} of {}".format(i_f + 1,
+                                                       len(files)))
         if not os.path.exists(f):
             warn("File not found: {}".format(f))
             continue

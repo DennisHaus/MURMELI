@@ -316,6 +316,8 @@ def contour_main(refine):
     minor, majors, hmin, hmaj = [], [], [], []
     n_drop = 0
     while base + k * step <= zmax + 1e-9:
+        show_progress((base + k * step - zmin)
+                      / max(zmax - zmin, 1e-9), "contours")
         lv = base + k * step
         is_major = major > 0 and k % major == 0
         for p, closed in march(z, lv, x0, y0, cell):

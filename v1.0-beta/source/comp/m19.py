@@ -42,6 +42,7 @@ def main():
     half = math.hypot(bb.Max.X - bb.Min.X, bb.Max.Y - bb.Min.Y)
     polys, cuts = [], []
     for k in range(n):
+        stage(k, n, "section {} of {}".format(k + 1, n))
         o = np.array([p0.X, p0.Y]) + d * (dist * (k + 0.5)
                                           if dist * n <= Ld + 1e-9
                                           else dist * k)

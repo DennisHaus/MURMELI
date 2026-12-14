@@ -89,6 +89,7 @@ def coarse_search(src, tgt, steps=24, grid=9, n=2500):
     sc = s[:, :2] - (s[:, :2].min(0) + s[:, :2].max(0)) / 2
     best = []
     for k in range(steps):
+        show_progress(k / float(steps), "searching the turn")
         a = 2 * math.pi * k / steps
         ca, sa = math.cos(a), math.sin(a)
         r = sc @ np.array([[ca, sa], [-sa, ca]])

@@ -280,8 +280,11 @@ def fill_pattern(regs, idx, mot, size, angle, gap, stagger, whole,
     for R, closed, ins, which in parts:
         full &= ins.all(axis=1)
     out = []
-    for R, closed, ins, which in parts:
+    for i_p, (R, closed, ins, which) in enumerate(parts):
         for k in range(C.shape[0]):
+            if k % 2000 == 0:
+                stage(i_p, len(parts), "pattern",
+                      k / float(C.shape[0]))
             m = ins[k]
             if whole:
                 if full[k]:

@@ -68,7 +68,7 @@ def sheet_path(folder, layer, px, e0, n0, sh):
                         ".jpg".format(layer, px, e0, n0, r, c))
 
 
-def fetch_sheet(sh, layer, px, path):
+def fetch_sheet(sh, layer, px, path, prog=None):
     """One sheet from WMS pieces, stitched with Pillow."""
     import io
     import urllib.request
@@ -93,9 +93,11 @@ def fetch_sheet(sh, layer, px, path):
         with urllib.request.urlopen(req, timeout=120) as f:
             return job, f.read()
     with ThreadPoolExecutor(6) as ex:
-        for (r0, c0, _), data in ex.map(get, jobs):
+        for k, ((r0, c0, _), data) in enumerate(ex.map(get, jobs)):
             img.paste(Image.open(io.BytesIO(data)).convert("RGB"),
                       (c0, r0))
+            if prog is not None:
+                prog((k + 1) / float(len(jobs)))
     img.save(path + ".part", "JPEG", quality=90)
     os.replace(path + ".part", path)
     with open(path[:-4] + ".jgw", "w") as fh:
@@ -111,7 +113,7 @@ def start_job(key, todo, layer, px):
     if old is not None and old["state"] == "running":
         return
     job = {"state": "running", "done": 0, "total": len(todo),
-           "errors": []}
+           "errors": [], "frac": 0.0}
     sc.sticky[key] = job
 
     def poke():
@@ -122,11 +124,20 @@ def start_job(key, todo, layer, px):
                 pass
         Rhino.RhinoApp.InvokeOnUiThread(System.Action(rerun))
 
+    def ticker():
+        while job["state"] == "running":
+            time.sleep(1.5)
+            poke()
+
     def work():
         for k, (sh, path) in enumerate(todo):
             job["done"] = k
+            job["frac"] = 0.0
+
+            def prog(f):
+                job["frac"] = f
             try:
-                fetch_sheet(sh, layer, px, path)
+                fetch_sheet(sh, layer, px, path, prog)
             except Exception as e:
                 job["errors"].append("Sheet {}-{} failed: {}".format(
                     sh[0], sh[1], e))
@@ -135,6 +146,7 @@ def start_job(key, todo, layer, px):
         job["state"] = "done"
         poke()
     threading.Thread(target=work, daemon=True).start()
+    threading.Thread(target=ticker, daemon=True).start()
 
 
 def preview_mesh(done, e0, n0, e1, n1, px, ox, oy, s):
@@ -274,6 +286,10 @@ def main():
     key = map_key() + "_ortho"
     job = sc.sticky.get(key)
     if job is not None and job["state"] == "running":
+        show_progress((job["done"] + job.get("frac", 0.0))
+                      / max(job["total"], 1), "sheet {}/{}".format(
+                          min(job["done"] + 1, job["total"]),
+                          job["total"]), keep=True)
         lines.append("downloading sheet {} of {} ...".format(
             min(job["done"] + 1, job["total"]), job["total"]))
         remark("Downloading in the background ...")
@@ -295,6 +311,7 @@ def main():
         out["info"] = "\n".join(lines)
         return out
     out["images"] = [p for _, p in done]
+    show_progress(0.5, "preview")
     if get_opt("preview", True, bool):
         try:
             out["mesh"] = preview_mesh(done, e0, n0, e1, n1, px, ox,

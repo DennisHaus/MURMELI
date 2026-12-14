@@ -1394,7 +1394,7 @@ def main():
             start_load(jkey, src, bb, want_dem, want_roof)
             job = sc.sticky.get(jkey)
         if job["state"] == "running":
-            show_progress(job["frac"], job["step"])
+            show_progress(job["frac"], job["step"], keep=True)
             out["info"] = "loading: {} ...".format(job["step"])
             return out
         job["state"] = "shown"

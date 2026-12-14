@@ -33,7 +33,9 @@ def view_count(Hblock, zz, observers, target, radius_cells):
     H = np.where(np.isnan(Hblock), -np.inf, Hblock)
     goal = np.where(np.isnan(zz), np.nan, zz + target)
     count = np.zeros(zz.shape, dtype=np.int32)
-    for oj, oi, oz in observers:
+    for i_o, (oj, oi, oz) in enumerate(observers):
+        stage(i_o, len(observers), "viewpoint {} of {}".format(
+            i_o + 1, len(observers)))
         dj, di = J - oj, I - oi
         n = int(max(np.abs(dj).max(), np.abs(di).max())) + 1
         blocked = np.zeros(zz.shape, dtype=bool)

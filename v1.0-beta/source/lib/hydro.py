@@ -4,7 +4,7 @@ OFFS = [(-1, -1), (-1, 0), (-1, 1), (0, -1),
         (0, 1), (1, -1), (1, 0), (1, 1)]
 
 
-def flow_routing(zz, cell):
+def flow_routing(zz, cell, verbose=False):
     """Priority-flood depression filling + D8 flow directions.
 
     Returns filled heights, receiver index per cell (-1 = outlet)
@@ -37,9 +37,14 @@ def flow_routing(zz, cell):
     heapq.heapify(heap)
     order = []
     push, pop = heapq.heappush, heapq.heappop
+    n_done = 0
     while heap:
         fz, _s, c = pop(heap)
         order.append(c)
+        n_done += 1
+        if verbose and n_done % 100000 == 0:
+            show_progress(0.15 + 0.45 * n_done / float(n),
+                          "water routing")
         j, i = divmod(c, nx)
         for dj, di in OFFS:
             jj = j + dj

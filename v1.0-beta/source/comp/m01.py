@@ -118,7 +118,12 @@ def main():
                      "{}".format(e))
         with laspy.open(f) as rd:
             dims = set(rd.header.point_format.dimension_names)
+            n_all = max(int(rd.header.point_count), 1)
+            n_rd = 0
             for pts in rd.chunk_iterator(2000000):
+                n_rd += len(pts)
+                stage(len(kinds), len(files), "file {} of {}".format(
+                    len(kinds) + 1, len(files)), n_rd / float(n_all))
                 take(pts, dims, True)
         kinds.append("LAZ" if f.lower().endswith(".laz")
                      else "LAS")
