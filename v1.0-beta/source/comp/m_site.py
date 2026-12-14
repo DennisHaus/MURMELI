@@ -740,7 +740,7 @@ def tile_xy(lon, lat, z):
     return x, y
 
 
-def swisstopo(bb, log):
+def swisstopo(bb, log, prog=None):
     """Features in LV95 box bb = (e0, n0, e1, n1)."""
     corners = [lv95_to_wgs84(e, n) for e in (bb[0], bb[2])
                for n in (bb[1], bb[3])]
@@ -764,8 +764,17 @@ def swisstopo(bb, log):
             for ty in range(y0, y1 + 1)]
     # the tiles are fetched side by side (8 at a time)
     from concurrent.futures import ThreadPoolExecutor
+    cnt = [0]
+
+    def get_one(k):
+        b_ = vt_tile(z, k[0], k[1])
+        cnt[0] += 1
+        if prog is not None:
+            prog(0.8 * cnt[0] / len(keys), "map tiles {}/{}".format(
+                cnt[0], len(keys)))
+        return b_
     with ThreadPoolExecutor(4) as ex:
-        bufs = list(ex.map(lambda k: vt_tile(z, k[0], k[1]), keys))
+        bufs = list(ex.map(get_one, keys))
     bad = [k for k, b_ in zip(keys, bufs) if b_ is None]
     if len(bad) == len(keys):
         raise ValueError(
@@ -774,11 +783,14 @@ def swisstopo(bb, log):
             "proxy, then press again; tiles that arrived are kept"
             .format(len(keys)))
     if bad:
-        warn("{} of {} map tiles did not arrive and are missing "
-             "in the plan. Run again to fetch them (the others are "
-             "kept).".format(len(bad), len(keys)))
+        log.append("!{} of {} map tiles did not arrive and are "
+                   "missing in the plan. Run again to fetch them "
+                   "(the others are kept).".format(len(bad),
+                                                   len(keys)))
     nt = len(keys) - len(bad)
-    for (tx, ty), buf in zip(keys, bufs):
+    for it_, ((tx, ty), buf) in enumerate(zip(keys, bufs)):
+        if prog is not None:
+            prog(0.8 + 0.2 * it_ / len(keys), "reading tiles")
         if buf is None:
             continue
         lays, ext = mvt_decode(buf, want)
@@ -960,7 +972,7 @@ def overpass_get(bb):
     raise ValueError("Overpass not reachable ({})".format(err))
 
 
-def osm(bb, log):
+def osm(bb, log, prog=None):
     # large areas are asked in blocks of at most 2.5 x 2.5 km
     # (Overpass refuses or times out on big requests)
     nb_x = int(math.ceil((bb[2] - bb[0]) / 2500.0))
@@ -972,6 +984,10 @@ def osm(bb, log):
                    bb[1] + j * (bb[3] - bb[1]) / nb_y,
                    bb[0] + (i + 1) * (bb[2] - bb[0]) / nb_x,
                    bb[1] + (j + 1) * (bb[3] - bb[1]) / nb_y)
+            if prog is not None:
+                prog((i * nb_y + j) / float(nb_x * nb_y),
+                     "OpenStreetMap {}/{}".format(i * nb_y + j + 1,
+                                                  nb_x * nb_y))
             for el in overpass_get(sub).get("elements", []):
                 key = (el.get("type"), el.get("id"))
                 if key in seen and key[1] is not None:
@@ -1199,6 +1215,94 @@ def bake_all(groups, parent):
     return n
 
 
+def start_load(jkey, src, bb, want_dem, want_roof):
+    """Background job: map tiles (swisstopo / OSM) and, if
+    needed, the swissALTI3D and swissBUILDINGS3D files."""
+    import threading
+    import scriptcontext as sc
+    comp = ghenv.Component
+    job = {"state": "running", "frac": 0.0, "step": "map tiles",
+           "feats": None, "log": [], "warn": [], "error": None}
+    sc.sticky[jkey] = job
+
+    def poke():
+        def rerun():
+            try:
+                comp.ExpireSolution(True)
+            except Exception:
+                pass
+        Rhino.RhinoApp.InvokeOnUiThread(System.Action(rerun))
+
+    def prog(f, step):
+        job["frac"] = f
+        job["step"] = step
+
+    def ticker():
+        while job["state"] == "running":
+            time.sleep(1.5)
+            poke()
+
+    def work():
+        try:
+            n_extra = int(want_dem) + int(want_roof)
+            share = 1.0 / (1 + n_extra)
+            log = job["log"]
+
+            def p_map(f, step):
+                prog(f * share, step)
+            if src == 1:
+                feats = osm(bb, log, p_map)
+            else:
+                feats = swisstopo(bb, log, p_map)
+                if src == 2:
+                    have = {f[1] if f[0] != "tree" else "tree"
+                            for f in feats}
+                    extra = [f for f in osm(bb, log) if (
+                        f[1] if f[0] != "tree" else "tree")
+                        not in have]
+                    log.append("OSM added {} features".format(
+                        len(extra)))
+                    feats = feats + extra
+            job["warn"] += [l[1:] for l in log if l[:1] == "!"]
+            job["log"] = [l for l in log if l[:1] != "!"]
+            k = 1
+            for want, coll, pref, name in (
+                    (want_dem, "ch.swisstopo.swissalti3d",
+                     ("_2_2056_5728.xyz.zip",), "heights"),
+                    (want_roof, "ch.swisstopo.swissbuildings3d_2",
+                     (".dxf.zip", ".dxf"), "buildings 3D")):
+                if not want:
+                    continue
+                try:
+                    pad = 10.0 if name == "heights" else 0.0
+                    tiles = stac_newest(coll, bb[0] - pad,
+                                        bb[1] - pad, bb[2] + pad,
+                                        bb[3] + pad)
+                    if name == "buildings 3D" and len(tiles) > 25:
+                        tiles = {}
+                    items = sorted(tiles.items())
+                    for i, (t, (y, it)) in enumerate(items):
+                        prog(share * (k + i / float(len(items))),
+                             "{} {}/{}".format(name, i + 1,
+                                               len(items)))
+                        href = pick_asset(it, pref)
+                        if href is not None:
+                            cached_tile(href)
+                except Exception as e:
+                    job["warn"].append("{} not loaded: {}".format(
+                        name, e))
+                k += 1
+            job["feats"] = feats
+        except Exception as e:
+            job["error"] = str(e)
+        job["frac"] = 1.0
+        job["state"] = "done"
+        poke()
+
+    threading.Thread(target=work, daemon=True).start()
+    threading.Thread(target=ticker, daemon=True).start()
+
+
 # ======================================================== main
 
 def model_box(log):
@@ -1278,26 +1382,34 @@ def main():
         src, *bb)
     feats = sc.sticky.get(key)
     if feats is None:
-        try:
-            if src == 1:
-                feats = osm(bb, log)
-            else:
-                feats = swisstopo(bb, log)
-                if src == 2:
-                    have = {f[1] if f[0] != "tree" else "tree"
-                            for f in feats}
-                    extra = [f for f in osm(bb, log) if (
-                        f[1] if f[0] != "tree" else "tree")
-                        not in have]
-                    log.append("OSM added {} features".format(
-                        len(extra)))
-                    feats = feats + extra
-        except Exception as e:
-            error("Map data not loaded: {}".format(e))
+        # map data (and the files for contours / roof lines) are
+        # loaded in the background, with a progress bar under the
+        # component; Rhino stays usable
+        jkey = key + "_job"
+        job = sc.sticky.get(jkey)
+        cstep_ = get_opt("contour", 0.0, float)
+        want_dem = cstep_ > 0 and mesh is None
+        want_roof = get_opt("roof_plan", False, bool)
+        if job is None or job["state"] == "shown":
+            start_load(jkey, src, bb, want_dem, want_roof)
+            job = sc.sticky.get(jkey)
+        if job["state"] == "running":
+            show_progress(job["frac"], job["step"])
+            out["info"] = "loading: {} ...".format(job["step"])
             return out
+        job["state"] = "shown"
+        for m_ in job["warn"]:
+            warn(m_)
+        if job["error"]:
+            show_message("")
+            error("Map data not loaded: {}".format(job["error"]))
+            return out
+        feats = job["feats"]
+        log += job["log"]
         sc.sticky[key] = feats
     else:
         log.append("map data from the cache")
+    show_progress(0.0, "building the layers")
     # ---- to model units, clipped to the box
     def mod(P):
         P = np.asarray(P, float)
@@ -1332,6 +1444,7 @@ def main():
         b_ = band(run, wd, c0, c1)
         if b_ is not None:
             polys[cls] += clip_poly([b_], lo, hi)
+    show_progress(0.4, "bands and outlines")
     # ---- 'Other': the whole area as the bottom layer (paper),
     # so every gap between the other layers is filled, with an
     # exact outline (no raster steps)
@@ -1415,6 +1528,7 @@ def main():
         rg.Point3d(float(p[0]), float(p[1]), float(
             zfun(np.array([p]))[0]) if zfun is not None else 0.0)
         for p, r in pts]
+    show_progress(0.7, "trees and roof lines")
     # ---- roof lines (Dachaufsicht)
     roofs = []
     if roof_plan:
@@ -1425,6 +1539,7 @@ def main():
         gb = [g_ for g_ in groups if g_["name"] == "Buildings"][0]
         gb["lines"] = roofs
     per_out["roof_lines"] = roofs
+    show_progress(0.85, "contour lines")
     # ---- contour lines
     cstep = get_opt("contour", 0.0, float)
     cmin, cmaj = [], []
@@ -1448,6 +1563,7 @@ def main():
                                   for k in LINE_KINDS])
     lines = []
     if get_opt("bake", False, bool):
+        show_progress(0.95, "baking")
         parent = str(globals().get("layer") or "").strip() or \
             "Site plan"
         try:
@@ -1456,6 +1572,7 @@ def main():
                 nb, parent))
         except Exception as e:
             error("Bake failed: {}".format(e))
+    show_message("")
     out["info"] = "\n".join(
         log + ["area {:.0f} x {:.0f} m".format(
             bb[2] - bb[0], bb[3] - bb[1]),

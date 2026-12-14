@@ -23,9 +23,14 @@ DESCRIPTIONS = {
         "kilometre corner of a map area, or LV95 coordinates\n"
         "for a drawn 'area'."),
     "product": (
-        "0 = swissSURFACE3D (LiDAR point cloud, .las/.laz)\n"
-        "1 = swissALTI3D (elevation model, .xyz)\n"
-        "2 = swissBUILDINGS3D (buildings, .dxf)"),
+        "0 = swissSURFACE3D (LiDAR point cloud, .laz), about\n"
+        "    20 million points per km2: for small sites\n"
+        "1 = swissALTI3D 0.5 m (terrain, .xyz), 4 million\n"
+        "    points per km2\n"
+        "2 = swissBUILDINGS3D (buildings, .dxf)\n"
+        "3 = swissALTI3D 2 m (terrain, .xyz), 250'000 points\n"
+        "    per km2: for large areas\n"
+        "All come in the same 1 km tiles."),
     "folder": "Folder for the downloaded files.",
     "download": (
         "Connect a Button: fetches the missing tiles in the\n"
@@ -61,6 +66,7 @@ PRODUCTS = [
     ("ch.swisstopo.swissalti3d", ("_0.5_2056_5728.xyz.zip",
                                   ".xyz.zip", ".tif")),
     ("ch.swisstopo.swissbuildings3d_2", (".dxf.zip", ".dxf")),
+    ("ch.swisstopo.swissalti3d", ("_2_2056_5728.xyz.zip",)),
 ]
 
 
@@ -96,7 +102,7 @@ def local_files(href, folder, idx):
     return [path] if os.path.exists(path) else None
 
 
-def fetch(href, folder, idx, stop=None):
+def fetch(href, folder, idx, stop=None, prog=None):
     """Download one tile (to .part, renamed when complete, so a
     broken download is never taken for a file)."""
     got = local_files(href, folder, idx)
@@ -110,6 +116,11 @@ def fetch(href, folder, idx, stop=None):
             "User-Agent": "MURMELI Grasshopper plug-in"})
         with urllib.request.urlopen(req, timeout=120) as r, \
                 open(part, "wb") as fh:
+            try:
+                size = float(r.headers.get("Content-Length") or 0)
+            except Exception:
+                size = 0.0
+            got = 0
             while True:
                 if stop is not None and stop():
                     raise RuntimeError("stopped")
@@ -117,6 +128,9 @@ def fetch(href, folder, idx, stop=None):
                 if not chunk:
                     break
                 fh.write(chunk)
+                got += len(chunk)
+                if prog is not None and size > 0:
+                    prog(min(got / size, 1.0))
         os.replace(part, path)
     if path.lower().endswith(".zip"):
         out = []
@@ -185,7 +199,7 @@ def main():
     out["area_out"] = tag_lv95(rg.PolylineCurve(corners), ox, oy)
     lon0, lat0 = lv95_to_wgs84(e0, n0)
     lon1, lat1 = lv95_to_wgs84(e1, n1)
-    prod = min(max(get_opt("product", 0, int), 0), 2)
+    prod = min(max(get_opt("product", 0, int), 0), 3)
     coll, prefs = PRODUCTS[prod]
     coll = str(globals().get("collection") or coll).strip()
     bbox = (min(lon0, lon1), min(lat0, lat1),
@@ -223,14 +237,20 @@ def main():
     jkey = map_key() + "_job"
     job = sc.sticky.get(jkey)
     if job is not None and job["state"] == "running":
+        k = min(job["done"] + 1, job["total"])
+        show_progress((job["done"] + job.get("frac", 0.0))
+                      / max(job["total"], 1),
+                      "{} {}/{}".format(
+                          "ortho" if job.get("step") == "orthophoto"
+                          else "tile", k, job["total"]))
         lines.append("downloading tile {} of {} ({}) ...".format(
-            min(job["done"] + 1, job["total"]), job["total"],
-            job["now"]))
+            k, job["total"], job["now"]))
         lines.append("Rhino stays usable; the files come out "
                      "when all tiles are there.")
         remark("Downloading in the background ...")
         out["info"] = "\n".join(lines)
         return out
+    show_message("")
     if job is not None and job["state"] == "done":
         for m in job["errors"]:
             warn(m)
@@ -255,6 +275,7 @@ def main():
     if jobs and n_have == len(jobs):
         files = [f for x in have for f in x]
         out["files"] = files
+        show_message("{} files".format(len(files)))
         lines.append("{} file(s) in {}".format(len(files), folder))
     elif n_have:
         lines.append("{} of {} tile(s) already in the folder; "
@@ -277,9 +298,9 @@ def start_download(jkey, jobs, folder, prod):
     if old is not None and old["state"] == "running":
         return
     px = max(0.1, get_opt("pixel", 0.25, float))
-    ortho = get_opt("ortho", False, bool) and prod in (0, 1)
+    ortho = get_opt("ortho", False, bool) and prod in (0, 1, 3)
     job = {"state": "running", "done": 0, "total": len(jobs),
-           "now": "", "errors": []}
+           "now": "", "errors": [], "frac": 0.0, "step": ""}
     sc.sticky[jkey] = job
 
     def refresh():
@@ -291,17 +312,24 @@ def start_download(jkey, jobs, folder, prod):
     def poke():
         Rhino.RhinoApp.InvokeOnUiThread(System.Action(refresh))
 
+    def ticker():
+        # refresh the component while the job runs (progress bar)
+        while job["state"] == "running":
+            time.sleep(1.5)
+            poke()
+
     def work():
         idx = read_index(folder)
-        last = time.time()
         for k, (tile, href) in enumerate(jobs):
             job["now"] = tile
             job["done"] = k
-            if time.time() - last > 2.0:
-                poke()
-                last = time.time()
+            job["frac"] = 0.0
+            job["step"] = "downloading"
+
+            def prog(f):
+                job["frac"] = f
             try:
-                files = fetch(href, folder, idx)
+                files = fetch(href, folder, idx, prog=prog)
                 write_index(folder, idx)
             except Exception as e:
                 job["errors"].append("Tile {} failed: {}".format(
@@ -309,6 +337,7 @@ def start_download(jkey, jobs, folder, prod):
                 continue
             if not ortho:
                 continue
+            job["step"] = "orthophoto"
             for f in files:
                 low = f.lower()
                 m = re.search(r"(\d{4})-(\d{4})",
@@ -330,6 +359,7 @@ def start_download(jkey, jobs, folder, prod):
         poke()
 
     threading.Thread(target=work, daemon=True).start()
+    threading.Thread(target=ticker, daemon=True).start()
 
 
 safe_run(main, "swisstopo", DESCRIPTIONS)

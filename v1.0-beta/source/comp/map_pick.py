@@ -337,7 +337,19 @@ def cached_tile(href):
 
 
 def stac_newest(coll, e0, n0, e1, n1):
-    """Newest item of every 1 km tile of an LV95 box."""
+    """Newest item of every 1 km tile of an LV95 box (asked once
+    per session and box)."""
+    import scriptcontext as sc
+    memo = sc.sticky.setdefault("murmeli_stac_newest", {})
+    mk = (coll, round(e0, 1), round(n0, 1), round(e1, 1),
+          round(n1, 1))
+    if mk in memo:
+        return memo[mk]
+    memo[mk] = res = _stac_newest(coll, e0, n0, e1, n1)
+    return res
+
+
+def _stac_newest(coll, e0, n0, e1, n1):
     lon0, lat0 = lv95_to_wgs84(e0, n0)
     lon1, lat1 = lv95_to_wgs84(e1, n1)
     items = find_items(coll, (min(lon0, lon1), min(lat0, lat1),

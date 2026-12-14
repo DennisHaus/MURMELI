@@ -37,6 +37,38 @@ def remark(msg):
     COMP.AddRuntimeMessage(LEVEL.Remark, msg)
 
 
+def show_progress(frac, text=""):
+    """Progress bar in the message line under the component,
+    e.g. '■■■□□□□□□□ 30 %  tiles 12/40'."""
+    try:
+        f = min(max(float(frac), 0.0), 1.0)
+        k = int(round(f * 10))
+        COMP.Message = (u"\u25a0" * k + u"\u25a1" * (10 - k)
+                        + u" {:.0f} %".format(100 * f)
+                        + (u"  " + text if text else u""))
+    except Exception:
+        pass
+    repaint()
+
+
+def show_message(text=""):
+    try:
+        COMP.Message = text
+    except Exception:
+        pass
+
+
+def repaint():
+    """Redraw the canvas now (also during a long solution)."""
+    try:
+        import Grasshopper
+        cv = Grasshopper.Instances.ActiveCanvas
+        if cv is not None:
+            cv.Refresh()
+    except Exception:
+        pass
+
+
 def set_descriptions(label, own):
     d_all = dict(COMMON_DESCRIPTIONS)
     d_all.update(own)

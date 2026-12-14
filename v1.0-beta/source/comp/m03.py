@@ -18,18 +18,7 @@ OUTPUT_NAMES = ["cloud", "mesh", "shift", "info"]
 
 
 def read_xyz(f):
-    rows = []
-    with open(f, "r", errors="ignore") as fh:
-        for line in fh:
-            parts = line.replace(",", " ").replace(";", " ").split()
-            if len(parts) < 3:
-                continue
-            try:
-                rows.append((float(parts[0]), float(parts[1]),
-                             float(parts[2])))
-            except ValueError:
-                continue
-    return np.array(rows, dtype=np.float64).reshape(-1, 3)
+    return read_xyz_fast(f)
 
 
 def grid_to_mesh(xyz):

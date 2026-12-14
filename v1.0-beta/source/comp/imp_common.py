@@ -70,3 +70,48 @@ def rgb_colors(r, g, b):
     vals = argb.view(np.int32).tolist()
     return System.Array[sd.Color]([sd.Color.FromArgb(v)
                                    for v in vals])
+
+
+def read_xyz_fast(f):
+    """Text file of x y z (space, comma, semicolon or tab), any
+    header lines skipped. -> (n, 3)."""
+    with open(f, "r", errors="ignore") as fh:
+        txt = fh.read()
+    txt = txt.replace(",", " ").replace(";", " ").replace("\t", " ")
+    # drop leading lines that are not numbers (a header)
+    k = 0
+    while True:
+        e = txt.find("\n", k)
+        line = txt[k:] if e < 0 else txt[k:e]
+        try:
+            vals = [float(v) for v in line.split()]
+            if len(vals) >= 3:
+                break
+        except ValueError:
+            pass
+        if e < 0:
+            return np.zeros((0, 3))
+        k = e + 1
+    body = txt[k:]
+    ncol = len(line.split())
+    a = np.fromstring(body, sep=" ")
+    if a.size % ncol:
+        a = a[:a.size - a.size % ncol]
+    return a.reshape(-1, ncol)[:, :3].astype(np.float64)
+
+
+def file_kind(f):
+    """'las' for LAS/LAZ (by signature), 'text' for x y z text,
+    else 'other'."""
+    try:
+        with open(f, "rb") as fh:
+            head = fh.read(64)
+    except Exception:
+        return "other"
+    if head[:4] == b"LASF":
+        return "las"
+    try:
+        head.decode("ascii")
+        return "text"
+    except Exception:
+        return "other"

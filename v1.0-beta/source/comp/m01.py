@@ -39,7 +39,8 @@ def main():
     out = dict.fromkeys(OUTPUT_NAMES)
     files = file_list("path")
     if not files:
-        remark("Connect one or more .las/.laz files to 'path'.")
+        remark("Connect one or more .las/.laz (or .xyz) files to "
+               "'path'.")
         out["info"] = "Connect a file."
         return out
     try:
@@ -81,9 +82,29 @@ def main():
                 np.asarray(pts.green)[idx],
                 np.asarray(pts.blue)[idx]]))
 
+    n_text = 0
     for f in files:
         if not os.path.exists(f):
             warn("File not found: {}".format(f))
+            continue
+        kind = file_kind(f)
+        if kind == "text":
+            # x y z text (e.g. swissALTI3D .xyz): read it too, as
+            # ground points (class 2)
+            P = read_xyz_fast(f)
+            if P.shape[0] == 0:
+                warn("No points in {}".format(os.path.basename(f)))
+                continue
+            # a height grid is already sparse: all points are kept
+            xyzs.append(P)
+            cls_all.append(np.full(P.shape[0], 2, dtype=np.uint8))
+            has_rgb = False
+            n_text += 1
+            kinds.append("XYZ")
+            continue
+        if kind != "las":
+            warn("{} is not a LAS/LAZ or x y z file.".format(
+                os.path.basename(f)))
             continue
         if f.lower().endswith(".laz") and is_copc(f, laspy):
             try:
@@ -105,6 +126,10 @@ def main():
         warn("No points read. Check the path and the classes.")
         out["info"] = "No points."
         return out
+    if n_text:
+        remark("{} x y z file(s) read as ground points, all points "
+               "(a height grid). For a terrain mesh use Import "
+               "XYZ.".format(n_text))
     xyz = np.vstack(xyzs)
     origin = get_origin(xyz[:, :2].min(0))
     colors, how = None, "no"
@@ -149,9 +174,10 @@ def main():
         warn("{:,} points: lower 'pct' if Rhino gets slow.".format(
             xyz.shape[0]))
     out["info"] = "\n".join([
-        "{} file(s) ({}), {:,} points ({:g} %)".format(
+        "{} file(s) ({}), {:,} points ({})".format(
             len(files), ", ".join(sorted(set(kinds))),
-            xyz.shape[0], pct),
+            xyz.shape[0], "{:g} % of LAS/LAZ".format(pct) if
+            n_text < len(kinds) else "all"),
         "classes: {}".format(sorted(set(out["classes"]))),
         "colours: {}".format(how),
         ("moved by {:.0f} / {:.0f} ('origin')" if applied else
