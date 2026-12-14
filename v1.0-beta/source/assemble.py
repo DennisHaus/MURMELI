@@ -110,6 +110,8 @@ comps = [
  ("68_gradient", "", "h_gradient", "m_gradient", ["ana"]),
  ("69_pattern_fill", "", "h_pattern", "m_pattern", ["tri", "edit"]),
  ("70_symbols", "", "h_symbols", "m_symbols", []),
+ ("71_orthophoto", "", "h_ortho", "m_ortho",
+  ["ortho_common", "map_pick"]),
  ("65_export_video", "# r: imageio-ffmpeg\n# r: pillow\n", "h_video",
   "m_video", ["ana", "tri", "edit", "film"]),
 ]

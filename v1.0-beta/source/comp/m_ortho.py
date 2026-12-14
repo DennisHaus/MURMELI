@@ -1,0 +1,316 @@
+
+
+DESCRIPTIONS = {
+    "area": (
+        "Outline of the area in the model (List Access).\n"
+        "'area_out' of swisstopo Download or Site Plan works\n"
+        "on its own. Empty = the area chosen with 'browse'."),
+    "browse": (
+        "Connect a Button: choose the area on the swisstopo\n"
+        "map in your default web browser."),
+    "origin": (
+        "LV95 coordinates of the model origin, e.g. 'shift'\n"
+        "of an import. Not needed with 'area_out', 'browse'\n"
+        "or a model in LV95."),
+    "pixel": (
+        "Pixel size in metres (default 0.5). SWISSIMAGE is\n"
+        "sharp down to 0.1. Half the pixel = four times the\n"
+        "data: 10 x 10 km at 0.5 m are 400 million pixels\n"
+        "(about 150 MB of JPG)."),
+    "layer": (
+        "0 = SWISSIMAGE orthophoto (default)\n"
+        "1 = swisstopo map in colour\n"
+        "2 = swisstopo map in grey"),
+    "folder": (
+        "Folder for the images (default: a MURMELI folder in\n"
+        "the temp folder). Sheets already there are not\n"
+        "downloaded again."),
+    "run": (
+        "Connect a Button: downloads the missing sheets in the\n"
+        "background; 'info' shows the progress."),
+    "preview": (
+        "True = 'mesh' shows the orthophoto as a coloured mesh\n"
+        "(about 1 million points, for the Rhino viewport).\n"
+        "Default True."),
+    "bake": (
+        "Connect a Button: adds every sheet as a picture frame\n"
+        "on the layer 'Orthophoto' (full resolution)."),
+    "images": "Paths of the image sheets (JPG with world file .jgw).",
+    "frames": "Rectangle of every sheet in the model.",
+    "mesh": "Coloured preview mesh of the whole area.",
+    "area_out": "The area as a rectangle in the model.",
+    "shift": "LV95 point at the model origin.",
+}
+OUTPUT_NAMES = ["images", "frames", "mesh", "area_out", "shift",
+                "info"]
+SHEET = 8000          # pixels per sheet side
+REQ = 2000            # pixels per WMS request side
+
+
+def sheets(e0, n0, e1, n1, px):
+    """Sheets of the area: (row, col, e0, n0, e1, n1, w, h)."""
+    W = max(1, int(math.ceil((e1 - e0) / px)))
+    H = max(1, int(math.ceil((n1 - n0) / px)))
+    out = []
+    for r0 in range(0, H, SHEET):
+        for c0 in range(0, W, SHEET):
+            w, h = min(SHEET, W - c0), min(SHEET, H - r0)
+            se0 = e0 + c0 * px
+            sn1 = n1 - r0 * px
+            out.append((r0 // SHEET, c0 // SHEET, se0, sn1 - h * px,
+                        se0 + w * px, sn1, w, h))
+    return out
+
+
+def sheet_path(folder, layer, px, e0, n0, sh):
+    r, c = sh[0], sh[1]
+    return os.path.join(folder, "ortho_{}_{:g}m_{:.0f}_{:.0f}_{}_{}"
+                        ".jpg".format(layer, px, e0, n0, r, c))
+
+
+def fetch_sheet(sh, layer, px, path):
+    """One sheet from WMS pieces, stitched with Pillow."""
+    import io
+    import urllib.request
+    from concurrent.futures import ThreadPoolExecutor
+    from PIL import Image
+    _, _, se0, sn0, se1, sn1, w, h = sh
+    img = Image.new("RGB", (w, h))
+    jobs = []
+    for r0 in range(0, h, REQ):
+        for c0 in range(0, w, REQ):
+            ww, hh = min(REQ, w - c0), min(REQ, h - r0)
+            url = WMS.format(
+                layer=ORTHO_LAYERS[layer], w=ww, h=hh,
+                fmt="image/jpeg", e0=se0 + c0 * px,
+                e1=se0 + (c0 + ww) * px, n1=sn1 - r0 * px,
+                n0=sn1 - (r0 + hh) * px)
+            jobs.append((r0, c0, url))
+
+    def get(job):
+        req = urllib.request.Request(job[2], headers={
+            "User-Agent": "MURMELI Grasshopper plug-in"})
+        with urllib.request.urlopen(req, timeout=120) as f:
+            return job, f.read()
+    with ThreadPoolExecutor(6) as ex:
+        for (r0, c0, _), data in ex.map(get, jobs):
+            img.paste(Image.open(io.BytesIO(data)).convert("RGB"),
+                      (c0, r0))
+    img.save(path + ".part", "JPEG", quality=90)
+    os.replace(path + ".part", path)
+    with open(path[:-4] + ".jgw", "w") as fh:
+        fh.write("{0:.6f}\n0\n0\n{1:.6f}\n{2:.4f}\n{3:.4f}\n".format(
+            px, -px, se0 + 0.5 * px, sn1 - 0.5 * px))
+
+
+def start_job(key, todo, layer, px):
+    import threading
+    import scriptcontext as sc
+    comp = ghenv.Component
+    old = sc.sticky.get(key)
+    if old is not None and old["state"] == "running":
+        return
+    job = {"state": "running", "done": 0, "total": len(todo),
+           "errors": []}
+    sc.sticky[key] = job
+
+    def poke():
+        def rerun():
+            try:
+                comp.ExpireSolution(True)
+            except Exception:
+                pass
+        Rhino.RhinoApp.InvokeOnUiThread(System.Action(rerun))
+
+    def work():
+        for k, (sh, path) in enumerate(todo):
+            job["done"] = k
+            try:
+                fetch_sheet(sh, layer, px, path)
+            except Exception as e:
+                job["errors"].append("Sheet {}-{} failed: {}".format(
+                    sh[0], sh[1], e))
+            poke()
+        job["done"] = len(todo)
+        job["state"] = "done"
+        poke()
+    threading.Thread(target=work, daemon=True).start()
+
+
+def preview_mesh(done, e0, n0, e1, n1, px, ox, oy, s):
+    """Downsampled mosaic of the sheets as a coloured mesh."""
+    from PIL import Image
+    W = int(math.ceil((e1 - e0) / px))
+    H = int(math.ceil((n1 - n0) / px))
+    f = max(1, int(math.ceil(math.sqrt(W * H / 1.0e6))))
+    mw = int(math.ceil(W / float(f)))
+    mh = int(math.ceil(H / float(f)))
+    mos = np.zeros((mh, mw, 3), dtype=np.uint8)
+    for sh, path in done:
+        im = Image.open(path).convert("RGB")
+        sw = max(1, int(math.ceil(sh[6] / float(f))))
+        shh = max(1, int(math.ceil(sh[7] / float(f))))
+        a = np.asarray(im.resize((sw, shh), Image.BILINEAR))
+        r0 = int(round((n1 - sh[5]) / px / f))
+        c0 = int(round((sh[2] - e0) / px / f))
+        hh = min(shh, mh - r0)
+        ww = min(sw, mw - c0)
+        mos[r0:r0 + hh, c0:c0 + ww] = a[:hh, :ww]
+    cell = px * f
+    xs = (e0 + (np.arange(mw) + 0.5) * cell - ox) / s
+    ys = (n1 - (np.arange(mh) + 0.5) * cell - oy) / s
+    X, Y = np.meshgrid(xs, ys)
+    V = np.column_stack([X.ravel(), Y.ravel(), np.zeros(X.size)])
+    idx = np.arange(mh * mw).reshape(mh, mw)
+    F = np.column_stack([idx[:-1, :-1].ravel(), idx[1:, :-1].ravel(),
+                         idx[1:, 1:].ravel(), idx[:-1, 1:].ravel()])
+    c = mos.reshape(-1, 3).astype(np.int64)
+    argb = 0xFF000000 | (c[:, 0] << 16) | (c[:, 1] << 8) | c[:, 2]
+    return build_mesh(V, F, argb)
+
+
+def bake_frames(done, ox, oy, s):
+    doc_ = Rhino.RhinoDoc.ActiveDoc
+    if doc_ is None:
+        raise ValueError("no Rhino document")
+    idx = doc_.Layers.FindByFullPath("Orthophoto", -1)
+    if idx < 0:
+        L = Rhino.DocObjects.Layer()
+        L.Name = "Orthophoto"
+        idx = doc_.Layers.Add(L)
+    at = Rhino.DocObjects.ObjectAttributes()
+    at.LayerIndex = idx
+    n = 0
+    for sh, path in done:
+        pln = rg.Plane(rg.Point3d((sh[2] - ox) / s, (sh[3] - oy) / s,
+                                  0.0), rg.Vector3d.XAxis,
+                       rg.Vector3d.YAxis)
+        gid = doc_.Objects.AddPictureFrame(
+            pln, path, False, (sh[4] - sh[2]) / s,
+            (sh[5] - sh[3]) / s, True, False)
+        if gid != System.Guid.Empty:
+            o = doc_.Objects.FindId(gid)
+            if o is not None:
+                o.Attributes.LayerIndex = idx
+                o.CommitChanges()
+            n += 1
+    doc_.Views.Redraw()
+    return n
+
+
+def main():
+    out = dict.fromkeys(OUTPUT_NAMES)
+    import scriptcontext as sc
+    s = m_per_unit()
+    crvs = load_curves("area")
+    org = load_points("origin")
+    ext = sc.sticky.get(map_key())
+    if not isinstance(ext, tuple):
+        ext = None
+    if get_opt("browse", False, bool):
+        try:
+            open_map(ext, map_key())
+            remark("The map opened in your web browser. Choose the "
+                   "area and press 'Use this area'.")
+        except Exception as e:
+            error("The map could not be opened: {}".format(e))
+    if crvs:
+        bbs = [c.GetBoundingBox(True) for c in crvs]
+        lo = (min(b.Min.X for b in bbs), min(b.Min.Y for b in bbs))
+        hi = (max(b.Max.X for b in bbs), max(b.Max.Y for b in bbs))
+        tag = lv95_tag(crvs)
+        if org:
+            ox, oy = org[0].X, org[0].Y
+        elif tag:
+            ox, oy = tag
+        else:
+            ox = oy = 0.0
+        e0, n0 = ox + lo[0] * s, oy + lo[1] * s
+        e1, n1 = ox + hi[0] * s, oy + hi[1] * s
+    elif ext:
+        e0, n0, e1, n1 = ext
+        if org:
+            ox, oy = org[0].X, org[0].Y
+        else:
+            ox = math.floor(e0 / 1000.0) * 1000.0
+            oy = math.floor(n0 / 1000.0) * 1000.0
+    else:
+        remark("Draw an area, connect 'area_out', or press 'browse'.")
+        out["info"] = "Choose an area."
+        return out
+    if not (2.4e6 < e0 < 2.9e6 and 1.0e6 < n0 < 1.4e6):
+        error("The area is not in Switzerland in LV95. Connect "
+              "'origin' (e.g. 'shift' of an import).")
+        return out
+    out["shift"] = rg.Point3d(ox, oy, 0.0)
+    out["area_out"] = tag_lv95(rg.PolylineCurve([
+        rg.Point3d((e - ox) / s, (n - oy) / s, 0.0) for e, n in
+        ((e0, n0), (e1, n0), (e1, n1), (e0, n1), (e0, n0))]), ox, oy)
+    px = max(0.1, get_opt("pixel", 0.5, float))
+    npx = (e1 - e0) / px * (n1 - n0) / px
+    if npx > 2.0e9:
+        px = math.sqrt((e1 - e0) * (n1 - n0) / 2.0e9)
+        warn("Pixel raised to {:.2f} m (at most 2 billion pixels)."
+             .format(px))
+    layer = min(max(get_opt("layer", 0, int), 0), 2)
+    folder = str(globals().get("folder") or "").strip()
+    if not folder:
+        folder = os.path.join(cache_dir(), "ortho")
+    if not os.path.isdir(folder):
+        os.makedirs(folder)
+    shs = sheets(e0, n0, e1, n1, px)
+    paths = [sheet_path(folder, layer, px, e0, n0, sh) for sh in shs]
+    done = [(sh, p) for sh, p in zip(shs, paths) if os.path.exists(p)]
+    todo = [(sh, p) for sh, p in zip(shs, paths)
+            if not os.path.exists(p)]
+    out["frames"] = [rg.PolylineCurve([
+        rg.Point3d((e - ox) / s, (n - oy) / s, 0.0) for e, n in
+        ((sh[2], sh[3]), (sh[4], sh[3]), (sh[4], sh[5]),
+         (sh[2], sh[5]), (sh[2], sh[3]))]) for sh in shs]
+    W = int(math.ceil((e1 - e0) / px))
+    H = int(math.ceil((n1 - n0) / px))
+    lines = ["{:.0f} x {:.0f} m at {:g} m: {:,} x {:,} pixels in {} "
+             "sheet(s)".format(e1 - e0, n1 - n0, px, W, H, len(shs))]
+    key = map_key() + "_ortho"
+    job = sc.sticky.get(key)
+    if job is not None and job["state"] == "running":
+        lines.append("downloading sheet {} of {} ...".format(
+            min(job["done"] + 1, job["total"]), job["total"]))
+        remark("Downloading in the background ...")
+        out["info"] = "\n".join(lines)
+        return out
+    if job is not None and job["state"] == "done":
+        for m_ in job["errors"]:
+            warn(m_)
+        job["state"] = "shown"
+    if todo and get_opt("run", False, bool):
+        start_job(key, todo, layer, px)
+        lines.append("download started: {} sheet(s)".format(
+            len(todo)))
+        out["info"] = "\n".join(lines)
+        return out
+    if todo:
+        lines.append("{} of {} sheet(s) there; press 'run' to "
+                     "download the rest".format(len(done), len(shs)))
+        out["info"] = "\n".join(lines)
+        return out
+    out["images"] = [p for _, p in done]
+    if get_opt("preview", True, bool):
+        try:
+            out["mesh"] = preview_mesh(done, e0, n0, e1, n1, px, ox,
+                                       oy, s)
+        except Exception as e:
+            warn("No preview: {}".format(e))
+    if get_opt("bake", False, bool):
+        try:
+            nb = bake_frames(done, ox, oy, s)
+            lines.append("baked {} picture frame(s) on 'Orthophoto'"
+                         .format(nb))
+        except Exception as e:
+            error("Bake failed: {}".format(e))
+    lines.append("images in {}".format(folder))
+    out["info"] = "\n".join(lines)
+    return out
+
+
+safe_run(main, "Orthophoto", DESCRIPTIONS)

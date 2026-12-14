@@ -8,7 +8,7 @@ T = [
  ("0 Installer", [("", ["00 MURMELI Installer"])]),
  ("1 Import", [
   ("swisstopo", ["01 swisstopo Download", "59 Site Plan",
-                 "69 Pattern Fill", "70 Symbols"]),
+                 "71 Orthophoto"]),
   ("Files", ["03 Import LAS LAZ COPC", "04 Import XYZ",
              "05 Import DXF"]),
   ("Scan", ["06 Astra 2 Scan", "67 Astra 2 Rig"])]),
@@ -21,7 +21,8 @@ T = [
               "18 Mesh to Brep", "19 Mesh to df"]),
   ("Position", ["07 Scan Alignment", "20 Shift to Zero",
                 "21 Shift Z to Zero"]),
-  ("Print", ["22 Print Tiles", "23 Print Check"])]),
+  ("Print", ["22 Print Tiles", "23 Print Check"]),
+  ("2D drawing", ["69 Pattern Fill", "70 Symbols"])]),
  ("3 Analysis", [
   ("Lines and sections", ["24 Contours", "25 Hachures",
                           "26 Section",

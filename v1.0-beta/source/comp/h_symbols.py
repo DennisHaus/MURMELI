@@ -1,5 +1,5 @@
 """
-MURMELI 1 Import - SYMBOLS
+MURMELI 2 Tools - SYMBOLS
 Rhino 8 Grasshopper Script component (Python 3)
 
 Replaces repeated signs by your own symbol: every tree circle

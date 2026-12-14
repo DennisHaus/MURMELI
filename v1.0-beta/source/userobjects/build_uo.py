@@ -52,6 +52,7 @@ NAMES = {
  "67": ("Astra 2 Rig", "Rig"),
  "68": ("Gradient", "Grad"),
 "69": ("Pattern Fill", "PatFill"), "70": ("Symbols", "Symb"),
+"71": ("Orthophoto", "Ortho"),
  "61": ("Export STL", "STL"), "62": ("Export Cloud", "ExpCld"),
  "63": ("Export G-code", "Gcode"), "64": ("Export PDF", "PDF"),
  "65": ("Export Video", "Video"),
@@ -60,7 +61,7 @@ NAMES = {
 GROUPS = [
  (0, 0, "0 Installer", 2),
  (1, 1, "1 Import", 2), (59, 59, "1 Import", 2),
- (69, 70, "1 Import", 2),
+ (71, 71, "1 Import", 2), (69, 70, "2 Tools", 32),
  (2, 2, "2 Tools", 2),
  (3, 5, "1 Import", 4),
  (6, 6, "1 Import", 8), (67, 67, "1 Import", 8),

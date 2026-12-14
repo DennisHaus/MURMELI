@@ -930,7 +930,7 @@
 "gardens": "Gardens, parks and sports grounds.\nOutlines, or flat surfaces when 'fill' is True.",
 "meadow": "Meadow and grass.\nOutlines, or flat surfaces when 'fill' is True.",
 "field": "Fields (farmland).\nOutlines, or flat surfaces when 'fill' is True.",
-"other": "Everything no other layer covers (squares, yards,\nunmapped ground): fills the empty space, drawn at\nthe bottom.\nOutlines, or flat surfaces when 'fill' is True.",
+"other": "The whole area as the bottom layer (the paper): it\nfills every gap between the other layers (squares,\nyards, unmapped ground).\nOutlines, or flat surfaces when 'fill' is True.",
 "contours": "Contour lines (minor) when 'contour' is set.",
 "contour_majors": "Every 5th contour line.",
 "roof_plan": "False = figure-ground plan (Schwarzplan): buildings\nas black areas (default).\nTrue = roof plan (Dachaufsicht): light roofs with\ntheir roof lines (ridges, hips, valleys, eaves) from\nswissBUILDINGS3D, downloaded once per 1 km tile\n(can be large in towns), or from 'buildings3d'.",
@@ -1121,5 +1121,21 @@
 "seed": "Seed of the random rotation and spread (default 1).",
 "symbols": "The placed symbols.",
 "centres": "Centre of every place."
+},
+"71_orthophoto": {
+"area": "Outline of the area in the model (List Access).\n'area_out' of swisstopo Download or Site Plan works\non its own. Empty = the area chosen with 'browse'.",
+"browse": "Connect a Button: choose the area on the swisstopo\nmap in your default web browser.",
+"origin": "LV95 coordinates of the model origin, e.g. 'shift'\nof an import. Not needed with 'area_out', 'browse'\nor a model in LV95.",
+"pixel": "Pixel size in metres (default 0.5). SWISSIMAGE is\nsharp down to 0.1. Half the pixel = four times the\ndata: 10 x 10 km at 0.5 m are 400 million pixels\n(about 150 MB of JPG).",
+"layer": "0 = SWISSIMAGE orthophoto (default)\n1 = swisstopo map in colour\n2 = swisstopo map in grey",
+"folder": "Folder for the images (default: a MURMELI folder in\nthe temp folder). Sheets already there are not\ndownloaded again.",
+"run": "Connect a Button: downloads the missing sheets in the\nbackground; 'info' shows the progress.",
+"preview": "True = 'mesh' shows the orthophoto as a coloured mesh\n(about 1 million points, for the Rhino viewport).\nDefault True.",
+"bake": "Connect a Button: adds every sheet as a picture frame\non the layer 'Orthophoto' (full resolution).",
+"images": "Paths of the image sheets (JPG with world file .jgw).",
+"frames": "Rectangle of every sheet in the model.",
+"mesh": "Coloured preview mesh of the whole area.",
+"area_out": "The area as a rectangle in the model.",
+"shift": "LV95 point at the model origin."
 }
 }

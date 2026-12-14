@@ -1,5 +1,5 @@
 """
-MURMELI 1 Import - PATTERN FILL
+MURMELI 2 Tools - PATTERN FILL
 Rhino 8 Grasshopper Script component (Python 3)
 
 Fills areas with your own pattern, e.g. the forest of Site

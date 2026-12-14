@@ -70,9 +70,9 @@ LAYER_DESC = {
     "meadow": "Meadow and grass.",
     "field": "Fields (farmland).",
     "other": (
-        "Everything no other layer covers (squares, yards,\n"
-        "unmapped ground): fills the empty space, drawn at\n"
-        "the bottom."),
+        "The whole area as the bottom layer (the paper): it\n"
+        "fills every gap between the other layers (squares,\n"
+        "yards, unmapped ground)."),
     "contours": "Contour lines (minor) when 'contour' is set.",
     "contour_majors": "Every 5th contour line.",
 }
@@ -698,7 +698,7 @@ def swisstopo(bb, log):
         x1 = int(max(x for x, _ in xs))
         y0 = int(min(y for _, y in xs))
         y1 = int(max(y for _, y in xs))
-        if (x1 - x0 + 1) * (y1 - y0 + 1) <= 64 or z <= 11:
+        if (x1 - x0 + 1) * (y1 - y0 + 1) <= 225 or z <= 11:
             break
         z -= 1
     if z < 14:
@@ -1246,8 +1246,12 @@ def main():
                 b_ = band(run, wd / s)
                 if b_ is not None:
                     polys[cls] += clip_poly([b_], lo, hi)
-    # ---- 'Other': everything no layer covers
-    polys["Other"] = rest_polys(polys, lo, hi)
+    # ---- 'Other': the whole area as the bottom layer (paper),
+    # so every gap between the other layers is filled, with an
+    # exact outline (no raster steps)
+    polys["Other"] = [[np.array([[lo[0], lo[1]], [hi[0], lo[1]],
+                                 [hi[0], hi[1]], [lo[0], hi[1]],
+                                 [lo[0], lo[1]]])]]
     # ---- heights
     zfun = None
     step = 2.0 / s
@@ -1399,77 +1403,6 @@ def planar(crvs, z, tol_):
         return list(b) if b else []
     except Exception:
         return []
-
-
-def rest_polys(polys, lo, hi):
-    """The parts of the box no layer covers, as polygons, one
-    raster cell wider so they slip under their neighbours (the
-    'Other' layer is drawn first, at the bottom)."""
-    w, d = hi[0] - lo[0], hi[1] - lo[1]
-    if w <= 0 or d <= 0:
-        return []
-    cell = max(w, d) / 1500.0
-    cell = max(cell, math.sqrt(w * d / 2.0e6))
-    nx = int(math.ceil(w / cell))
-    ny = int(math.ceil(d / cell))
-    xs = lo[0] + (np.arange(nx) + 0.5) * cell
-    ys = lo[1] + (np.arange(ny) + 0.5) * cell
-    cov = np.zeros((ny, nx), dtype=bool)
-    for name, pl in polys.items():
-        if name == "Other":
-            continue
-        for p in pl:
-            P = p[0]
-            i0 = max(0, int((P[:, 0].min() - lo[0]) / cell))
-            i1 = min(nx, int((P[:, 0].max() - lo[0]) / cell) + 2)
-            j0 = max(0, int((P[:, 1].min() - lo[1]) / cell))
-            j1 = min(ny, int((P[:, 1].max() - lo[1]) / cell) + 2)
-            if i1 <= i0 or j1 <= j0:
-                continue
-            X, Y = np.meshgrid(xs[i0:i1], ys[j0:j1])
-            xy = np.column_stack([X.ravel(), Y.ravel()])
-            ins = np.zeros(xy.shape[0], dtype=bool)
-            for r in p:
-                ins ^= in_poly(xy, r)
-            cov[j0:j1, i0:i1] |= ins.reshape(j1 - j0, i1 - i0)
-    rest = ndimage.binary_dilation(~cov, iterations=1)
-    if not rest.any():
-        return []
-    rings = []
-    for loop in boundary_loops(rest):
-        loop = reduce_loop(loop)
-        P = np.array([[min(lo[0] + ci * cell, hi[0]),
-                       min(lo[1] + cj * cell, hi[1])]
-                      for cj, ci in loop])
-        if P.shape[0] >= 4:
-            rings.append(P)
-    if not rings:
-        return []
-    # outers and holes by nesting (the loops' direction is not
-    # reliable): a test point on the middle of a ring's first
-    # edge never lies on another ring
-    mids = [0.5 * (r[0] + r[1]) for r in rings]
-    bl = np.array([r.min(0) for r in rings])
-    bh = np.array([r.max(0) for r in rings])
-    inside_of = []
-    for k in range(len(rings)):
-        m_ = mids[k]
-        cand = np.flatnonzero(np.all((bl <= m_) & (bh >= m_),
-                                     axis=1))
-        inside_of.append([q for q in cand.tolist() if q != k and
-                          _pip(m_, rings[q])])
-    res, idx = [], {}
-    for k, r in enumerate(rings):
-        if len(inside_of[k]) % 2 == 0:
-            idx[k] = len(res)
-            res.append([r])
-    for k, r in enumerate(rings):
-        if len(inside_of[k]) % 2 == 1:
-            par = [q for q in inside_of[k] if q in idx and
-                   len(inside_of[q]) == len(inside_of[k]) - 1]
-            if par:
-                res[idx[par[0]]].append(r)
-    return res
 
 
 # ================================================= roof lines
