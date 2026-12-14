@@ -1,5 +1,5 @@
 """
-MURMELI 3 Analysis - GRADIENT
+MURMELI 2 Tools - GRADIENT
 Rhino 8 Grasshopper Script component (Python 3)
 
 Colours point clouds and meshes along a gradient of two or more

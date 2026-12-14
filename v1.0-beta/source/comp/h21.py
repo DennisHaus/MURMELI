@@ -1,5 +1,5 @@
 """
-MURMELI 3 Analysis - WATER FLOW LINES
+MURMELI 3a Spatial Analysis - WATER FLOW LINES
 Rhino 8 Grasshopper Script component (Python 3)
 
 Traces where surface water runs: many smooth flow lines that

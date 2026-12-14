@@ -1,5 +1,5 @@
 """
-MURMELI 3 Analysis - DISPLACEMENT
+MURMELI 3b Temporal Analysis - DISPLACEMENT
 Rhino 8 Grasshopper Script component (Python 3)
 
 How the ground moved between two scans of the same site: for a

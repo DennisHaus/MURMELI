@@ -1,6 +1,10 @@
 """
-MURMELI 3 Analysis - SOIL WATER
+MURMELI 3b Temporal Analysis - WETNESS EVENT
 Rhino 8 Grasshopper Script component (Python 3)
+
+(formerly Soil Water) One of three Wetness tools: Wetness
+Index (where, no rain), Wetness Event (one rain, hours) and
+Wetness over Time (a real period, days to years).
 
 A rain event on the terrain, step by step: how much soaks in,
 how much runs off, and where the ground becomes saturated.

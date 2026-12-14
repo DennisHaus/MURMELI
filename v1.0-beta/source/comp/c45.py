@@ -1,5 +1,5 @@
 """
-MURMELI 4 Design - ABSOLUTE PATH
+MURMELI 4a Spatial Design - ABSOLUTE PATH
 Rhino 8 Grasshopper Script component (Python 3)
 
 Levels a path along a 3D curve (Docofossor 'level'): the curve's

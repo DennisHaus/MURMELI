@@ -1,5 +1,5 @@
 """
-MURMELI 3 Analysis - EROSION RISK
+MURMELI 3a Spatial Analysis - EROSION RISK
 Rhino 8 Grasshopper Script component (Python 3)
 
 Potential soil loss by water in t per ha and year, with the
@@ -33,6 +33,8 @@ INPUTS
   cell       float  raster size (0 = auto)
   min_depth  float  depth of a pond (default: auto,
                     4 x terrain roughness, min. 1 cm)
+  arrows     float  spacing of downhill arrows (0 = none)
 OUTPUTS
-  mesh, cover, risk_zones, loss, mean, legend, info
+  mesh, cover, risk_zones, arrows_out, field, loss, mean,
+  legend, info
 """

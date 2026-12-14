@@ -1,5 +1,5 @@
 """
-MURMELI 4 Design - EROSION
+MURMELI 4b Temporal Design - EROSION
 Rhino 8 Grasshopper Script component (Python 3)
 
 The terrain over time: running water carries soil from where the
@@ -21,6 +21,6 @@ INPUTS
   arrows   float  spacing of the transport arrows (0 = auto,
                   -1 = off)
 OUTPUTS
-  result, states, years_out, change, arrows_out, film,
+  result, states, years_out, change, arrows_out, film, field,
   eroded, deposited, info
 """

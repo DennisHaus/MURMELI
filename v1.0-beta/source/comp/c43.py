@@ -1,5 +1,5 @@
 """
-MURMELI 4 Design - RELATIVE AREA
+MURMELI 4a Spatial Design - RELATIVE AREA
 Rhino 8 Grasshopper Script component (Python 3)
 
 Raises or lowers the terrain inside closed curves, relative to

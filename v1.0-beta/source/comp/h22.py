@@ -1,5 +1,5 @@
 """
-MURMELI 3 Analysis - WATER ACCUMULATION
+MURMELI 3a Spatial Analysis - WATER ACCUMULATION
 Rhino 8 Grasshopper Script component (Python 3)
 
 Where rain water collects: every depression of the terrain is

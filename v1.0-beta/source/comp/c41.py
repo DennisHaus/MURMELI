@@ -1,5 +1,5 @@
 """
-MURMELI 4 Design - RELATIVE POINT
+MURMELI 4a Spatial Design - RELATIVE POINT
 Rhino 8 Grasshopper Script component (Python 3)
 
 Hill or hollow at one or more points, relative to the existing

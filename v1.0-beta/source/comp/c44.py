@@ -1,5 +1,5 @@
 """
-MURMELI 4 Design - ABSOLUTE POINT
+MURMELI 4a Spatial Design - ABSOLUTE POINT
 Rhino 8 Grasshopper Script component (Python 3)
 
 Sets the terrain to the height of a point (Docofossor 'level'),

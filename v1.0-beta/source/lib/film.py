@@ -53,3 +53,56 @@ def film_load(tokens):
         if f is not None:
             out.append(f)
     return out
+
+
+# ================================================ fields (rasters)
+# A field is a raster of values a component worked out (soil
+# loss, change in height, water speed), kept like a film: the
+# 'field' output carries a short text with its key. Hachures,
+# Currents and others read it.
+#
+# field = {"name", "unit", "x0", "y0", "cell", "values" (ny, nx),
+#          "signed" (True: + and - mean different things),
+#          optional "z" (ground), flow fields also "times",
+#          "h", "vx", "vy" (lists of rasters, m and m/s)}
+
+FIELD_PREFIX = "MURMELI field"
+
+
+def field_publish(field):
+    import scriptcontext as sc
+    key = film_key("field_" + field.get("name", ""))
+    sc.sticky[key] = field
+    return "{} | {} | {} | {}".format(
+        FIELD_PREFIX, field.get("name", ""), field.get("unit", ""),
+        key)
+
+
+def field_load(tokens):
+    import scriptcontext as sc
+    out = []
+    for t in tokens:
+        t = str(t)
+        if not t.startswith(FIELD_PREFIX):
+            continue
+        f = sc.sticky.get(t.split("|")[-1].strip())
+        if f is not None:
+            out.append(f)
+    return out
+
+
+def field_at(f, xy, grid=None, order=1):
+    """Values of a field raster at xy (n, 2), NaN outside."""
+    from scipy import ndimage as _nd
+    a = np.asarray(f["values"] if grid is None else grid, float)
+    xy = np.asarray(xy, float).reshape(-1, 2)
+    r = (xy[:, 1] - f["y0"]) / f["cell"]
+    c = (xy[:, 0] - f["x0"]) / f["cell"]
+    ok = (r >= -0.5) & (c >= -0.5) & (r <= a.shape[0] - 0.5) & \
+        (c <= a.shape[1] - 0.5)
+    v = _nd.map_coordinates(np.nan_to_num(a), [r, c], order=order,
+                            mode="nearest")
+    nanm = _nd.map_coordinates(np.isnan(a).astype(float), [r, c],
+                               order=1, mode="nearest") > 0.5
+    v[~ok | nanm] = np.nan
+    return v

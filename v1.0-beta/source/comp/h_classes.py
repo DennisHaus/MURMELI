@@ -1,5 +1,5 @@
 """
-MURMELI 3 Analysis - TERRAIN CLASSES
+MURMELI 3a Spatial Analysis - TERRAIN CLASSES
 Rhino 8 Grasshopper Script component (Python 3)
 
 Slope classes with design limits (accessible paths, ramps,

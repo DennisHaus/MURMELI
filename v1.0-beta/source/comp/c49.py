@@ -1,5 +1,5 @@
 """
-MURMELI 4 Design - SMOOTH
+MURMELI 4a Spatial Design - SMOOTH
 Rhino 8 Grasshopper Script component (Python 3)
 
 Smooths the terrain, inside closed curves or everywhere, e.g. to

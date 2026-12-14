@@ -1,5 +1,5 @@
 """
-MURMELI 3 Analysis - SLOPE ANALYSIS
+MURMELI 3a Spatial Analysis - SLOPE ANALYSIS
 Rhino 8 Grasshopper Script component (Python 3)
 
 Colours the terrain by slope, aspect, elevation, hillshade, sun

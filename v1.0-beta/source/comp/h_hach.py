@@ -1,5 +1,5 @@
 """
-MURMELI 3 Analysis - HACHURES
+MURMELI 3a Spatial Analysis - HACHURES
 Rhino 8 Grasshopper Script component (Python 3)
 
 Hachures (Schraffen) after Lehmann, Imhof and the flowline
@@ -15,6 +15,10 @@ half a millimetre long).
   style 1  shadow: darker away from the light (north-west)
   style 2  slope and aspect: width by slope, colour by the
            direction the slope faces
+With a 'field' of Erosion Risk the strokes are heavier where
+more soil is lost; with Erosion, strokes mark where soil is
+carried away and dots where it is laid down. heads = 2 adds
+arrows at the foot of every stroke.
 
 INPUTS
   terrain    List Access, GeometryBase   mesh, Brep or cloud
@@ -28,12 +32,15 @@ INPUTS
                     (default 2)
   smooth     int    smoothing passes of the terrain (default 2)
   style      int    0 slope (default), 1 shadow, 2 slope+aspect
-  heads      bool   round heads at the top (default True)
+  heads      int    0 none, 1 round heads at the top
+                    (default), 2 arrows at the foot
   cell       float  raster size (default: auto, about
                     500 cells on the longer side)
   states     List Access, GeometryBase   terrain over time
                     (optional, for the film)
   times      List Access, float   time of every state
+  field      str    'field' of Erosion Risk or Erosion
+                    (optional): stroke weight, stipple
 OUTPUTS
-  strokes, wedges, weights, rows, film, info
+  strokes, wedges, dots, weights, rows, film, info
 """

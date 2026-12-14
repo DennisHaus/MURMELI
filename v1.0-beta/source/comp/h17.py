@@ -1,5 +1,5 @@
 """
-MURMELI 3 Analysis - CONTOURS
+MURMELI 3a Spatial Analysis - CONTOURS
 Rhino 8 Grasshopper Script component (Python 3)
 
 Contour lines, joined into continuous curves and split into

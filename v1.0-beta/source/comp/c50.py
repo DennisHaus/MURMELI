@@ -1,5 +1,5 @@
 """
-MURMELI 4 Design - ROUTE
+MURMELI 4a Spatial Design - ROUTE
 Rhino 8 Grasshopper Script component (Python 3)
 
 Finds the easiest route across the terrain between two points:

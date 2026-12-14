@@ -1,6 +1,10 @@
 
 
 DESCRIPTIONS = {
+    "field": (
+        "Change in height as a raster for Hachures 'field':\n"
+        "hachures where soil is carried away, dots where it\n"
+        "is laid down."),
     "arrows": (
         "Spacing of the transport arrows in model units\n"
         "(0 = automatic, about 30 across; -1 = off)."),
@@ -34,7 +38,7 @@ DESCRIPTIONS = {
     "deposited": "Deposited volume in m3.",
 }
 OUTPUT_NAMES = ["result", "states", "years_out", "change",
-                "arrows_out", "film", "eroded",
+                "arrows_out", "film", "field", "eroded",
                 "deposited", "info"]
 
 
@@ -126,6 +130,13 @@ def main():
         warn("Stopped after {:.0f} of {:.0f} years (too many "
              "steps). Use a larger 'cell'.".format(done, years))
     dz = np.nan_to_num(zf - z0)
+    out["field"] = field_publish({
+        "name": "erosion change", "unit": "model units",
+        "x0": float(ras.xs()[0]), "y0": float(ras.ys()[0]),
+        "cell": float(ras.cell), "signed": True,
+        "values": np.where(np.isnan(z0), np.nan, dz).astype(
+            np.float32),
+        "z": np.asarray(z0, np.float32)})
     a = (ras.cell * s) ** 2
     eroded = float(-dz[dz < 0].sum()) * a * s
     deposited = float(dz[dz > 0].sum()) * a * s

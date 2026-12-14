@@ -1,5 +1,5 @@
 """
-MURMELI 3 Analysis - WETNESS OVER TIME
+MURMELI 3b Temporal Analysis - WETNESS OVER TIME
 Rhino 8 Grasshopper Script component (Python 3)
 
 How wet the ground is over a real period of rain: daily

@@ -1,5 +1,5 @@
 """
-MURMELI 3 Analysis - VIEWSHED
+MURMELI 3a Spatial Analysis - VIEWSHED
 Rhino 8 Grasshopper Script component (Python 3)
 
 What can be seen from one or more viewpoints at eye height,

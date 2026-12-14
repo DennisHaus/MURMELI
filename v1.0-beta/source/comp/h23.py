@@ -1,5 +1,5 @@
 """
-MURMELI 3 Analysis - WATERSHED
+MURMELI 3a Spatial Analysis - WATERSHED
 Rhino 8 Grasshopper Script component (Python 3)
 
 The catchment of a point: the whole area whose water flows

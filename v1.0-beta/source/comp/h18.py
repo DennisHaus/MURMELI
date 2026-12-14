@@ -1,5 +1,5 @@
 """
-MURMELI 3 Analysis - SECTION
+MURMELI 3a Spatial Analysis - SECTION
 Rhino 8 Grasshopper Script component (Python 3)
 
 Cuts terrain sections along lines or any curves drawn in plan,

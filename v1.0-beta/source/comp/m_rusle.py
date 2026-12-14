@@ -39,9 +39,18 @@ DESCRIPTIONS.update({
     "risk_zones": "Outlines of the areas above 'limit'.",
     "loss": "Total soil loss of the site in t per year.",
     "mean": "Mean soil loss in t/ha/yr.",
+    "arrows": (
+        "Spacing of arrows in model units (default 0 =\n"
+        "none): arrows point downhill, the way the soil is\n"
+        "carried, and grow with the soil loss."),
+    "arrows_out": "Arrows of the soil carried downhill.",
+    "field": (
+        "Soil loss as a raster for Hachures 'field': strokes\n"
+        "become heavier where more soil is lost."),
     "legend": "Classes and colours.",
 })
-OUTPUT_NAMES = ["mesh", "cover", "risk_zones", "loss", "mean",
+OUTPUT_NAMES = ["mesh", "cover", "risk_zones", "arrows_out",
+                "field", "loss", "mean",
                 "legend",
                 "info"]
 BREAKS = [1.0, 2.0, 4.0, 8.0, 16.0]
@@ -110,6 +119,28 @@ def main():
     f[~ok] = np.nan
     out["risk_zones"] = smooth_curves(w, f, 0.5, rounds=2,
                                       min_len=6)
+    out["field"] = field_publish({
+        "name": "soil loss", "unit": "t/ha/yr",
+        "x0": float(g.xs[0]), "y0": float(g.ys[0]),
+        "cell": float(g.cell), "signed": False,
+        "values": np.where(soil, A, np.nan).astype(np.float32),
+        "z": np.where(ok, zz, np.nan).astype(np.float32)})
+    asp = get_opt("arrows", 0.0, float)
+    if asp > 0:
+        zs = ndimage.gaussian_filter(np.where(ok, zz, np.nanmean(
+            zz)), 1.0)
+        gy, gx = np.gradient(zs, g.cell)
+        n = np.maximum(np.hypot(gx, gy), 1e-12)
+        a50 = max(float(np.percentile(A[soil], 50)), 1e-6) \
+            if soil.any() else 1.0
+        a98 = max(float(np.percentile(A[soil], 98)), a50 * 1.01) \
+            if soil.any() else 2.0
+        mag = np.log1p(A / a50) / np.log1p(a98 / a50)
+        mag = np.where(soil & (A > 0), mag, np.nan)
+        size = max(g.xs[-1] - g.xs[0], g.ys[-1] - g.ys[0])
+        arr, _ = arrow_field(g.xs, g.ys, zz, -gx / n, -gy / n, mag,
+                             asp, lift=size * 0.002, min_mag=0.1)
+        out["arrows_out"] = arr
     out["loss"] = round(loss, 2)
     out["mean"] = round(mean, 2)
     cls = np.searchsorted(BREAKS, A[soil], side="right")

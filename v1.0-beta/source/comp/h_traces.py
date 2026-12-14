@@ -1,5 +1,5 @@
 """
-MURMELI 3 Analysis - TRACES
+MURMELI 3b Temporal Analysis - TRACES
 Rhino 8 Grasshopper Script component (Python 3)
 
 Traces with time: water particles run over the terrain and drop

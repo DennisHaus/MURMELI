@@ -1,5 +1,5 @@
 """
-MURMELI 4 Design - ABSOLUTE SURFACE
+MURMELI 4a Spatial Design - ABSOLUTE SURFACE
 Rhino 8 Grasshopper Script component (Python 3)
 
 Sets the terrain to a design surface (Docofossor 'level'), e.g.

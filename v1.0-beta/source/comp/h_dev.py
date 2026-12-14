@@ -1,5 +1,5 @@
 """
-MURMELI 3 Analysis - DEVIATION
+MURMELI 3a Spatial Analysis - DEVIATION
 Rhino 8 Grasshopper Script component (Python 3)
 
 How far a measured terrain (scan, newer LiDAR, built state)

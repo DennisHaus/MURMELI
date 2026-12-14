@@ -1,5 +1,5 @@
 """
-MURMELI 3 Analysis - SPACE-TIME STACK
+MURMELI 3b Temporal Analysis - SPACE-TIME STACK
 Rhino 8 Grasshopper Script component (Python 3)
 
 States of a site stacked with time as height: the states of

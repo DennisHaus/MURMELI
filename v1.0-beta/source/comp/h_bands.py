@@ -1,5 +1,5 @@
 """
-MURMELI 3 Analysis - BANDS
+MURMELI 3b Temporal Analysis - BANDS
 Rhino 8 Grasshopper Script component (Python 3)
 
 Many runs instead of one line: the rain is simulated again and

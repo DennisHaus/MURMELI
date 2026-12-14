@@ -1,5 +1,5 @@
 """
-MURMELI 3 Analysis - LEGEND
+MURMELI 2 Tools - LEGEND
 Rhino 8 Grasshopper Script component (Python 3)
 
 Draws the legend of any MURMELI analysis as geometry for plans:

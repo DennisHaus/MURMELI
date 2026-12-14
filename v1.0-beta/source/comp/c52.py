@@ -1,5 +1,5 @@
 """
-MURMELI 4 Design - STAMP
+MURMELI 4a Spatial Design - STAMP
 Rhino 8 Grasshopper Script component (Python 3)
 
 Places single copies of a small topographic structure (sample)

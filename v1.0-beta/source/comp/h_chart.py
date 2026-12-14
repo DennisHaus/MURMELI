@@ -1,10 +1,10 @@
 """
-MURMELI 3 Analysis - CHART
+MURMELI 2 Tools - CHART
 Rhino 8 Grasshopper Script component (Python 3)
 
 Charts as geometry, to sit next to plans: bars, a line or an
 area from any list of numbers, e.g. 'saturated' and 'runoff'
-of Wetness over Time, Soil Water, Flood gauges, or climate data.
+of Wetness over Time, Wetness Event, Flood gauges, or climate data.
 Daily values with dates can be summed or averaged per week,
 month or year. Axes, values and labels in Helvetica, colour
 fields as meshes, in the plan's colours.

@@ -1,5 +1,5 @@
 """
-MURMELI 3 Analysis - WETNESS INDEX
+MURMELI 3a Spatial Analysis - WETNESS INDEX
 Rhino 8 Grasshopper Script component (Python 3)
 
 Where the ground tends to be wet or saturated: the topographic
@@ -7,7 +7,7 @@ wetness index ln(a / tan b) combines the area that drains to a
 place (a, from multiple flow directions) with its slope (b).
 High values: valley floors, hollows, foot of slopes, flat ground
 below large slopes. A static map, quick and robust; the input
-for Soil Water.
+for Wetness Event and Wetness over Time.
 
 INPUTS
   terrain    List Access, GeometryBase   mesh, Brep or cloud

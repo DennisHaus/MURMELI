@@ -1,5 +1,5 @@
 """
-MURMELI 4 Design - NOISE
+MURMELI 4a Spatial Design - NOISE
 Rhino 8 Grasshopper Script component (Python 3)
 
 Adds an irregular, natural-looking relief (Perlin noise) to the

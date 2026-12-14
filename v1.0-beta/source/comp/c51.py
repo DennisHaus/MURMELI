@@ -1,5 +1,5 @@
 """
-MURMELI 4 Design - PATTERN
+MURMELI 4a Spatial Design - PATTERN
 Rhino 8 Grasshopper Script component (Python 3)
 
 Repeats a small topographic structure (sample) across a region

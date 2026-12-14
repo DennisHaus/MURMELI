@@ -1,5 +1,5 @@
 """
-MURMELI 4 Design - RELATIVE PATH
+MURMELI 4a Spatial Design - RELATIVE PATH
 Rhino 8 Grasshopper Script component (Python 3)
 
 Ridge or trench along curves, relative to the existing terrain

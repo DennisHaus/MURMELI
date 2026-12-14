@@ -16,7 +16,22 @@ DESCRIPTIONS.update({
     "state_edges": (
         "The longest shoreline of every state (one curve\n"
         "per state): the 'edges' of Space-Time Stack."),
-    "rain": "Rain in mm (default 50).",
+    "rain": (
+        "Rain in mm (default 50, or 0 when 'inflow' is\n"
+        "connected: a river alone)."),
+    "inflow": (
+        "Curve(s) across the river where it enters the site,\n"
+        "e.g. a line over the channel at the upstream edge\n"
+        "(List Access). The water of 'discharge' enters there\n"
+        "for the whole simulated time."),
+    "discharge": (
+        "River flow in m3/s at every 'inflow' curve (one\n"
+        "value for all, or one per curve; default 5 m3/s).\n"
+        "Mean flow of a brook 0.1-1, a small river 5-50,\n"
+        "a flood several times the mean."),
+    "field": (
+        "Water depth and flow direction and speed over time,\n"
+        "for Currents (streamlines of the water)."),
     "hours": "Duration of the rain in hours (default 1).",
     "storm": (
         "0 = even rain\n"
@@ -53,14 +68,50 @@ DESCRIPTIONS.update({
 })
 OUTPUT_NAMES = ["mesh", "water", "depth_max", "speed_max", "times",
                 "gauge", "balance", "states", "state_times",
-                "state_edges", "film", "legend", "info"]
+                "state_edges", "film", "field", "legend", "info"]
 N_STATES = 6         # states for the Space-Time Stack
 FRAME_S = 300.0      # one picture every 5 minutes
 
 
-def sim_key(w, rain_i, after_h, infil, rough, gauges):
+def inflow_source(w):
+    """Inflow per cell in m/s from 'inflow' curves and
+    'discharge'. -> (array or None, total m3/s)"""
+    crvs = load_curves("inflow")
+    if not crvs:
+        return None, 0.0
+    qs = []
+    for v in get_list("discharge"):
+        try:
+            qs.append(max(0.0, float(v)))
+        except Exception:
+            pass
+    if not qs:
+        qs = [5.0]
+    g, ok, s = w["g"], w["ok"], w["s"]
+    X, Y = np.meshgrid(g.xs, g.ys)
+    xy = np.column_stack([X.ravel(), Y.ravel()])
+    src = np.zeros(ok.shape)
+    total = 0.0
+    a2 = (g.cell * s) ** 2
+    for k, c in enumerate(crvs):
+        q = qs[k] if k < len(qs) else qs[-1]
+        poly = curve_polyline(c, g.cell / 2.0)
+        d, _ = seg_nearest(xy, poly)
+        near = (d.reshape(ok.shape) <= g.cell * 0.75) & ok
+        if not near.any():
+            # the curve misses the raster: nearest wet cell
+            d2 = np.where(ok, d.reshape(ok.shape), np.inf)
+            near = d2 == d2.min()
+        src[near] += q / (near.sum() * a2)
+        total += q
+    return src, total
+
+
+def sim_key(w, rain_i, after_h, infil, rough, gauges, src=None):
     import hashlib
     hs = hashlib.md5()
+    if src is not None:
+        hs.update(np.asarray(src, float).tobytes())
     hs.update(np.nan_to_num(w["zz"]).tobytes())
     hs.update(np.asarray(rain_i, float).tobytes())
     hs.update(np.asarray([after_h, w["g"].cell]).tobytes())
@@ -89,7 +140,9 @@ def main():
         rain = series
     else:
         dur = max(step_h, get_opt("hours", 1.0, float))
-        rain = design_storm(max(0.0, get_opt("rain", 50.0, float)),
+        src0 = load_curves("inflow")
+        rain = design_storm(max(0.0, get_opt(
+            "rain", 0.0 if src0 else 50.0, float)),
                             dur, step_h, get_opt("storm", 1, int))
     rain_i = [r / step_h for r in rain]            # mm/h
     after = max(0.0, get_opt("after", 1.0, float))
@@ -103,13 +156,14 @@ def main():
         if g.inside(j, i):
             gauges.append((j, i))
             gpts.append(p)
-    key = sim_key(w, rain_i, after, infil, rough, gauges)
+    src, q_in = inflow_source(w)
+    key = sim_key(w, rain_i, after, infil, rough, gauges, src)
     res = sc.sticky.get(key)
     cached = res is not None
     if not cached:
         frames = list(np.arange(FRAME_S, t_end + 1e-6, FRAME_S))
         res = flood(w["zz"] * s, g.cell * s, rain_i, FRAME_S, t_end,
-                    infil, rough, frames, gauges)
+                    infil, rough, frames, gauges, source=src)
         for k_ in [k_ for k_ in list(sc.sticky.keys())
                    if str(k_).startswith("murmeli_flood_")]:
             sc.sticky.pop(k_, None)
@@ -165,6 +219,21 @@ def main():
                  for _, h_ in fr],
                 "pal": PAL_WATER, "lo": 0.0, "hi": top,
                 "cut": 0.02, "alpha": 0.92}]})
+    vf = res.get("vframes") or []
+    if fr and len(vf) == len(fr):
+        pick = sorted(set(np.linspace(0, len(fr) - 1, min(
+            60, len(fr))).round().astype(int).tolist()))
+        out["field"] = field_publish({
+            "name": "flood flow", "unit": "m/s", "kind": "flow",
+            "x0": float(g.xs[0]), "y0": float(g.ys[0]),
+            "cell": float(g.cell), "s": s,
+            "z": np.where(ok, w["zz"], np.nan).astype(np.float32),
+            "values": res["vmax"].astype(np.float32),
+            "signed": False,
+            "times": [fr[k_][0] / 3600.0 for k_ in pick],
+            "h": [fr[k_][1].astype(np.float32) for k_ in pick],
+            "vx": [vf[k_][0] for k_ in pick],
+            "vy": [vf[k_][1] for k_ in pick]})
     out["depth_max"] = round(float(res["hmax"].max()), 3)
     out["speed_max"] = round(float(res["vmax"].max()), 2)
     out["times"] = [round(t_ / 3600.0, 3) for t_, _ in
@@ -176,7 +245,9 @@ def main():
                    for t_, d_, q_ in ser[::step]])
     out["gauge"] = tree_of(gl)
     b = res["balance"]
-    out["balance"] = ["rain {:.1f}".format(b["rain"]),
+    out["balance"] = (["inflow {:.1f}".format(b.get("inflow", 0))]
+                      if q_in else []) + [
+                      "rain {:.1f}".format(b["rain"]),
                       "infiltrated {:.1f}".format(b["infiltrated"]),
                       "flowed off {:.1f}".format(b["outflow"]),
                       "on the site {:.1f}".format(b["stored"])]
@@ -185,7 +256,8 @@ def main():
                                 ["grey = dry or under 2 cm"])
     out["info"] = "\n".join([
         "rain {:.0f} mm in {:.2f} h, simulated {:.2f} h".format(
-            sum(rain), len(rain) * step_h, t_end / 3600.0),
+            sum(rain), len(rain) * step_h, t_end / 3600.0) + (
+            ", river {:g} m3/s".format(q_in) if q_in else ""),
         "showing: {}".format(label),
         "deepest {:.2f} m, fastest {:.2f} m/s".format(
             out["depth_max"], out["speed_max"]),

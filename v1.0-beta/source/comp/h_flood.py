@@ -1,5 +1,5 @@
 """
-MURMELI 3 Analysis - FLOOD
+MURMELI 3b Temporal Analysis - FLOOD
 Rhino 8 Grasshopper Script component (Python 3)
 
 Heavy rain on the terrain, simulated over time as shallow water
@@ -7,6 +7,9 @@ flowing across the surface (local inertial scheme): where water
 runs, how deep and how fast, where it gathers and when. Covers
 per zone set infiltration and roughness. Move 'show' to look at
 any moment: the simulation is kept, only the picture changes.
+A river can enter the site: an 'inflow' curve across the
+channel and its 'discharge'. 'field' gives the flow to
+Currents, which draws it as streamlines.
 
 INPUTS
   terrain     List Access, GeometryBase   mesh, Brep or cloud
@@ -24,7 +27,9 @@ INPUTS
   gauges      List Access, Point3d   points for depth over time
   show        float  time to show in hours (default -1 = maximum)
   cell        float  raster size (0 = auto)
+  inflow      List Access, Curve   where a river enters
+  discharge   List Access, float   river flow in m3/s
 OUTPUTS
   mesh, water, depth_max, speed_max, times, gauge, balance,
-  states, state_times, state_edges, film, legend, info
+  states, state_times, state_edges, film, field, legend, info
 """

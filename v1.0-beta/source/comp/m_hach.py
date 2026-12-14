@@ -38,9 +38,22 @@ DESCRIPTIONS.update({
         "2 = slope and aspect: width by slope, colour by the\n"
         "facing direction"),
     "heads": (
-        "True = round heads at the upper end of the strokes\n"
-        "('blob and streak', as drawn by hand); softens the\n"
-        "top of steep slopes. Default True."),
+        "0 = plain strokes\n"
+        "1 = round heads at the upper end ('blob and streak',\n"
+        "    as drawn by hand), softens the top of steep\n"
+        "    slopes (default, also True)\n"
+        "2 = arrow heads at the lower end: the way water and\n"
+        "    soil go (with 'field' a drawing of erosion)"),
+    "field": (
+        "A 'field' of Erosion Risk (soil loss) or Erosion\n"
+        "(change in height). Strokes get heavier where more\n"
+        "soil is lost and thin out where little is; with\n"
+        "Erosion, the places where soil is laid down get\n"
+        "dots instead of strokes (stipple), as in geological\n"
+        "maps. Use heads = 2 for arrows."),
+    "dots": (
+        "Stipple where a signed 'field' (Erosion) lays soil\n"
+        "down: more dots where more is deposited."),
     "cell": (
         "Raster size for reading the terrain, in model\n"
         "units. Default: automatic, about 500 cells on the\n"
@@ -61,8 +74,8 @@ DESCRIPTIONS.update({
         "For Export Video: the hachures engraved row by row\n"
         "from the top down, or redrawn on every state."),
 })
-OUTPUT_NAMES = ["strokes", "wedges", "weights", "rows", "film",
-                "info"]
+OUTPUT_NAMES = ["strokes", "wedges", "dots", "weights", "rows",
+                "film", "info"]
 TURN = math.radians(45.0)   # flowlines stop at sharper turns
 DEPTH = 3                   # insertion recursion (Samsonov's R)
 ASPECT8 = np.array([(31, 45, 82), (44, 80, 126), (52, 110, 112),
@@ -320,6 +333,10 @@ def widths(h, e, style):
     else:
         dark = np.clip(h["slope"] / 45.0, 0.04, 0.95)
     hw = 0.5 * e * dark
+    fac = h.get("fac")
+    if fac is not None:
+        hw = hw * fac
+        dark = dark * fac
     k = hw.size
     if h["why"] != 0 and k > 2:
         # trimmed strokes taper to a point (Samsonov's outlook)
@@ -344,6 +361,62 @@ def head(P, z, r, lift, seg=10):
     j = 1 + (i + 1) % seg
     F = np.column_stack([np.zeros(seg, int), 1 + i, j, j])
     return V, F
+
+
+def arrow_head(P, z, r, lift):
+    """Arrow head at the lower end of a stroke."""
+    d = P[-1] - P[-2] if P.shape[0] > 1 else np.array([1.0, 0.0])
+    n = math.hypot(d[0], d[1]) or 1.0
+    d = d / n
+    q = np.array([-d[1], d[0]])
+    tip = P[-1] + d * r * 2.2
+    a = P[-1] + q * r * 1.3
+    b = P[-1] - q * r * 1.3
+    zz = z[-1] + lift
+    V = np.array([[tip[0], tip[1], zz], [a[0], a[1], zz],
+                  [b[0], b[1], zz]])
+    return V, np.array([[0, 1, 2, 2]])
+
+
+def apply_field(res, F, w, e):
+    """Stroke weights from a field; dots where a signed field
+    lays soil down. -> (strokes kept, dot xy (n, 2), dot r)"""
+    vals = np.asarray(F["values"], float)
+    fin = vals[np.isfinite(vals)]
+    signed = bool(F.get("signed"))
+    if fin.size == 0:
+        return res, None, None
+    ref = float(np.percentile(np.abs(fin), 95)) or 1e-9
+    keep = []
+    n = [h["P"].shape[0] for h in res]
+    allv = np.nan_to_num(field_at(
+        F, np.vstack([h["P"] for h in res])), nan=0.0)
+    for h, v in zip(res, np.split(allv, np.cumsum(n)[:-1])):
+        if signed:
+            loss = np.clip(-v / ref, 0, 1)
+            if float(v.mean()) > 0.05 * ref and loss.max() < 0.05:
+                continue          # deposition: dots, no stroke
+        else:
+            loss = np.clip(v / ref, 0, 1)
+        h["fac"] = 0.12 + 0.88 * loss ** 0.6
+        keep.append(h)
+    if not signed:
+        return keep, None, None
+    g = w["g"]
+    sp = e * 1.1
+    xs = np.arange(g.xs[0], g.xs[-1], sp)
+    ys = np.arange(g.ys[0], g.ys[-1], sp * 0.866)
+    X, Y = np.meshgrid(xs, ys)
+    X = X + (np.arange(ys.size) % 2)[:, None] * sp / 2
+    rng = np.random.default_rng(11)
+    xy = np.column_stack([X.ravel(), Y.ravel()])
+    xy += rng.uniform(-0.3, 0.3, xy.shape) * sp
+    v = field_at(F, xy)
+    p = np.clip(np.nan_to_num(v, nan=0.0) / ref, 0, 1)
+    sel = (rng.random(p.size) < p) & (p > 0.05)
+    if not sel.any():
+        return keep, None, None
+    return keep, xy[sel], e * (0.14 + 0.12 * p[sel])
 
 
 def band(P, z, hw, lift):
@@ -435,7 +508,13 @@ def main():
         max(0.1, get_opt("min_slope", 2.0, float))))
     smooth = max(0, get_opt("smooth", 2, int))
     style = min(max(get_opt("style", 0, int), 0), 2)
-    heads = get_opt("heads", True, bool)
+    try:
+        heads = int(round(float(globals().get("heads", 1)
+                                if globals().get("heads") is not None
+                                else 1)))
+    except Exception:
+        heads = 1
+    heads = min(max(heads, 0), 2)
     # raster fine enough for the spacing
     lift = size * 0.0015
     res, rws, nrow = hach_core(w, zz, ok, step, e, min_tan, smooth)
@@ -444,6 +523,13 @@ def main():
              "'min_slope'.")
         out["info"] = "No strokes."
         return out
+    dots_xy, dots_r = None, None
+    Fd = field_load(get_list("field"))
+    if Fd:
+        res, dots_xy, dots_r = apply_field(res, Fd[0], w, e)
+    elif get_list("field"):
+        warn("'field' needs the 'field' output of Erosion Risk or "
+             "Erosion.")
     strokes, weights = [], []
     Vs, Fs, Cs, nv = [], [], [], 0
     for h in res:
@@ -461,12 +547,32 @@ def main():
         Fs.append(F + nv)
         Cs.append(np.tile(rgb, (V.shape[0], 1)))
         nv += V.shape[0]
-        if heads and hw[0] > 0:
+        if heads == 2 and hw.max() > 0:
+            V, F = arrow_head(P, z, max(float(hw.max()), e * 0.08),
+                              lift)
+            Vs.append(V)
+            Fs.append(F + nv)
+            Cs.append(np.tile(rgb, (V.shape[0], 1)))
+            nv += V.shape[0]
+        elif heads == 1 and hw[0] > 0:
             V, F = head(P, z, hw[0] * 1.15, lift)
             Vs.append(V)
             Fs.append(F + nv)
             Cs.append(np.tile(rgb, (V.shape[0], 1)))
             nv += V.shape[0]
+    if dots_xy is not None:
+        dz_ = np.asarray(on_terrain(w, dots_xy), float)
+        pts = []
+        for (x_, y_), z_, r_ in zip(dots_xy.tolist(), dz_.tolist(),
+                                    dots_r.tolist()):
+            V, F = head(np.array([[x_, y_]]), np.array([z_]), r_,
+                        lift, seg=8)
+            Vs.append(V)
+            Fs.append(F + nv)
+            Cs.append(np.tile([20.0, 20.0, 22.0], (V.shape[0], 1)))
+            nv += V.shape[0]
+            pts.append(rg.Point3d(x_, y_, z_ + lift))
+        out["dots"] = pts
     V = np.vstack(Vs)
     F = np.vstack(Fs)
     C = np.clip(np.vstack(Cs), 0, 255).astype(np.int64)

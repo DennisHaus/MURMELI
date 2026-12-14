@@ -1,5 +1,5 @@
 """
-MURMELI 4 Design - WAVE
+MURMELI 4a Spatial Design - WAVE
 Rhino 8 Grasshopper Script component (Python 3)
 
 Adds parallel waves (sine) to the terrain, inside closed curves

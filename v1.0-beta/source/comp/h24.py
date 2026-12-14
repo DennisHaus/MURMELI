@@ -1,5 +1,5 @@
 """
-MURMELI 3 Analysis - VOLUME CUT & FILL
+MURMELI 3a Spatial Analysis - VOLUME CUT & FILL
 Rhino 8 Grasshopper Script component (Python 3)
 
 Compares an existing and a new terrain: cut and fill volumes

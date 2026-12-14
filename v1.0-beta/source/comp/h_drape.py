@@ -1,5 +1,5 @@
 """
-MURMELI 4 Design - DRAPE
+MURMELI 4a Spatial Design - DRAPE
 Rhino 8 Grasshopper Script component (Python 3)
 
 Places a designed form (e.g. a folded surface from Crane, a

@@ -1,5 +1,5 @@
 """
-MURMELI 3 Analysis - CONTOUR LINES SIMPLE
+MURMELI 3a Spatial Analysis - CONTOUR LINES SIMPLE
 Rhino 8 Grasshopper Script component (Python 3)
 
 Contour lines of a terrain at a set height step, split into

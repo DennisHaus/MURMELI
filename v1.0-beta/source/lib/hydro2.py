@@ -213,7 +213,7 @@ TH = 0.7
 
 
 def flood(z, cell, rain_mm_h, dt_rain, t_end, infil_mm_h, n_man,
-          frames, gauges=None, max_steps=200000):
+          frames, gauges=None, max_steps=200000, source=None):
     """Shallow water on a raster, local inertial scheme (Bates,
     Horritt and Fewtrell 2010).
 
@@ -240,7 +240,11 @@ def flood(z, cell, rain_mm_h, dt_rain, t_end, infil_mm_h, n_man,
     frames = sorted(frames)
     gs = [[] for _ in (gauges or [])]
     a2 = cell * cell
-    bal = {"rain": 0.0, "infiltrated": 0.0, "outflow": 0.0}
+    bal = {"rain": 0.0, "infiltrated": 0.0, "outflow": 0.0,
+           "inflow": 0.0}
+    vframes = []
+    if source is not None:
+        source = np.where(ok, source, 0.0)
     t = 0.0
     steps = 0
     while t < t_end - 1e-9 and steps < max_steps:
@@ -317,6 +321,9 @@ def flood(z, cell, rain_mm_h, dt_rain, t_end, infil_mm_h, n_man,
         div = (qx[:, 1:] - qx[:, :-1] + qy[1:, :] - qy[:-1, :]) \
             / cell
         h = h - div * dt + np.where(ok, r * dt, 0.0)
+        if source is not None:
+            h = h + source * dt
+            bal["inflow"] += float(source.sum()) * dt * a2
         inf = np.minimum(h, f_inf * dt)
         h = np.maximum(h - inf, 0.0)
         h[~ok] = 0.0
@@ -330,7 +337,7 @@ def flood(z, cell, rain_mm_h, dt_rain, t_end, infil_mm_h, n_man,
         ux = 0.5 * (np.abs(qx[:, 1:]) + np.abs(qx[:, :-1]))
         uy = 0.5 * (np.abs(qy[1:, :]) + np.abs(qy[:-1, :]))
         with np.errstate(invalid="ignore", divide="ignore"):
-            v = np.where(h > 0.01, np.hypot(ux, uy) / h, 0.0)
+            v = np.where(h > 0.05, np.hypot(ux, uy) / h, 0.0)
         vmax = np.maximum(vmax, v)
         for gi, (rr, cc) in enumerate(gauges or []):
             qq = (abs(qx[rr, cc]) + abs(qx[rr, cc + 1])
@@ -338,9 +345,18 @@ def flood(z, cell, rain_mm_h, dt_rain, t_end, infil_mm_h, n_man,
             gs[gi].append((t, float(h[rr, cc]), qq))
         while fi < len(frames) and t >= frames[fi] - 1e-6:
             out_frames.append((frames[fi], h.copy()))
+            with np.errstate(invalid="ignore", divide="ignore"):
+                hv = np.maximum(h, 0.01)
+                vx = np.where(h > 0.005, 0.5 * (qx[:, 1:] +
+                                                qx[:, :-1]) / hv, 0)
+                vy = np.where(h > 0.005, 0.5 * (qy[1:, :] +
+                                                qy[:-1, :]) / hv, 0)
+            vframes.append((vx.astype(np.float32),
+                            vy.astype(np.float32)))
             fi += 1
     bal["stored"] = float(h.sum()) * a2
     bal["complete"] = t >= t_end - 1e-6
-    return {"frames": out_frames, "hmax": hmax, "vmax": vmax,
+    return {"frames": out_frames, "vframes": vframes,
+            "hmax": hmax, "vmax": vmax,
             "tmax": tmax, "gauges": gs, "balance": bal,
             "steps": steps, "t": t}

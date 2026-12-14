@@ -1,5 +1,5 @@
 """
-MURMELI 3 Analysis - SECTION SERIES
+MURMELI 3a Spatial Analysis - SECTION SERIES
 Rhino 8 Grasshopper Script component (Python 3)
 
 A series of parallel terrain sections, perpendicular to a line
