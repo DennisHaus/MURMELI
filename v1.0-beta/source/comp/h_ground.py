@@ -15,10 +15,10 @@ surface as a mesh, also below buildings and trees.
 
 INPUTS
   cloud   List Access, GeometryBase   point cloud(s)
-  cell    float  cell size in m (default 0 = auto, about four
-                 points per cell)
+  cell    float  cell size in m (default 0 = auto, 4.5 x the
+                 point spacing)
   window  float  largest object to remove in m, e.g. the
-                 biggest building (default 20)
+                 biggest building (default 40)
   slope   float  terrain slope allowed everywhere, 0.15 = 15 %
                  (default); steeper where the terrain is steeper
   dh      float  height tolerance in m (default 0.3)

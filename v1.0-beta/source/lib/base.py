@@ -568,8 +568,8 @@ def _fill_holes(z, mask):
     return f
 
 
-def ground_filter(xyz, cell=0.0, window=20.0, slope=0.15, dh=0.3,
-                  scalar=1.25, info=None):
+def ground_filter(xyz, cell=0.0, window=40.0, slope=0.15, dh=0.3,
+                  scalar=0.5, info=None):
     """Ground filter after SMRF (Pingel et al. 2013), with a slope
     threshold that follows the terrain.
 
@@ -581,7 +581,8 @@ def ground_filter(xyz, cell=0.0, window=20.0, slope=0.15, dh=0.3,
     4 a point is ground within 'dh' of the DTM, more on slopes.
     Where a coarse minimum surface is steep, steeper slopes are
     allowed, so hillsides and knolls stay ground.
-    cell <= 0: about four points per cell.
+    cell <= 0: 4.5 x the mean point spacing (about 20 points
+    per cell; 1 m for swissSURFACE3D).
     -> boolean mask of ground points; 'info' gets cell, noise
     mask, dtm raster, x0, y0 and the height above the DTM."""
     n = xyz.shape[0]
@@ -589,7 +590,7 @@ def ground_filter(xyz, cell=0.0, window=20.0, slope=0.15, dh=0.3,
     dx, dy = xyz[:, 0].max() - x0, xyz[:, 1].max() - y0
     ext = max(dx, dy, 1e-9)
     if cell <= 0:
-        cell = np.sqrt(max(dx * dy, 1e-12) / n) * 2.0
+        cell = np.sqrt(max(dx * dy, 1e-12) / n) * 4.5
     cell = max(cell, ext / 4000.0)
     ix = ((xyz[:, 0] - x0) / cell).astype(np.int64)
     iy = ((xyz[:, 1] - y0) / cell).astype(np.int64)

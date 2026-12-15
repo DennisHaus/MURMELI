@@ -3,12 +3,13 @@
 DESCRIPTIONS = {
     "cloud": "Point cloud(s) (List Access, GeometryBase).",
     "cell": (
-        "Cell size in m (default 0 = automatic: about four\n"
-        "points per cell). Larger for sparse or noisy data;\n"
-        "smaller keeps more detail of small ground forms."),
+        "Cell size in m (default 0 = automatic: 4.5 x the\n"
+        "point spacing, 1 m for swissSURFACE3D). Larger for\n"
+        "noisy data; smaller keeps small ground forms but\n"
+        "takes more low plants for ground."),
     "window": (
         "Largest object to remove in m, e.g. the longest side\n"
-        "of the biggest building (default 20). Too small:\n"
+        "of the biggest building (default 40). Too small:\n"
         "roofs of large buildings stay ground. Too large:\n"
         "small hills may be cut off in flat terrain."),
     "slope": (
@@ -73,7 +74,7 @@ def main():
     inf = {}
     g = ground_filter(
         xyz, get_opt("cell", 0.0, float) / s,
-        max(0.1, get_opt("window", 20.0, float)) / s,
+        max(0.1, get_opt("window", 40.0, float)) / s,
         max(0.0, get_opt("slope", 0.15, float)),
         max(0.0, get_opt("dh", 0.3, float)) / s, info=inf)
     noise = inf.get("noise", np.zeros(g.size, bool))
@@ -93,7 +94,7 @@ def main():
         "{:,} ground ({:.0f} %), {:,} other, {:,} noise".format(
             a.size, 100.0 * a.size / n, b.size, c.size),
         "cell {:.3g} m, window {:g} m, slope from {:g}".format(
-            inf["cell"] * s, get_opt("window", 20.0, float),
+            inf["cell"] * s, get_opt("window", 40.0, float),
             get_opt("slope", 0.15, float)),
     ])
     return out
