@@ -11,6 +11,9 @@ line up. Optionally coloured with the SWISSIMAGE orthophoto.
 The points keep their file coordinates (e.g. LV95); 'shift'
 suggests a nearby origin, and connecting a point to 'origin'
 moves the cloud there.
+With 'split' every file becomes a cloud of its own (e.g. one
+per survey date, for the Space-Time Stack); 'field' reads an
+extra dimension such as a date stored in the points.
 
 INPUTS
   path    List Access, str     .las / .laz / .copc.laz file(s)
@@ -20,6 +23,8 @@ INPUTS
                    it the cloud stays in file coordinates)
   ortho   bool   colour with the orthophoto (default False)
   pixel   float  orthophoto pixel size in m (default 0.25)
+  split   bool   one cloud per file (default False)
+  field   str    LAS dimension to read, e.g. date (optional)
 OUTPUTS
-  cloud, classes, shift, info
+  cloud, classes, shift, values, times, info
 """

@@ -8,8 +8,60 @@ LAS_DESC = {
         "of the data, in file coordinates. Not applied here;\n"
         "connect it to 'origin' (also of other imports) to\n"
         "move everything near 0/0/0."),
+    "split": (
+        "True = one cloud per file, in the order of 'path'\n"
+        "(e.g. one per survey date for the Space-Time\n"
+        "Stack). False = all files in one cloud (default)."),
+    "field": (
+        "Name of a LAS dimension read for every point, e.g.\n"
+        "an extra dimension 'date' or 'days', or\n"
+        "'intensity'. Empty = none."),
+    "values": (
+        "Value of 'field' for every point; with 'split' one\n"
+        "branch per file."),
+    "times": (
+        "One time per file, for 'times' of the Space-Time\n"
+        "Stack: the mean of 'field' if it is set (YYYYMMDD\n"
+        "becomes a date), otherwise the date in the file\n"
+        "name, e.g. 2025-06-02."),
 }
-OUTPUT_NAMES = ["cloud", "classes", "shift", "info"]
+OUTPUT_NAMES = ["cloud", "classes", "shift", "values", "times",
+                "info"]
+
+
+def name_date(path):
+    """Date YYYYMMDD in a file name -> '2025-06-02' or None."""
+    import re
+    b = os.path.basename(path)
+    pat = r"(?<!\d)(20\d\d)(\d\d)(\d\d)(?!\d)"
+    for m in re.finditer(pat, b):
+        y, mo, d = (int(g) for g in m.groups())
+        if 1 <= mo <= 12 and 1 <= d <= 31:
+            return "{:04d}-{:02d}-{:02d}".format(y, mo, d)
+    return None
+
+
+def as_time(v):
+    """A number like 20250602 (YYYYMMDD) -> '2025-06-02', so
+    that months of different length count right; else v."""
+    if v.is_integer() and 19000101 <= v <= 21001231:
+        y, md = divmod(int(v), 10000)
+        mo, d = divmod(md, 100)
+        if 1 <= mo <= 12 and 1 <= d <= 31:
+            return "{:04d}-{:02d}-{:02d}".format(y, mo, d)
+    return v
+
+
+def tree_of_lists(lists):
+    """List of lists -> DataTree, one branch per list."""
+    from Grasshopper.Kernel.Data import GH_Path
+    t = gh.DataTree[System.Object]()
+    for k, items in enumerate(lists):
+        path = GH_Path(k)
+        t.EnsurePath(path)
+        for it in items:
+            t.Add(it, path)
+    return t
 
 
 def is_copc(path, laspy):
@@ -56,9 +108,12 @@ def main():
         except Exception:
             pass
     pct = min(100.0, max(0.001, get_opt("pct", 0.1, float)))
-    xyzs, cls_all, rgb = [], [], []
+    split = get_opt("split", False, bool)
+    fld = str(get_opt("field", "", str) or "").strip()
+    xyzs, cls_all, rgb, vals = [], [], [], []
     has_rgb = True
     kinds = []
+    own, names = [], []
 
     def take(pts, dims, thin):
         nonlocal has_rgb
@@ -74,6 +129,13 @@ def main():
             np.asarray(pts.x)[idx], np.asarray(pts.y)[idx],
             np.asarray(pts.z)[idx]]))
         cls_all.append(c[idx])
+        own.append(len(kinds))
+        if fld:
+            if fld in dims:
+                v = np.asarray(pts[fld])[idx]
+                vals.append(v.astype(np.float64))
+            else:
+                vals.append(np.full(idx.size, np.nan))
         col = {"red", "green", "blue"} <= dims
         has_rgb &= col
         if col:
@@ -98,9 +160,13 @@ def main():
             # a height grid is already sparse: all points are kept
             xyzs.append(P)
             cls_all.append(np.full(P.shape[0], 2, dtype=np.uint8))
+            own.append(len(kinds))
+            if fld:
+                vals.append(np.full(P.shape[0], np.nan))
             has_rgb = False
             n_text += 1
             kinds.append("XYZ")
+            names.append(f)
             continue
         if kind != "las":
             warn("{} is not a LAS/LAZ or x y z file.".format(
@@ -112,6 +178,7 @@ def main():
                 dims = set(pts.point_format.dimension_names)
                 take(pts, dims, False)
                 kinds.append("COPC")
+                names.append(f)
                 continue
             except Exception as e:
                 warn("COPC read failed, reading the whole file: "
@@ -127,6 +194,7 @@ def main():
                 take(pts, dims, True)
         kinds.append("LAZ" if f.lower().endswith(".laz")
                      else "LAS")
+        names.append(f)
     if not xyzs:
         warn("No points read. Check the path and the classes.")
         out["info"] = "No points."
@@ -172,9 +240,42 @@ def main():
     # an origin (lower left kilometre corner) for later use.
     applied = bool(load_points("origin"))
     org_used = origin if applied else np.zeros(3)
-    out["cloud"] = make_cloud(to_model(xyz, org_used), colors)
-    out["classes"] = np.concatenate(cls_all).astype(int).tolist()
+    loc = to_model(xyz, org_used)
+    cls = np.concatenate(cls_all).astype(int)
+    val = np.concatenate(vals) if fld and vals else None
+    if val is not None and np.isnan(val).all():
+        warn("No dimension '{}' in the files; leave 'field' "
+             "empty or check its name.".format(fld))
+        val = None
+    # chunk -> file: the points of file k, in reading order
+    sizes = np.array([a.shape[0] for a in xyzs], dtype=np.int64)
+    fid = np.repeat(np.asarray(own, dtype=np.int64), sizes)
+    groups = [np.flatnonzero(fid == k) for k in range(len(kinds))]
+    groups = [(names[k], g) for k, g in enumerate(groups)
+              if g.size]
+    if split:
+        out["cloud"] = [make_cloud(loc[g], colors, g)
+                        for _, g in groups]
+        out["classes"] = tree_of_lists(
+            [cls[g].tolist() for _, g in groups])
+    else:
+        out["cloud"] = make_cloud(loc, colors)
+        out["classes"] = cls.tolist()
     out["shift"] = rg.Point3d(*origin.tolist())
+    if val is not None:
+        if split:
+            out["values"] = tree_of_lists(
+                [val[g].tolist() for _, g in groups])
+        else:
+            out["values"] = val.tolist()
+    times = []
+    for f, g in groups:
+        if val is not None and np.isfinite(val[g]).any():
+            times.append(as_time(float(np.nanmean(val[g]))))
+        else:
+            times.append(name_date(f))
+    out["times"] = times if all(
+        t is not None for t in times) else None
     if pct >= 5 and xyz.shape[0] > 20000000:
         warn("{:,} points: lower 'pct' if Rhino gets slow.".format(
             xyz.shape[0]))
@@ -184,7 +285,11 @@ def main():
             len(files), ", ".join(sorted(set(kinds))),
             xyz.shape[0], "{:g} % of LAS/LAZ".format(pct) if
             n_text < len(kinds) else "all"),
-        "classes: {}".format(sorted(set(out["classes"]))),
+        "classes: {}".format(sorted(set(cls.tolist()))),
+        ("{} clouds, one per file".format(len(groups)) if split
+         else "one cloud"),
+        ("field '{}' read".format(fld) if val is not None
+         else "no field read"),
         "colours: {}".format(how),
         ("moved by {:.0f} / {:.0f} ('origin')" if applied else
          "in file coordinates; suggested shift {:.0f} / {:.0f}")

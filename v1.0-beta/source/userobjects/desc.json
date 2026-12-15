@@ -33,7 +33,11 @@
 "classes": "LAS class of every point (2 ground, 3-5 vegetation,\n6 buildings, 9 water).",
 "shift": "Suggested origin: the lower left kilometre corner\nof the data, in file coordinates. Not applied here;\nconnect it to 'origin' (also of other imports) to\nmove everything near 0/0/0.",
 "ortho": "True = colour the points with the SWISSIMAGE\northophoto (needs internet; default False).\nOrthophotos saved by swisstopo Download ('ortho')\nare used on their own, offline; False = never.",
-"pixel": "Pixel size of the orthophoto in m (default 0.25).\nSmaller = sharper colours, slower download."
+"pixel": "Pixel size of the orthophoto in m (default 0.25).\nSmaller = sharper colours, slower download.",
+"split": "True = one cloud per file, in the order of 'path'\n(e.g. one per survey date for the Space-Time\nStack). False = all files in one cloud (default).",
+"field": "Name of a LAS dimension read for every point, e.g.\nan extra dimension 'date' or 'days', or\n'intensity'. Empty = none.",
+"values": "Value of 'field' for every point; with 'split' one\nbranch per file.",
+"times": "One time per file, for 'times' of the Space-Time\nStack: the mean of 'field' if it is set (YYYYMMDD\nbecomes a date), otherwise the date in the file\nname, e.g. 2025-06-02."
 },
 "04_import_xyz": {
 "path": "File path(s) (List Access, Type Hint str).",
