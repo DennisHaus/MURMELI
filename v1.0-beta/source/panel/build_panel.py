@@ -1,9 +1,9 @@
 """Build the MURMELI panel: a Rhino 8 plug-in (.rhp, .yak) with a
 side panel that runs the MURMELI tools without Grasshopper.
 
-    python3 build_panel.py                  project only
-    python3 build_panel.py --build          + .rhp and .yak
+    python3 build_panel.py --package        plug-in package
     python3 build_panel.py --tools all      every component
+    python3 build_panel.py --build          Script Editor build
 
 Run it after assemble.py and build_uo.py, with each release. It
 reads the component scripts (../../scripts/MURMELI_*.py if there,
@@ -15,8 +15,15 @@ headers and writes to ../../panel/:
   commands/            the commands Murmeli and MurmeliWindow
   MURMELI_Panel.rhproj the Rhino 8 Script Editor project
 
---build then runs Rhino's rhinocode (Rhino may be closed) and
-copies the .yak package to ../../MURMELI_1.0_beta_Panel.yak.
+--package packs the compiled C# plug-in plugin/bin/MURMELIPanel.rhp
+with the Python panel into a Rhino package (no Rhino needed):
+
+  ../../MURMELI_1.0_beta_Panel.yak    for the Package Manager
+  ../../MURMELI_1.0_beta_Panel.zip    the same, to unpack by hand
+
+--build instead builds the Script Editor project with Rhino's
+rhinocode (needs Rhino 8 on the machine). That plug-in has no
+docked panel of its own; the package from --package has.
 """
 
 import argparse
@@ -550,13 +557,72 @@ def build_plugin(rc, version):
         print("plug-in:", p)
 
 
+PACKAGE_NAME = "murmelipanel"
+YAK_VERSION = "1.0.0-beta"
+MANIFEST = """name: murmelipanel
+version: {version}
+authors:
+- Dennis H\u00e4usler
+description: >
+  MURMELI {label} panel for Rhino 8: the MURMELI terrain tools
+  (swisstopo download, LiDAR and XYZ import, site plan,
+  orthophoto, contours, hachures, sections, slope analysis,
+  flood) in a docked panel, without Grasshopper. Command:
+  Murmeli.
+url: https://dennishaus.github.io/MURMELI/
+icon: icon.png
+keywords:
+- murmeli
+- terrain
+- landscape
+- swisstopo
+- lidar
+- guid:{guid}
+"""
+
+
+def package(version):
+    """Rhino package: C# plug-in + Python panel, zipped."""
+    import zipfile
+    rhp = os.path.join(HERE, "plugin", "bin", "MURMELIPanel.rhp")
+    if not os.path.isfile(rhp):
+        sys.exit("missing " + rhp + " (run plugin/build_plugin.py)")
+    files = [(rhp, "MURMELIPanel.rhp"),
+             (os.path.join(HERE, "icons", "murmeli_panel_48.png"),
+              "icon.png")]
+    for f in ("attach.py", "window.py"):
+        files.append((os.path.join(HERE, "plugin", "python", f),
+                      "python/" + f))
+    lib = os.path.join(OUT, "lib", "murmeli_panel")
+    for f in sorted(glob.glob(os.path.join(lib, "*.py"))):
+        files.append((f, "python/murmeli_panel/" +
+                      os.path.basename(f)))
+    manifest = MANIFEST.format(version=version,
+                               label=VERSION_LABEL,
+                               guid=PROJECT_ID)
+    outs = []
+    for name in ("MURMELI_1.0_beta_Panel.yak",
+                 "MURMELI_1.0_beta_Panel.zip"):
+        dst = os.path.join(PKG, name)
+        with zipfile.ZipFile(dst, "w", zipfile.ZIP_DEFLATED) as z:
+            z.writestr("manifest.yml", manifest)
+            for src, arc in files:
+                z.write(src, arc)
+        outs.append(dst)
+        print("package:", dst, os.path.getsize(dst) // 1024, "kB")
+    return outs
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--tools", default=",".join(FIRST_TOOLS),
                     help="numbers, comma separated, or 'all'")
     ap.add_argument("--version", default=VERSION)
+    ap.add_argument("--package", action="store_true",
+                    help="pack the plug-in package (.yak, .zip)")
     ap.add_argument("--build", action="store_true",
-                    help="also build .rhp and .yak with rhinocode")
+                    help="build the Script Editor project with "
+                    "rhinocode (needs Rhino)")
     ap.add_argument("--rhinocode", default="",
                     help="path of rhinocode (found by default)")
     a = ap.parse_args()
@@ -616,6 +682,8 @@ def main():
     write_project(a.version)
     print("project:", PROJECT)
     print("tools:", len(tools), " to check:", bad)
+    if a.package:
+        package(YAK_VERSION)
     if a.build:
         rc = rhinocode(a.rhinocode)
         if rc is None:

@@ -59,58 +59,72 @@ download do not refill the model.
 Each tool keeps one fixed `InstanceGuid`, so `scriptcontext.sticky`
 (map area, simulations, download jobs) stays valid between runs.
 
-The panel is a Python class derived from `Eto.Forms.Panel`,
-registered with `Rhino.UI.Panels.RegisterPanel` the first time
-`Murmeli` runs. Script plug-ins have no supported way to do this.
-If Rhino refuses, `Murmeli` writes the reason to the command line
-and opens the floating window instead.
+The docked panel comes from a small C# plug-in,
+`MURMELIPanel.rhp` (`source/panel/plugin/MurmeliPanel.cs`). It
+registers the panel and the commands, and when the panel opens it
+runs `python/attach.py` with `_-RunPythonScript`, which fills the
+panel with the forms from `murmeli_panel`. If the panel cannot be
+registered, `Murmeli` opens the floating window and writes the
+reason to the command line.
 
 ## Building
 
-Run with each release, after `assemble.py` and `build_uo.py`:
+Run with each release, after `assemble.py` and `build_uo.py`
+(no Rhino needed):
 
 ```
 cd v1.0-beta/source/panel
-python3 build_panel.py --build
+python3 build_panel.py --package
 ```
 
-Without `--build` only the project is written. The script takes
-the component code from `v1.0-beta/scripts/` if `assemble.py`
-wrote it there, otherwise from the scripts inside
-`v1.0-beta/UserObjects/*.ghuser`. It writes:
+The script takes the component code from `v1.0-beta/scripts/` if
+`assemble.py` wrote it there, otherwise from the scripts inside
+`v1.0-beta/UserObjects/*.ghuser`, and writes:
 
 ```
 panel/lib/murmeli_panel/   panel code and tools_data.py (forms,
                            descriptions, compressed scripts, icons)
-panel/commands/            Murmeli.py, MurmeliWindow.py
-panel/MURMELI_Panel.rhproj Rhino 8 Script Editor project
+v1.0-beta/MURMELI_1.0_beta_Panel.yak   Rhino package
+v1.0-beta/MURMELI_1.0_beta_Panel.zip   the same as a zip
 ```
 
-`--build` calls Rhino's `rhinocode project build` (found in
-`/Applications/Rhino 8.app/Contents/Resources/bin/` or
-`C:\Program Files\Rhino 8\System\`; Rhino may be closed). The
-plug-in lands in `panel/build/rh8/`, the package is copied to
-`v1.0-beta/MURMELI_1.0_beta_Panel.yak`.
-
-Options: `--tools 01,03,26` or `--tools all`, `--version 1.0.1`,
-`--rhinocode PATH`.
+Options: `--tools 01,03,26` or `--tools all`.
 
 The build prints one line per tool and a `check:` line for every
 input or output without a description and every input name that
 equals a Python built-in or a function of the script.
 
+`plugin/bin/MURMELIPanel.rhp` is committed. Rebuild it only when
+`plugin/MurmeliPanel.cs` changes: `python3 plugin/build_plugin.py`
+(needs the .NET SDK 8 and the Python packages `cryptography` and
+`dnfile`; no Rhino, no RhinoCommon package).
+
 `python3 smoke_panel.py` runs every tool once through the adapter
 with mocks instead of Rhino (empty inputs, then a background
 re-run).
+
+`panel/MURMELI_Panel.rhproj` and `panel/commands/` are a second
+route: a Script Editor project, built with
+`python3 build_panel.py --build` on a machine with Rhino 8. That
+plug-in tries to register the panel from Python and falls back to
+the window. Install only one of the two plug-ins, both have the
+command `Murmeli`.
 
 Edit the files in `source/panel/`; everything in `panel/` except
 this README is generated.
 
 ## Installing
 
-Package Manager: `_PackageManager`, gear icon, add the folder with
-the `.yak` as a source, search `MURMELIPanel`, install, restart.
-Or drag `panel/build/rh8/MURMELIPanel.rhp` onto Rhino for a test.
+Drag `MURMELI_1.0_beta_Panel.yak` onto the Rhino window and
+restart Rhino. If Rhino does not take the `.yak`: unpack
+`MURMELI_1.0_beta_Panel.zip` into a folder that stays, drag
+`MURMELIPanel.rhp` from it onto Rhino and restart. The `python`
+folder must stay next to the `.rhp`. On Windows, a downloaded
+`.rhp` may be blocked: right-click the file, Properties, tick
+Unblock.
+
+Remove it in Rhino under Options/Settings > Plug-ins, or in the
+Package Manager.
 
 The tools need numpy and scipy (Import LAS also laspy and lazrs,
 Orthophoto pillow). If one is missing, the panel runs the MURMELI
