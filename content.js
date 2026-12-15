@@ -141,6 +141,9 @@ window.MURMELI = {
     // default downloads: MURMELI 1.0 beta (Rhino 8)
     installer: "v1.0-beta/MURMELI_1.0_beta_Installer.ghuser",
     documentation: "v1.0-beta/MURMELI_1.0_beta_Documentation.pdf",
+    // Rhino panel: the tools without Grasshopper (package + zip)
+    panel: "v1.0-beta/MURMELI_1.0_beta_Panel.yak",
+    panelZip: "v1.0-beta/MURMELI_1.0_beta_Panel.zip",
     // version 0.8, for Rhino 7
     installer08: "Installer_Murmeli_v0.8.ghuser",
     documentation08: "250818_Documentation.pdf",
