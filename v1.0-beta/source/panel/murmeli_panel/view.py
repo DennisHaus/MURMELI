@@ -20,7 +20,7 @@ ACCEPTS = {
     "file": ("text",),
     "numbers": ("number",),
 }
-NONE_CHOICE = "from result ..."
+NONE_CHOICE = "or use an output of an earlier run ..."
 
 
 # =================================================== helpers
@@ -126,7 +126,7 @@ def object_filter(kind):
         members = [OT.Curve]
     else:
         members = [OT.Mesh, OT.Brep, OT.Extrusion, OT.SubD,
-                   OT.PointSet, OT.Point, OT.Surface]
+                   OT.PointSet, OT.Point, OT.Surface, OT.Curve]
     try:
         val = members[0]
         for m in members[1:]:
@@ -230,7 +230,7 @@ class InputRow(object):
         elif k == "file":
             parts.append((button("...", "choose file(s)",
                                  self.on_file), False))
-        elif k == "point":
+        elif k in ("point", "plane"):
             parts.append((button("Pick", "pick in the model",
                                  self.on_pick_point), False))
         elif k in ("geometry", "curve"):
@@ -262,6 +262,10 @@ class InputRow(object):
             return "nothing picked"
         if self.kind == "point":
             return "x, y, z" + ("; ..." if self.spec["list"] else "")
+        if self.kind == "plane":
+            return "origin x, y, z (World XY)"
+        if self.kind == "text" and self.spec["list"]:
+            return "several: separate with ;"
         if self.kind == "numbers":
             return "values, separated by commas"
         if self.kind in ("file", "folder"):
@@ -366,7 +370,7 @@ class InputRow(object):
                 if cur:
                     self.state["result"] = None
                 dd.SelectedIndex = 0
-            dd.Enabled = bool(items)
+            dd.Visible = bool(items)
             if self.kind in ("geometry", "curve"):
                 self.box.Text = self.pick_text()
         finally:
@@ -407,6 +411,12 @@ class InputRow(object):
                 pts = parse_points(text)
                 return pts if sp["list"] else (
                     pts[0] if pts else None)
+            if k == "plane":
+                pts = parse_points(text)
+                if not pts:
+                    return None
+                return Rhino.Geometry.Plane(
+                    pts[0], Rhino.Geometry.Vector3d.ZAxis)
             if k == "numbers":
                 cast = int if sp["type"] == "int" else float
                 return parse_numbers(text, cast)
@@ -424,7 +434,7 @@ class InputRow(object):
             return paths if sp["list"] else (
                 paths[0] if paths else None)
         if sp["list"]:
-            return [text] if text else []
+            return [t.strip() for t in text.split(";") if t.strip()]
         return text or None
 
 
@@ -439,6 +449,7 @@ class ToolView(object):
         self.values = st.setdefault("values", {})
         RUNNER.bake_names(tool_id)
         self.rows = []
+        self.info = None
         self.control = self.build()
 
     def build(self):
@@ -456,7 +467,29 @@ class ToolView(object):
         head.ToolTip = sp["summary"]
         exp.Header = head
         exp.Expanded = False
+        exp.Content = label("")
+        self.exp = exp
+        # the form is made when the tool is first opened: with
+        # all tools, building every form at once is slow
+        exp.ExpandedChanged += self.on_expand
+        return exp
 
+    def on_expand(self, s, e):
+        if self.exp.Expanded and self.info is None:
+            try:
+                self.exp.Content = self.build_form()
+            except Exception as ex:
+                import traceback
+                box = ef.TextArea()
+                box.ReadOnly = True
+                box.Wrap = True
+                box.Text = "Form not built:\n" + \
+                    traceback.format_exc()
+                self.exp.Content = box
+                self.info = box
+
+    def build_form(self):
+        sp = self.spec
         rows = []
         actions = []
         for d in sp["inputs"]:
@@ -516,9 +549,7 @@ class ToolView(object):
         rows.append(info)
         form = vstack(rows, 4)
         form.Padding = ed.Padding(4, 6, 0, 10)
-        exp.Content = form
-        self.exp = exp
-        return exp
+        return form
 
     def make_bake(self, name, cb):
         def handler(s, e):
@@ -557,7 +588,8 @@ class ToolView(object):
 
     def show_text(self, text):
         RUNNER.settings[self.tool_id]["info"] = text
-        self.info.Text = text
+        if self.info is not None:
+            self.info.Text = text
 
     def show(self, res):
         self.show_text(res.info_text())

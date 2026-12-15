@@ -4,14 +4,12 @@ A side panel in Rhino that runs the MURMELI tools without opening
 Grasshopper. The forms are built from the component headers; the
 component scripts run unchanged.
 
-This first build has 10 tools:
-
-- 1 Import: 01 swisstopo Download, 59 Site Plan, 71 Orthophoto,
-  03 Import LAS LAZ COPC, 04 Import XYZ
-- 3a Spatial Analysis: 24 Contours, 25 Hachures, 26 Section,
-  28 Slope Analysis, 39 Flood
-
-The other sections are there but empty for now.
+It has all components except the installer (00) and the Astra 2
+camera (06, 67): 77 tools in the sections 1 Import to 5 Export.
+Traces, Bands, Space-Time Stack and Displacement (3b) and Erosion
+(4b) are placed by the table TEMPORAL in build_panel.py, as their
+headers still say '3 Analysis' and '4 Design'. A header that names
+3b or 4b is followed directly.
 
 ## Using it
 
@@ -25,10 +23,16 @@ Every tool has a form:
   (e.g. `product`, `mode`, `storm`)
 - `Pick` for curves, points and terrain in the model; points can
   also be typed as `x, y, z` (several separated by `;`)
-- `from result ...` takes an output of an earlier run as input,
-  e.g. `swisstopo Download: files` for `path` of the LAS import,
-  `swisstopo Download: shift` for `origin`, `Import LAS: cloud`
-  for `terrain` of Section
+- `or use an output of an earlier run ...` appears under an input
+  once a tool has produced something that fits it, and passes
+  that output on directly, like a wire in Grasshopper: e.g.
+  `swisstopo Download: files` for `path` of the LAS import,
+  `swisstopo Download: shift` for `origin`,
+  `Import LAS LAZ COPC: cloud` for `terrain` of Section. Before
+  the first run there is nothing to choose and the list is
+  hidden.
+- text inputs that take several values (colours, labels,
+  catchment numbers) are separated with `;`
 - `Run`, and one button per Grasshopper button input (`browse`,
   `download`, `bake`)
 - `add`: outputs added to the model, each on its own layer
@@ -88,7 +92,7 @@ v1.0-beta/MURMELI_1.0_beta_Panel.yak   Rhino package
 v1.0-beta/MURMELI_1.0_beta_Panel.zip   the same as a zip
 ```
 
-Options: `--tools 01,03,26` or `--tools all`.
+Options: `--tools 24,26` builds only some tools (default: all).
 
 The build prints one line per tool and a `check:` line for every
 input or output without a description and every input name that
