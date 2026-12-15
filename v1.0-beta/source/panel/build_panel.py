@@ -57,8 +57,10 @@ SECTIONS = ["1 Import", "2 Tools", "3a Spatial Analysis",
             "4b Temporal Design", "5 Export"]
 SECTION_ALIAS = {"3 Analysis": "3a Spatial Analysis",
                  "4 Design": "4a Spatial Design"}
-# headers that still say '3 Analysis' / '4 Design': the groups
-# 'time' of the README. A header naming 3b or 4b wins anyway.
+# Tabs and order come from the website's component list
+# (content.js, see site_sections). Without it: the header, and
+# for headers that still say '3 Analysis' / '4 Design' the groups
+# 'time' of the README.
 TEMPORAL = {"55": "3b Temporal Analysis",
             "56": "3b Temporal Analysis",
             "57": "3b Temporal Analysis",
@@ -88,6 +90,32 @@ RHINOCODE = [
 ]
 HOST = {"name": "Rhino3D", "version": "8.20.25157+13001",
         "os": "windows", "arch": "x64"}
+
+
+# ================================================ the website
+
+def site_sections():
+    """number -> (tab, position) from the component list of the
+    website (content.js in the repository root), the curated
+    order of the ribbon. {} if the file is not there."""
+    path = os.path.join(PKG, "..", "content.js")
+    try:
+        with open(path, encoding="utf-8") as fh:
+            s = fh.read()
+    except OSError:
+        return {}
+    b = s[s.find("beta: {"):]
+    m = re.search(r"tabs: \[(.*?)\]", b, re.S)
+    if not m:
+        return {}
+    tabs = re.findall(r'"([^"]+)"', m.group(1))
+    out, groups = {}, {}
+    for i, (num, tab, sec) in enumerate(re.findall(
+            r'num: "(\d+)", tab: (\d+), section: "([^"]*)"', b)):
+        if int(tab) < len(tabs):
+            g = groups.setdefault((tab, sec), len(groups))
+            out.setdefault(num, (tabs[int(tab)], g * 1000 + i))
+    return out
 
 
 # ===================================================== scripts
@@ -379,6 +407,9 @@ def make_spec(num, code, rec, key):
     if sub in ("3a Spatial Analysis", "4a Spatial Design") and \
             num[:2] in TEMPORAL:
         sub = TEMPORAL[num[:2]]
+    site = SITE.get(num)
+    if site:
+        sub = site[0]
     if sub not in SECTIONS:
         sub = "2 Tools"
     name = (rec or {}).get("name") or build_uo.NAMES.get(
@@ -387,8 +418,9 @@ def make_spec(num, code, rec, key):
         num, (name, name))[1]
     req = sorted({IMPORTS[m] for m in mods if m in IMPORTS})
     spec = {"key": key, "name": name, "nick": nick,
-            "section": sub, "order": [(rec or {}).get("expo", 2),
-                                      num],
+            "section": sub, "order": [
+                SITE[num][1] if num in SITE else 999,
+                (rec or {}).get("expo", 2), num],
             "summary": summary(doc), "inputs": inputs,
             "outputs": outputs, "requires": req,
             "has_meter": "def status_meter" in code}
@@ -588,7 +620,7 @@ def build_plugin(rc, version):
 
 
 PACKAGE_NAME = "murmelipanel"
-YAK_VERSION = "1.0.0-beta.5"
+YAK_VERSION = "1.0.0-beta.6"
 MANIFEST = """name: murmelipanel
 version: {version}
 authors:
@@ -641,6 +673,9 @@ def package(version):
         outs.append(dst)
         print("package:", dst, os.path.getsize(dst) // 1024, "kB")
     return outs
+
+
+SITE = site_sections()
 
 
 def main():

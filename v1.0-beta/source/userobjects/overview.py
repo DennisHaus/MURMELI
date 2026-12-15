@@ -4,56 +4,42 @@ F = "/usr/share/fonts/truetype/liberation/LiberationSans-"
 f = ImageFont.truetype(F + "Regular.ttf", 12)
 fs = ImageFont.truetype(F + "Regular.ttf", 12)
 fb = ImageFont.truetype(F + "Bold.ttf", 14)
-T = [
- ("0 Installer", [("", ["00 MURMELI Installer"])]),
- ("1 Import", [
-  ("swisstopo", ["01 swisstopo Download", "59 Site Plan"]),
-  ("Files", ["03 Import LAS LAZ COPC", "04 Import XYZ",
-             "05 Import DXF"]),
-  ("Scan", ["06 Astra 2 Scan"])]),
- ("2 Tools", [
-  ("Colour, points", ["02 swisstopo SWISSIMAGE", "08 Point Combiner", "09 Point Thinner",
-              "10 Ground Filter", "11 Point Cloud Clipper",
-              "12 Point z-Value Max", "13 Point z-Value Min"]),
-  ("Meshes", ["14 Cloud to Mesh", "15 Mesh to Cloud",
-              "16 Mesh Clipper", "17 Mesh Flipper",
-              "18 Mesh to Brep", "19 Mesh to df"]),
-  ("Position", ["07 Scan Alignment", "20 Shift to Zero",
-                "21 Shift Z to Zero"]),
-  ("Print", ["22 Print Tiles", "23 Print Check"])]),
- ("3 Analysis", [
-  ("Lines and sections", ["24 Contours", "25 Hachures",
-                          "26 Section",
-                          "27 Section Series"]),
-  ("Surface", ["28 Slope Analysis", "29 Terrain Classes",
-               "30 Viewshed", "31 Cut and Fill", "32 Deviation"]),
-  ("Water", ["33 Flow Lines", "34 Water Accumulation",
-             "35 Watershed"]),
-  ("Soil and water", ["36 Wetness Index", "37 Erosion Risk",
-                      "38 Soil Water", "39 Flood",
-                      "60 Wetness over Time"]),
-  ("Time", ["55 Traces", "56 Bands", "57 Space-Time Stack",
-            "58 Displacement"]),
-  ("Legend and charts", ["40 Legend", "66 Chart"])]),
- ("4 Design", [
-  ("Relative", ["41 Relative Point", "42 Relative Path",
-                "43 Relative Area"]),
-  ("Absolute", ["44 Absolute Point", "45 Absolute Path",
-                "46 Absolute Surface"]),
-  ("Texture and forms", ["47 Smooth", "48 Noise", "49 Wave",
-                         "50 Pattern", "51 Stamp", "52 Drape"]),
-  ("Route", ["53 Route"]),
-  ("Time", ["54 Erosion"])]),
- ("5 Export", [("", ["61 Export STL", "62 Export Cloud",
-                     "63 Export G-code", "64 Export PDF",
-                     "65 Export Video"])]),
- ("Legacy (Rhino 7, not in the plug-in)", [
-  ("", ["L1 DXF R7", "L2 STL R7"])]),
+# Tabs, groups and order: the component list of the website
+# (content.js in the repository root), so both stay the same.
+import json, re
+
+
+def site_tabs():
+    js = open(P + "../content.js", encoding="utf-8").read()
+    b = js[js.find("beta: {"):]
+    m = re.search(r"tabs: \[(.*?)\]", b, re.S)
+    tabs = re.findall(r'"([^"]+)"', m.group(1))
+    out = {}
+    for num, tab, sec, name in re.findall(
+            r'num: "(\d+)", tab: (\d+), section: "([^"]*)", '
+            r'name: "([^"]+)"', b):
+        groups = out.setdefault(tabs[int(tab)], {})
+        groups.setdefault(sec, []).append(num + " " + name)
+    return [(t, list(g.items())) for t, g in out.items()]
+
+
+T = site_tabs() + [
+    ("Legacy (Rhino 7, not in the plug-in)", [
+        ("", ["L1 DXF R7", "L2 STL R7"])]),
 ]
 
 import glob, os
-keys = {os.path.basename(p)[:-4].split("_")[0]: p
-        for p in glob.glob(P + "icons/png_48/*.png")}
+ICONS = sorted(glob.glob(P + "icons/png_48/*.png"))
+
+
+def icon(num, name):
+    slug = re.sub(r"[^a-z0-9]+", "_", name.lower()).strip("_")
+    cands = [p for p in ICONS
+             if os.path.basename(p).split("_")[0] == num]
+    for p in cands:
+        if os.path.basename(p)[:-4].split("_", 1)[-1] in slug:
+            return p
+    return cands[0]
 CW, RH, W = 150, 100, 960
 H = 60
 for tab, groups in T:
@@ -76,7 +62,7 @@ for tab, groups in T:
             k, name = it.split(" ", 1)
             x = 20 + CW * (i % 6)
             yy = y + RH * (i // 6)
-            p = keys[k]
+            p = icon(k, name)
             im = Image.open(p).convert("RGBA")
             sm = Image.open(p.replace("png_48", "png_24")) \
                 .convert("RGBA")

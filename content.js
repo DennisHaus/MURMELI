@@ -152,7 +152,7 @@ window.MURMELI = {
   },
 
   /*
-    MURMELI 1.0 beta: 68 Python 3 components for Rhino 8, in the
+    MURMELI 1.0 beta: 78 Python 3 components for Rhino 8, in the
     folder v1.0-beta/. Icons in ./assets/icons-1.0/ (white set for
     the dark page). "file" is the single user object to download.
   */

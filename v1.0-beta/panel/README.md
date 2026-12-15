@@ -5,11 +5,10 @@ Grasshopper. The forms are built from the component headers; the
 component scripts run unchanged.
 
 It has all components except the installer (00) and the Astra 2
-camera (06, 67): 77 tools in the sections 1 Import to 5 Export.
-Traces, Bands, Space-Time Stack and Displacement (3b) and Erosion
-(4b) are placed by the table TEMPORAL in build_panel.py, as their
-headers still say '3 Analysis' and '4 Design'. A header that names
-3b or 4b is followed directly.
+camera (06, 67): 76 tools in the sections 1 Import to 5 Export.
+Sections and order follow the component list of the website
+(content.js); without it, the headers (and the table TEMPORAL in
+build_panel.py for headers that still say '3 Analysis').
 
 ## Using it
 

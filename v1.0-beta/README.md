@@ -28,6 +28,17 @@ since an earlier 1.0 (e.g. Form Point, now Relative Point) are
 moved to `MURMELI_0.x_backup/MURMELI_previous`. Running the
 installer also installs numpy, scipy and laspy.
 
+Without Grasshopper, as a Rhino panel (Rhino 8)
+1. Drag `MURMELI_1.0_beta_Panel.yak` onto the Rhino window and
+   restart Rhino.
+2. Type `Murmeli`. A docked panel opens with 76 tools: a form
+   per tool, Pick buttons, Run; results on layers
+   `MURMELI::<tool>::<output>`. `MurmeliWindow` opens it as a
+   window. The Astra 2 components are in Grasshopper only.
+The panel carries its own copy of the components, so it works
+without the installer, and the installer without it. See
+`panel/README.md`.
+
 By hand: copy all files from `UserObjects/` (or
 `UserObjects_white/` for white icons in dark mode) into the Grasshopper
 User Object folder (File > Special Folders > User Object Folder)
@@ -43,11 +54,14 @@ with fresh ones from the tab.
 
 ```
 MURMELI_1.0_beta_Installer.ghuser    installs everything in one step
+MURMELI_1.0_beta_Panel.yak           the tools as a Rhino panel,
+                                     without Grasshopper
+MURMELI_1.0_beta_Panel.zip           the same, to unpack by hand
 MURMELI_1.0_beta_Documentation.pdf   all components, A4, 11 pages
 MURMELI_1.0_overview.png             all icons by tab
 icons/              one icon per component (svg, png 24 and 48,
                     black and white)
-UserObjects/        66 .ghuser files, black icons
+UserObjects/        78 .ghuser files, black icons
 UserObjects_white/  the same with white icons (dark mode)
 source/             the code everything is built from: lib/
                     (shared modules), comp/ (one file per
@@ -65,52 +79,83 @@ panel/              Rhino 8 panel: the tools without
 |---|---|---|
 | 0 Installer | 00 | MURMELI Installer |
 | 1 Import: swisstopo | 01 | swisstopo Download, area drawn in the model or on the swisstopo map |
-| | 59 | Site Plan: layers for a Situationsplan from the swisstopo base map or OpenStreetMap, with bake |
+|  | 59 | Site Plan: layers for a Situationsplan from the swisstopo base map or OpenStreetMap, with bake |
+|  | 71 | Orthophoto: SWISSIMAGE or the swisstopo map as image files with world files, a coloured preview mesh and picture frames |
 | 1 Import: files | 03 | LAS / LAZ / COPC (swissSURFACE3D, also the new .copc.laz) |
-| | 04 | XYZ (swissALTI3D) |
-| | 05 | DXF (swissBUILDINGS3D) |
-| 1 Import: scan | 06 | Astra 2 Scan (live point cloud) |
-| 2 Tools: colour | 02 | swisstopo SWISSIMAGE: colours clouds and meshes with the orthophoto |
-| 2 Tools: points | 08 / 09 | Point Combiner / Point Thinner |
-| | 10 | Ground Filter |
-| | 11 | Point Cloud Clipper |
-| | 12 / 13 | Point z-Value Max / Min |
-| 2 Tools: meshes | 14 / 15 | Cloud to Mesh (grid or TIN) / Mesh to Cloud |
-| | 16 / 17 | Mesh Clipper / Mesh Flipper |
-| | 18 / 19 | Mesh to Brep / Mesh to df |
-| 2 Tools: position | 07 | Scan Alignment: places a scan of a physical model on the terrain |
-| | 20 / 21 | Shift to Zero / Shift Z to Zero |
+|  | 04 | XYZ (swissALTI3D) |
+|  | 05 | DXF (swissBUILDINGS3D) |
+| 1 Import: scan | 06 | Astra 2 Scan: live point cloud at real size, snapshots, recording at an interval (film, Space-Time Stack) |
+|  | 67 | Astra 2 Rig: two or more cameras over one model, taking turns, merged into one cloud |
+| 2 Tools: colour, points | 02 | swisstopo SWISSIMAGE: colours clouds and meshes with the orthophoto |
+|  | 08 | Point Combiner |
+|  | 09 | Point Thinner |
+|  | 10 | Ground Filter |
+|  | 11 | Point Cloud Clipper |
+|  | 12 | Point z-Value Max |
+|  | 13 | Point z-Value Min |
+| 2 Tools: meshes | 14 | Cloud to Mesh (grid or TIN) |
+|  | 15 | Mesh to Cloud |
+|  | 16 | Mesh Clipper |
+|  | 17 | Mesh Flipper |
+|  | 18 | Mesh to Brep |
+|  | 19 | Mesh to df |
+| 2 Tools: position | 07 | Scan Alignment: places a scan on the terrain or on another scan, scale given or fitted |
+|  | 20 | Shift to Zero |
+|  | 21 | Shift Z to Zero |
 | 2 Tools: print | 22 | Print Tiles: positives and moulds that fit the printer |
-| | 23 | Print Check: watertight, manifold, normals; quick fix or ShrinkWrap |
-| 3 Analysis: lines | 24 | Contours (joined, smoothed, minor and major) |
-| | 25 | Hachures: flowline strokes after Lehmann, Imhof and Samsonov |
-| | 26 / 27 | Section / Section Series, with a thin sectional cloud |
-| 3 Analysis: surface | 28 | Slope Analysis (aspect, sun at a chosen place, arrows, contours) |
-| | 29 | Terrain Classes |
-| | 30 | Viewshed |
-| | 31 | Cut and Fill |
-| | 32 | Deviation |
-| 3 Analysis: water | 33 / 34 / 35 | Flow Lines / Water Accumulation / Watershed |
-| 3 Analysis: soil and water | 36 | Wetness Index: where the ground tends to be wet |
-| | 37 | Erosion Risk: soil loss in t/ha/yr (RUSLE), cover from the scan |
-| | 38 | Soil Water: a rain event step by step, saturation and runoff |
-| | 39 | Flood: heavy rain as shallow water over time, depth and speed |
-| | 60 | Wetness over Time: real daily rain (MeteoSwiss, CSV), days saturated, compare designs |
-| 3 Analysis: time | 55 | Traces: water particles leaving a point every few minutes |
-| | 56 | Bands: many runs, how often each place is wet, envelope |
-| | 57 | Space-Time Stack: states layered with time as height |
-| | 58 | Displacement: movement vectors between two scans |
-| 3 Analysis | 40 | Legend: connect any 'legend' output, done |
-| | 66 | Chart: bars, line or area from any list, grouped by week, month, year |
-| 4 Design: relative | 41-43 | Relative Point / Path / Area (Docofossor 'form') |
-| 4 Design: absolute | 44-46 | Absolute Point / Path / Surface (Docofossor 'level') |
-| 4 Design: texture, forms | 47-52 | Smooth, Noise, Wave, Pattern, Stamp, Drape |
-| 4 Design: route | 53 | Route with a gradient limit |
-| 4 Design: time | 54 | Erosion: the terrain after years of rain and creep, with transport arrows |
-| 5 Export | 61 / 62 | Export STL / Export Cloud (.las, .laz, .xyz, .ply, .copc.laz) |
-| | 63 | Export G-code: tiles straight to the printer |
-| | 64 | Export PDF: plan at a true scale, rendered or as lines |
-| | 65 | Export Video: films of the components as MP4, top or perspective |
+|  | 23 | Print Check: watertight, manifold, normals; quick fix or ShrinkWrap |
+| 2 Tools: 2D drawing | 69 | Pattern Fill: your own pattern in areas such as the forest of Site Plan |
+|  | 70 | Symbols: your own symbol in place of repeated signs such as the trees of Site Plan |
+|  | 72 | Overlay: a coloured mesh such as a hillshade as a semi-transparent layer, with blend modes |
+|  | 40 | Legend: connect any 'legend' output, done |
+|  | 66 | Chart: bars, line or area from any list, grouped by week, month, year |
+|  | 68 | Gradient: colours clouds and meshes between two or more colours, also with an analysis legend |
+| 3a Spatial Analysis: lines and sections | 24 | Contours (joined, smoothed, minor and major) |
+|  | 25 | Hachures: flowline strokes after Lehmann, Imhof and Samsonov |
+|  | 26 | Section |
+|  | 27 | Section Series, with a thin sectional cloud |
+| 3a Spatial Analysis: surface | 28 | Slope Analysis (aspect, sun at a chosen place, arrows, contours) |
+|  | 29 | Terrain Classes |
+|  | 30 | Viewshed |
+|  | 31 | Cut and Fill |
+|  | 32 | Deviation |
+| 3a Spatial Analysis: water | 33 | Flow Lines |
+|  | 34 | Water Accumulation |
+|  | 35 | Watershed |
+| 3a Spatial Analysis: soil | 36 | Wetness Index: where the ground tends to be wet |
+|  | 37 | Erosion Risk: soil loss in t/ha/yr (RUSLE), cover from the scan |
+| 3b Temporal Analysis: wetness | 38 | Wetness Event (formerly Soil Water): a rain event step by step, saturation and runoff |
+|  | 60 | Wetness over Time: real daily rain (MeteoSwiss, CSV), days saturated, compare designs |
+| 3b Temporal Analysis: water | 39 | Flood: heavy rain as shallow water over time, depth and speed |
+|  | 56 | Bands: many runs, how often each place is wet, envelope |
+|  | 73 | Currents: streamlines of the flow worked out by Flood, also for a river with inflow and discharge |
+| 3b Temporal Analysis: traces | 55 | Traces: water particles leaving a point every few minutes |
+| 3b Temporal Analysis: change | 57 | Space-Time Stack: states layered with time as height |
+|  | 58 | Displacement: movement vectors between two scans |
+| 4a Spatial Design: relative | 41 | Relative Point (Docofossor 'form') |
+|  | 42 | Relative Path (Docofossor 'form') |
+|  | 43 | Relative Area (Docofossor 'form') |
+| 4a Spatial Design: absolute | 44 | Absolute Point (Docofossor 'level') |
+|  | 45 | Absolute Path (Docofossor 'level') |
+|  | 46 | Absolute Surface (Docofossor 'level') |
+| 4a Spatial Design: texture and forms | 47 | Smooth |
+|  | 48 | Noise |
+|  | 49 | Wave |
+|  | 50 | Pattern |
+|  | 51 | Stamp |
+|  | 52 | Drape |
+| 4a Spatial Design: route | 53 | Route with a gradient limit |
+| 4b Temporal Design: processes | 54 | Erosion: the terrain after years of rain and creep, with transport arrows |
+|  | 77 | Growth: trees grow year by year, crowns, volumes, canopy cover and a film |
+| 4b Temporal Design: sequence | 74 | Phases: a design as a sequence, blended for any moment, cut and fill from phase to phase |
+| 4b Temporal Design: events | 76 | Flood Levels: terraces at water levels, each flooded by its own return period |
+|  | 75 | Space to Be Filled: a space that events fill over time, its capacity and the event at which it is full |
+| 4b Temporal Design: feedback | 78 | Adjust: test, change where it fails, test again, until the terrain meets the target |
+| 5 Export | 61 | Export STL |
+|  | 62 | Export Cloud (.las, .laz, .xyz, .ply, .copc.laz) |
+|  | 63 | Export G-code: tiles straight to the printer |
+|  | 64 | Export PDF: plan at a true scale, rendered or as lines |
+|  | 65 | Export Video: films of the components as MP4, top or perspective |
 
 Within a group Grasshopper sorts the components by name.
 
