@@ -19,7 +19,8 @@ Current version: v1.0 beta (10 December 2026, Rhino 8, 78 components, in [`v1.0-
 | What | File |
 |---|---|
 | **Installer 1.0 beta** (Rhino 8, all 78 components in one file) | [`v1.0-beta/MURMELI_1.0_beta_Installer.ghuser`](https://github.com/DennisHaus/MURMELI/raw/main/v1.0-beta/MURMELI_1.0_beta_Installer.ghuser) |
-| Documentation 1.0 beta (PDF, 12 pages) | [`v1.0-beta/MURMELI_1.0_beta_Documentation.pdf`](v1.0-beta/MURMELI_1.0_beta_Documentation.pdf) |
+| **Panel 1.0 beta** (Rhino 8, the tools without Grasshopper) | [`v1.0-beta/MURMELI_1.0_beta_Panel.yak`](https://github.com/DennisHaus/MURMELI/raw/main/v1.0-beta/MURMELI_1.0_beta_Panel.yak) |
+| Documentation 1.0 beta (PDF, 11 pages) | [`v1.0-beta/MURMELI_1.0_beta_Documentation.pdf`](v1.0-beta/MURMELI_1.0_beta_Documentation.pdf) |
 | All 1.0 files (user objects, icons, source) | [`v1.0-beta/`](v1.0-beta) |
 | Installer 0.8 (Rhino 7 and 8) | [`Installer_Murmeli_v0.8.ghuser`](https://github.com/DennisHaus/MURMELI/raw/main/Installer_Murmeli_v0.8.ghuser) |
 | Documentation 0.8 (PDF) | [`250818_Documentation.pdf`](250818_Documentation.pdf) |
@@ -33,6 +34,12 @@ Current version: v1.0 beta (10 December 2026, Rhino 8, 78 components, in [`v1.0-
 1. Drag `MURMELI_1.0_beta_Installer.ghuser` onto the Grasshopper canvas.
 2. Connect a Boolean Toggle to `install` and set it to True.
 3. Restart Rhino. The components appear in the tab MURMELI.
+
+**1.0 beta as a Rhino panel, without Grasshopper (Rhino 8)**
+1. Drag `MURMELI_1.0_beta_Panel.yak` onto the Rhino window.
+2. Restart Rhino and type `Murmeli`. The panel docks at the side with 76 tools.
+
+Installer and panel work independently; install one or both.
 
 **0.8 with the installer (Rhino 7)**
 1. Download `Installer_Murmeli_v0.8.ghuser`.

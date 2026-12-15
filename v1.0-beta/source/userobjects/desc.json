@@ -62,7 +62,7 @@
 "07_scan_alignment": {
 "scan": "Scanned point cloud (List Access, GeometryBase).",
 "target": "Terrain the scan belongs to: point cloud or mesh\n(List Access, GeometryBase).",
-"scale": "Scale denominator of the physical model, e.g. 500\nfor 1:500. The scan is enlarged by this factor\n(default 1 = scan already at real size).",
+"scale": "Factor the scan is enlarged by, e.g. 500 for a 1:500\nmodel, 1000 for a scan in mm onto a terrain in m.\n0 = found by the fit (default): from the point pairs\nif given, else from the sizes of both clouds, then\nrefined. 1 = scan already at the right size.",
 "zex": "Vertical exaggeration used for the physical model\n(default 1). Heights are divided by it.",
 "src_pts": "Optional: 3 or more points picked on the scan\n(corners, peaks), after scaling is not needed:\npick them on the raw scan (List Access).",
 "dst_pts": "The same points on the terrain, in the same order\n(List Access).",
@@ -70,7 +70,8 @@
 "max_d": "Points farther than this from the terrain are\nignored when fitting (0 = automatic).",
 "aligned": "Scan on the terrain, colours kept.",
 "xform": "Transformation used (also for other geometry).",
-"rms": "Remaining mean deviation after fitting, in m."
+"rms": "Remaining mean deviation after fitting, in m.",
+"info": "Scale used or found, fit method, deviation, time."
 },
 "08_point_combiner": {
 "clouds": "Point clouds and/or points to combine. Connect any\nnumber of wires (hold Shift) (List Access).",

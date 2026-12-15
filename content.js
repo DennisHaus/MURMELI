@@ -141,6 +141,9 @@ window.MURMELI = {
     // default downloads: MURMELI 1.0 beta (Rhino 8)
     installer: "v1.0-beta/MURMELI_1.0_beta_Installer.ghuser",
     documentation: "v1.0-beta/MURMELI_1.0_beta_Documentation.pdf",
+    // Rhino panel: the tools without Grasshopper (package + zip)
+    panel: "v1.0-beta/MURMELI_1.0_beta_Panel.yak",
+    panelZip: "v1.0-beta/MURMELI_1.0_beta_Panel.zip",
     // version 0.8, for Rhino 7
     installer08: "Installer_Murmeli_v0.8.ghuser",
     documentation08: "250818_Documentation.pdf",
@@ -149,7 +152,7 @@ window.MURMELI = {
   },
 
   /*
-    MURMELI 1.0 beta: 68 Python 3 components for Rhino 8, in the
+    MURMELI 1.0 beta: 78 Python 3 components for Rhino 8, in the
     folder v1.0-beta/. Icons in ./assets/icons-1.0/ (white set for
     the dark page). "file" is the single user object to download.
   */
@@ -186,7 +189,7 @@ window.MURMELI = {
       text: "Imports buildings from .dxf files (swissBUILDINGS3D) as meshes. The files are read into a hidden document, so nothing is added to or deleted from your Rhino model." },
     { num: "06", tab: 1, section: "Scan", name: "Astra 2 Scan",
       icon: "06_astra2_scan.png", file: "v1.0-beta/UserObjects/MURMELI 06 Astra 2 Scan.ghuser",
-      text: "Streams a coloured point cloud from an Orbbec Astra 2 into Grasshopper, live or as snapshots. Snapshots use the high resolution depth mode (1600 x 1200, 0.1 mm), average several frames and remove stray points at edges." },
+      text: "Streams a coloured point cloud from an Orbbec Astra 2 into Grasshopper, live or as snapshots, at real size (1:1). Snapshots use the high resolution depth mode (1600 x 1200, 0.1 mm), average several frames and remove stray points at edges. Records a series of clouds at a set interval, for Space-Time Stack or as a film for Export Video." },
     { num: "67", tab: 1, section: "Scan", name: "Astra 2 Rig",
       icon: "67_astra2_rig.png", file: "v1.0-beta/UserObjects/MURMELI 67 Astra 2 Rig.ghuser",
       text: "Two or more Astra 2 cameras over one model, merged into one cloud. The cameras take turns so their dot patterns do not interfere; calibration from a few balls on the table or from the model itself." },
@@ -231,7 +234,7 @@ window.MURMELI = {
       text: "Converts a terrain (mesh, Brep, point cloud) into Docofossor's distance field list (df), to keep modelling in Docofossor." },
     { num: "07", tab: 2, section: "Position", name: "Scan Alignment",
       icon: "07_scan_alignment.png", file: "v1.0-beta/UserObjects/MURMELI 07 Scan Alignment.ghuser",
-      text: "Brings a scan of a physical model (e.g. from the Astra 2) back onto the digital terrain: scales it from model scale to real size, then aligns it, with picked point pairs and/or automatically (ICP)." },
+      text: "Brings a scan of a physical model (e.g. from the Astra 2) back onto the digital terrain, or one scan onto another (e.g. Astra 2 onto Azure Kinect): scales it, by a given factor or by the best fit, then aligns it, with picked point pairs and/or automatically (ICP)." },
     { num: "20", tab: 2, section: "Position", name: "Shift to Zero",
       icon: "20_shift_to_zero.png", file: "v1.0-beta/UserObjects/MURMELI 20 Shift to Zero.ghuser",
       text: "Moves geometry so that its centre lies at 0/0/0, and returns the vector used, so other geometry can be moved the same way." },
@@ -423,8 +426,8 @@ window.MURMELI = {
                  caption: "Fig. 1: Method diagram, the digital-physical-digital workflow.",
                  credit: "Image credits: the authors." },
     "toolbar-1.0": { file: "murmeli-1.0-toolbar.png", natural: true, notInPaper: true,
-                 caption: "Toolbar of MURMELI 1.0 beta in Grasshopper for Rhino 8: 68 components in the tabs 0 Installer, 1 Import, 2 Tools, 3 Analysis, 4 Design and 5 Export.",
-                 credit: "Image: MURMELI 1.0 beta, December 2026." },
+                 caption: "Toolbar of MURMELI 1.0 beta in Grasshopper for Rhino 8: 78 components in the panels 0 Installer, 1 Import, 2 Tools, 3a Spatial Analysis, 3b Temporal Analysis, 4a Spatial Design, 4b Temporal Design and 5 Export.",
+                 credit: "Image: drawn from the MURMELI 1.0 beta icons and ribbon groups, December 2026." },
     "fig-2":   { file: "haeusler-2026-jodla11_fig2_murmeli-toolbar.png", natural: true,
                  caption: "Fig. 2: Toolbar of the Rhino Grasshopper plug-in (Murmeli 0.8, 2025).",
                  credit: "Image credits: the authors." },

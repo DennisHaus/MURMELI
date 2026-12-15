@@ -582,9 +582,62 @@ class ProfileLayer(object):
             self.line(img, z, INK, w * 1.6)
 
 
+class CloudLayer(object):
+    """'clouds': one point cloud per time (e.g. the recording of
+    Astra 2 Scan), each in its own colours until the next one.
+    Painted far to near, dots sized by the point density."""
+
+    def __init__(self, L, cam, gb):
+        self.L, self.cam, self.gb = L, cam, gb
+        self.k, self.cur = None, None
+
+    def prepare(self, k):
+        if self.k == k:
+            return self.cur
+        P = np.asarray(self.L["xyz"][k], float)
+        S = self.cam.project(P)
+        ok = np.isfinite(S).all(1)
+        if self.cam.kind != "top":
+            ok &= S[:, 2] > 0
+        S = S[ok]
+        c = self.L["rgb"][k]
+        rgb = np.full((S.shape[0], 3), 40.0) if c is None else \
+            np.asarray(c, float)[ok]
+        b = 1
+        if S.shape[0]:
+            tol = 0.02 * float(np.median(np.abs(S[:, 2]))) + 1e-6
+            vis = visible(self.cam, self.gb, S, tol)
+            S, rgb = S[vis], rgb[vis]
+        if S.shape[0]:
+            span = (np.ptp(S[:, 0]) + 1) * (np.ptp(S[:, 1]) + 1)
+            b = int(np.clip(math.ceil(math.sqrt(span / S.shape[0])),
+                            1, 4))
+            o = np.argsort(-S[:, 2], kind="stable")
+            S, rgb = S[o], rgb[o]
+        self.k, self.cur = k, (S, rgb, b)
+        return self.cur
+
+    def draw(self, img, t):
+        ts = np.asarray(self.L["times"], float)
+        if ts.size == 0:
+            return
+        k = int(np.searchsorted(ts, t, "right")) - 1
+        S, rgb, b = self.prepare(min(max(k, 0), ts.size - 1))
+        if S.shape[0] == 0:
+            return
+        H, W = img.shape[:2]
+        x0 = np.floor(S[:, 0] - b / 2.0 + 0.5).astype(np.int64)
+        y0 = np.floor(S[:, 1] - b / 2.0 + 0.5).astype(np.int64)
+        for dy in range(b):
+            for dx in range(b):
+                x, y = x0 + dx, y0 + dy
+                ok = (x >= 0) & (y >= 0) & (x < W) & (y < H)
+                img[y[ok], x[ok]] = rgb[ok]
+
+
 LAYERS = {"grid": GridLayer, "tracks": TrackLayer,
           "lines": LineLayer, "strokes": LineLayer,
-          "profiles": ProfileLayer}
+          "profiles": ProfileLayer, "clouds": CloudLayer}
 
 
 # ------------------------------------------------------- text, io
@@ -728,6 +781,12 @@ def film_bounds(films):
                     hi[2] = max(hi[2], float(np.nanmax(z)))
                 else:
                     lo[2], hi[2] = min(lo[2], 0.0), max(hi[2], 0.0)
+            elif L["type"] == "clouds":
+                for P in L["xyz"]:
+                    P = np.asarray(P, float)
+                    if P.size:
+                        lo = np.minimum(lo, P.min(0))
+                        hi = np.maximum(hi, P.max(0))
             elif L["type"] == "tracks":
                 X = L["xyz"].reshape(-1, 3)
                 X = X[~np.isnan(X[:, 0])]

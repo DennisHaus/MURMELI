@@ -4,7 +4,10 @@ ORBBEC ASTRA 2 -> RGB POINT CLOUD
 Rhino 8 Grasshopper Script component (Python 3)
 
 Streams a colored point cloud from an Orbbec Astra 2 (or another
-Orbbec SDK v2 camera) into Grasshopper, live or as snapshots.
+Orbbec SDK v2 camera) into Grasshopper, live or as snapshots, at
+real size (1:1 in model units). 'record' takes a series of clouds
+at a set interval, for Space-Time Stack ('steps', 'times') or
+Export Video ('film').
 The camera runs in a background thread, so Rhino stays responsive.
 
 'quality' 1 (default) is made for scanning models: the camera's
@@ -40,13 +43,21 @@ INPUTS (all Item Access)
   edges     bool   remove stray points at edges (default True)
   smooth    int    0 off (default), 1 = 3x3 median of the depth
   mode      str    depth work mode by name (optional)
+  record    bool   Button: record 'count' clouds, one every
+                   'interval' seconds
+  interval  float  seconds between recorded clouds (default 1)
+  count     int    number of clouds to record (default 10)
 
 OUTPUTS
   cloud     Rhino point cloud (with colors)
+  steps     recorded clouds, in order
+  times     time of every recorded cloud in seconds
+  film      the recording for Export Video
   info      status text
 -----------------------------------------------------------------
 """
 
+import math
 import time
 import ctypes
 import threading
@@ -147,10 +158,33 @@ DESCRIPTIONS = {
         "Depth work mode of the camera by name (optional).\n"
         "Empty = the high resolution mode if the camera\n"
         "has one. 'info' lists the modes."),
-    "cloud": "Point cloud in model units, with RGB colors.",
+    "record": (
+        "Connect a Button. Records 'count' clouds, one\n"
+        "every 'interval' seconds, while the camera runs.\n"
+        "Pressing again starts a new recording."
+    ),
+    "interval": (
+        "Seconds between two recorded clouds (default 1).\n"
+        "0 = every frame the camera delivers."
+    ),
+    "count": "Number of clouds to record (default 10).",
+    "cloud": (
+        "Point cloud at real size (1:1) in model units,\n"
+        "with RGB colors."
+    ),
+    "steps": (
+        "The recorded clouds, in order. For Space-Time Stack\n"
+        "'states' (with 'times')."
+    ),
+    "times": "Time of every recorded cloud in seconds.",
+    "film": (
+        "The recording as a film for Export Video\n"
+        "'films': every cloud in its colours, one after\n"
+        "the other."
+    ),
     "info": (
-        "Status: device, resolution, point count\n"
-        "and timing."
+        "Status: device, resolution, depth step, scale\n"
+        "check, point count, recording and timing."
     ),
 }
 
@@ -481,6 +515,37 @@ def read_points(pcf, pc_frame):
         return raw.astype(np.float32)
 
 
+def depth_unit_fix(st, depth_frame, z):
+    """Factor that brings the SDK's point coordinates to mm.
+    The raw depth image is exact (value x depth scale = mm); the
+    points the SDK computes from it are compared with it, so a
+    camera set to 0.1 mm steps cannot give a 10x cloud."""
+    keep = st.get("unit_fix", 1.0)
+    try:
+        w, h = depth_frame.get_width(), depth_frame.get_height()
+        raw = np.frombuffer(depth_frame.get_data(), dtype=np.uint16)
+        if raw.size != w * h:
+            return keep
+        unit = float(depth_frame.get_depth_scale())
+        st["depth_unit"] = unit
+        dmm = raw[::7].astype(np.float64) * unit
+        dmm = dmm[dmm > 0]
+        zz = np.asarray(z[::7], np.float64)
+        zz = zz[zz > 0]
+        if dmm.size < 200 or zz.size < 200:
+            return keep
+        r = float(np.median(dmm) / np.median(zz))
+    except Exception:
+        return keep
+    # known depth steps give known factors: snap to the nearest
+    cands = [1.0, 10.0, 0.1, 20.0, 0.05, 5.0, 0.2, 2.5, 0.4,
+             2.0, 0.5, 1.25, 0.8]
+    best = min(cands, key=lambda c: abs(math.log(r / c)))
+    f = best if abs(math.log(r / best)) < 0.1 else r
+    st["unit_fix"] = f
+    return f
+
+
 def frames_to_numpy(st, frames):
     """Frameset -> (Nx3 float64 points, Nx3 uint8 colors/None)."""
     s = st["settings"]
@@ -503,6 +568,10 @@ def frames_to_numpy(st, frames):
 
     cols = 6 if s["rgb"] else 3
     data = read_points(pcf, pc_frame).reshape(-1, cols)
+    fix = depth_unit_fix(st, depth_frame, data[:, 2])
+    if fix != 1.0:
+        data = data.copy()
+        data[:, :3] *= fix
 
     # decimation: use the image grid if the cloud is organized
     step = s["step"]
@@ -809,7 +878,9 @@ def grab_loop(st):
             continue
         if frames is None:
             continue
-        if not (st["live"] or st["request"]):
+        rec = st.get("rec")
+        recording = rec is not None and rec["on"]
+        if not (st["live"] or st["request"] or recording):
             continue  # keep auto-exposure warm, skip work
         if st.get("settings") is None:
             continue
@@ -825,6 +896,8 @@ def grab_loop(st):
                 result = frames_to_numpy(st, frames)
             if result is None:
                 continue
+            if recording:
+                record_step(rec, result)
             with st["lock"]:
                 st["data"] = result
                 st["frame_no"] += 1
@@ -833,6 +906,61 @@ def grab_loop(st):
                 st["error"] = None
         except Exception as e:
             st["error"] = str(e)
+
+
+def record_step(rec, result):
+    """Keep one cloud of a recording (background thread)."""
+    now = time.time()
+    if now < rec["next"]:
+        return
+    pts, cols = result
+    rec["steps"].append((now - rec["t0"], pts.astype(np.float32),
+                         None if cols is None else cols.copy()))
+    rec["next"] = max(rec["next"] + rec["interval"], now) \
+        if rec["interval"] > 0 else now
+    if len(rec["steps"]) >= rec["count"]:
+        rec["on"] = False
+
+
+FILM_PREFIX = "MURMELI film"
+FILM_MAX = 400000      # points per cloud in the film
+
+
+def publish_film(rec):
+    """The recording as a film for Export Video -> token."""
+    xyz, rgb, times = [], [], []
+    for t, p, c in rec["steps"]:
+        k = max(1, int(math.ceil(p.shape[0] / float(FILM_MAX))))
+        xyz.append(p[::k])
+        rgb.append(None if c is None else c[::k])
+        times.append(t)
+    t1 = float(times[-1]) if times else 0.0
+    film = {"name": "Astra 2", "unit": "s", "t0": 0.0, "t1": t1,
+            "layers": [{"type": "clouds", "xyz": xyz, "rgb": rgb,
+                        "times": np.array(times, float),
+                        "size": 0.0}]}
+    key = "murmeli_film_" + str(COMP.InstanceGuid) + "_Astra_2"
+    sc.sticky[key] = film
+    return "{} | {} | {:g}-{:g} {} | {} layer(s) | {}".format(
+        FILM_PREFIX, "Astra 2", 0.0, t1, "s", 1, key)
+
+
+def scale_text(st):
+    unit = st.get("depth_unit") or st.get("unit")
+    fix = st.get("unit_fix", 1.0)
+    t = "1:1 ({})".format(unit_name())
+    if unit:
+        t += ", depth step {:g} mm".format(unit)
+    if fix != 1.0:
+        t += ", SDK points x{:g} corrected".format(fix)
+    return t
+
+
+def unit_name():
+    try:
+        return str(Rhino.RhinoDoc.ActiveDoc.ModelUnitSystem)
+    except Exception:
+        return "model units"
 
 
 def start(full_res, quality=1, want_mode=""):
@@ -1011,6 +1139,7 @@ def make_info(st, cloud, live, step):
     lines = [
         "device:  {}".format(st["device"]),
         "depth:   {}".format(st["depth_res"]),
+        "scale:   {}".format(scale_text(st)),
         "color:   {} {}".format(st["color_res"],
                                 st.get("cformat", "")),
         "mode:    {}".format(mode),
@@ -1062,6 +1191,11 @@ orient = get_opt("orientation", 1, int)
 if orient not in VIEWS:
     warn("orientation: 1 to 6. Using 1 (down).")
     orient = 1
+record = bool(get_opt("record", False, bool))
+interval = max(0.0, get_opt("interval", 1.0, float))
+count = max(1, get_opt("count", 10, int))
+REC_KEY = KEY + "_rec"
+rec = sc.sticky.get(REC_KEY)
 pos = globals().get("position", None)
 pos = (pos.X, pos.Y, pos.Z) if isinstance(pos, rg.Point3d) else \
     (0.0, 0.0, 0.0)
@@ -1069,6 +1203,9 @@ pos = (pos.X, pos.Y, pos.Z) if isinstance(pos, rg.Point3d) else \
 cloud = None
 cloud_out = None
 info = ""
+steps = None
+times = None
+film = None
 
 st = sc.sticky.get(KEY)
 
@@ -1076,10 +1213,14 @@ if not run:
     if st is not None:
         stop(st)
         sc.sticky.pop(KEY, None)
+    if rec is not None and rec["on"]:
+        rec["on"] = False      # keep what was recorded so far
     info = "Camera off. Set 'run' to True to connect."
 else:
     try:
         st = open_or_reuse(st, full_res, quality, want_mode)
+        if rec is not None:
+            st["rec"] = rec
 
         # settings for the background thread
         scale = model_scale()
@@ -1096,8 +1237,18 @@ else:
         }
         st["live"] = live
 
+        if record and not st.get("prev_record"):
+            rec = {"on": True, "t0": time.time(),
+                   "next": time.time(), "interval": interval,
+                   "count": count, "steps": [], "out": None}
+            sc.sticky[REC_KEY] = rec
+            st["rec"] = rec
+        st["prev_record"] = record
+
         if live:
             schedule_refresh(rate)
+        elif rec is not None and rec["on"]:
+            schedule_refresh(max(rate, 250))
         elif capture and not st["prev_capture"]:
             take_snapshot(st)
         st["prev_capture"] = capture
@@ -1121,6 +1272,9 @@ else:
             warn("Camera: {}".format(st["error"]))
 
         info = make_info(st, cloud, live, step)
+        if rec is not None and rec["on"]:
+            info += "\nrecording: {} / {}, every {:g} s".format(
+                len(rec["steps"]), rec["count"], rec["interval"])
         if live and st.get("conv_ms", 0) > rate:
             warn("Conversion is slower than the refresh rate. "
                  "Increase 'step', turn off 'rgb' or "
@@ -1139,6 +1293,17 @@ else:
         if st is not None:
             stop(st)
         sc.sticky.pop(KEY, None)
+
+# recording: outputs once it is complete (kept after 'run' off)
+if rec is not None and not rec["on"] and rec["steps"]:
+    if rec["out"] is None:
+        cl = [gh.Kernel.Types.GH_PointCloud(to_cloud(
+            p.astype(np.float64), c)) for _, p, c in rec["steps"]]
+        rec["out"] = (cl, [round(t, 3) for t, _, _ in
+                           rec["steps"]], publish_film(rec))
+    steps, times, film = rec["out"]
+    info += "\nrecorded: {} clouds over {:.1f} s".format(
+        len(steps), times[-1] if times else 0.0)
 
 # the output "cloud" gets the wrapped cloud
 cloud = cloud_out

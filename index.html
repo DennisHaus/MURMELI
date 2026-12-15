@@ -132,7 +132,7 @@
           </p>
           <img class="hero-toolbar" src="./assets/figures/murmeli-1.0-toolbar-2rows.png"
                  alt="The MURMELI 1.0 toolbar in Grasshopper with the panels 0 Installer, 1 Import, 2 Tools, 3a Spatial Analysis, 3b Temporal Analysis, 4a Spatial Design, 4b Temporal Design and 5 Export"
-                 width="1284" height="468" />
+                 width="1260" height="408" />
           <div class="hero-actions">
               <a class="button button-primary" data-repo-file="installer" download>Download installer 1.0 beta</a>
               <a class="button" href="#beta">See all components</a>
@@ -208,8 +208,9 @@
           <header class="block-head">
             <h2>Murmeli 1.0 beta</h2>
             <p class="block-intro">
-              Version 1.0 rebuilds Murmeli as 68 Python 3 components for Rhino 8,
-              in six tabs: Installer, Import, Tools, Analysis, Design and Export.
+              Version 1.0 rebuilds Murmeli as 78 Python 3 components for Rhino 8,
+              in eight tabs: Installer, Import, Tools, Spatial and Temporal
+              Analysis, Spatial and Temporal Design, and Export.
               It downloads swisstopo data for an area you draw, prepares
               print-ready tiles and moulds, analyses water, soil and change over
               time, edits the terrain directly as point cloud or mesh, and exports
@@ -230,6 +231,9 @@
             <div class="download-list">
               <a class="download-item" data-repo-file="documentation" target="_blank" rel="noopener">
                 <strong>Documentation 1.0 beta</strong><span>PDF, 12 pages</span>
+              </a>
+              <a class="download-item" data-repo-file="panel" download>
+                <strong>Panel 1.0 beta</strong><span>MURMELI_1.0_beta_Panel.yak, the tools in Rhino without Grasshopper</span>
               </a>
               <a class="download-item" data-href="betaFolder" target="_blank" rel="noopener">
                 <strong>All 1.0 files</strong><span>User objects, icons, source code</span>
@@ -254,6 +258,38 @@
                 Nothing is deleted. “icons” picks the ribbon icons: 0 is black
                 on Windows and follows light or dark mode on macOS, 1 black,
                 2 white.
+              </p>
+            </div>
+          </div>
+
+          <div class="install">
+            <div class="install-col">
+              <h3>Without Grasshopper: the panel</h3>
+              <ol class="steps">
+                <li>Download the panel package and drag it onto the Rhino window.</li>
+                <li>Restart Rhino.</li>
+                <li>Type Murmeli. The panel docks at the side with 76 tools; MurmeliWindow opens it as a window.</li>
+              </ol>
+              <p class="prose">
+                If Rhino does not take the .yak, unpack
+                <a data-repo-file="panelZip" download>MURMELI_1.0_beta_Panel.zip</a>
+                into a folder that stays, drag MURMELIPanel.rhp onto Rhino
+                and keep the python folder next to it. Remove the panel in
+                the Package Manager.
+              </p>
+            </div>
+            <div class="install-col">
+              <h3>Installer, panel or both</h3>
+              <p class="prose">
+                The installer puts the components into Grasshopper. The panel
+                is a Rhino plug-in with its own copy of the same components:
+                every tool gets a form with its inputs, Pick buttons for
+                curves, points and terrain, and a Run button. Results land on
+                layers such as MURMELI::Flood::water, and the output of one
+                tool can be used as input of the next. Each works without the
+                other; install one or both. The Python packages are installed
+                once and used by both. The Astra 2 camera components exist in
+                Grasshopper only.
               </p>
             </div>
           </div>
@@ -518,8 +554,9 @@
             <h2>Download &amp; install</h2>
             <p class="block-intro">
               All files come straight from the GitHub repository. The installer is
-              the quickest way in; single components are listed above, each with its
-              own download. The current version, 1.0 beta, runs in Rhino 8 and
+              the quickest way into Grasshopper; single components are listed above,
+              each with its own download. The panel package runs the same tools in
+              Rhino without Grasshopper. The current version, 1.0 beta, runs in Rhino 8 and
               installs the Python packages it needs on the first run. For Rhino 7,
               use version 0.8.
             </p>
@@ -534,6 +571,9 @@
             <div class="download-list">
               <a class="download-item" data-repo-file="documentation" target="_blank" rel="noopener">
                 <strong>Documentation 1.0 beta</strong><span>PDF, 12 pages</span>
+              </a>
+              <a class="download-item" data-repo-file="panel" download>
+                <strong>Panel 1.0 beta</strong><span>MURMELI_1.0_beta_Panel.yak, the tools in Rhino without Grasshopper</span>
               </a>
               <a class="download-item" data-href="betaFolder" target="_blank" rel="noopener">
                 <strong>All 1.0 files</strong><span>User objects, icons, source code</span>
@@ -584,6 +624,38 @@
                 Components Folder and the .ghuser files from UserObjects into the
                 User Object Folder. Reading .laz files needs Rhino 8 and the lasrz,
                 laszip and laspy packages.
+              </p>
+            </div>
+          </div>
+
+          <div class="install">
+            <div class="install-col">
+              <h3>Panel 1.0 beta, Rhino 8</h3>
+              <ol class="steps">
+                <li>Download the panel package and drag it onto the Rhino window.</li>
+                <li>Restart Rhino.</li>
+                <li>Type Murmeli. The panel docks at the side with 76 tools; MurmeliWindow opens it as a window.</li>
+              </ol>
+              <p class="prose">
+                If Rhino does not take the .yak, unpack
+                <a data-repo-file="panelZip" download>MURMELI_1.0_beta_Panel.zip</a>
+                into a folder that stays, drag MURMELIPanel.rhp onto Rhino
+                and keep the python folder next to it. Remove the panel in
+                the Package Manager.
+              </p>
+            </div>
+            <div class="install-col">
+              <h3>Installer, panel or both</h3>
+              <p class="prose">
+                The installer puts the components into Grasshopper. The panel
+                is a Rhino plug-in with its own copy of the same components:
+                every tool gets a form with its inputs, Pick buttons for
+                curves, points and terrain, and a Run button. Results land on
+                layers such as MURMELI::Flood::water, and the output of one
+                tool can be used as input of the next. Each works without the
+                other; install one or both. The Python packages are installed
+                once and used by both. The Astra 2 camera components exist in
+                Grasshopper only.
               </p>
             </div>
           </div>
