@@ -588,7 +588,7 @@ def build_plugin(rc, version):
 
 
 PACKAGE_NAME = "murmelipanel"
-YAK_VERSION = "1.0.0-beta.3"
+YAK_VERSION = "1.0.0-beta.4"
 MANIFEST = """name: murmelipanel
 version: {version}
 authors:

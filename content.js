@@ -234,7 +234,7 @@ window.MURMELI = {
       text: "Converts a terrain (mesh, Brep, point cloud) into Docofossor's distance field list (df), to keep modelling in Docofossor." },
     { num: "07", tab: 2, section: "Position", name: "Scan Alignment",
       icon: "07_scan_alignment.png", file: "v1.0-beta/UserObjects/MURMELI 07 Scan Alignment.ghuser",
-      text: "Brings a scan of a physical model (e.g. from the Astra 2) back onto the digital terrain: scales it from model scale to real size, then aligns it, with picked point pairs and/or automatically (ICP)." },
+      text: "Brings a scan of a physical model (e.g. from the Astra 2) back onto the digital terrain, or one scan onto another (e.g. Astra 2 onto Azure Kinect): scales it, by a given factor or by the best fit, then aligns it, with picked point pairs and/or automatically (ICP)." },
     { num: "20", tab: 2, section: "Position", name: "Shift to Zero",
       icon: "20_shift_to_zero.png", file: "v1.0-beta/UserObjects/MURMELI 20 Shift to Zero.ghuser",
       text: "Moves geometry so that its centre lies at 0/0/0, and returns the vector used, so other geometry can be moved the same way." },

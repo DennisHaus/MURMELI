@@ -21,6 +21,18 @@ def kabsch(P, Q, with_scale=False):
     return R, t, s
 
 
+def scale_of(M):
+    """Uniform scale contained in a 4x4 similarity."""
+    return float(abs(np.linalg.det(M[:3, :3])) ** (1.0 / 3.0))
+
+
+def size_of(P):
+    """Size of a cloud that does not change with rotation: root
+    mean square distance from its centre."""
+    c = P.mean(0)
+    return float(np.sqrt(((P - c) ** 2).sum(1).mean()))
+
+
 def to_matrix(R, t, s=1.0):
     M = np.eye(4)
     M[:3, :3] = s * R
@@ -44,10 +56,13 @@ def normals_of(tgt, tree, k=12):
 
 
 def icp_refine(src, tree, tgt, M, iters=40, max_d=0.0, trim=0.8,
-        nrm=None):
-    """Trimmed point-to-plane ICP (rigid). -> M, rms, used."""
+        nrm=None, free_scale=False, lo=0.5, hi=2.0):
+    """Trimmed point-to-plane ICP, rigid or with a free uniform
+    scale about the centre of the scan (within lo..hi of the
+    start). -> M, rms, used."""
     if nrm is None:
         nrm = normals_of(tgt, tree)
+    s0 = scale_of(M)
     rms = float("inf")
     used = 0
     for _ in range(iters):
@@ -55,19 +70,31 @@ def icp_refine(src, tree, tgt, M, iters=40, max_d=0.0, trim=0.8,
         d, k = tree.query(P)
         keep = np.isfinite(d)
         if max_d > 0:
-            keep &= d <= max_d
+            keep &= d <= max_d * scale_of(M) / s0
         if keep.sum() < 10:
             break
         keep &= d <= np.quantile(d[keep], trim)
         p, q, n = P[keep], tgt[k[keep]], nrm[k[keep]]
-        A = np.column_stack([np.cross(p, n), n])
+        cols = [np.cross(p, n), n]
+        if free_scale:
+            c = p.mean(0)
+            cols.append(((p - c) * n).sum(1)[:, None])
+        A = np.column_stack(cols)
         b = ((q - p) * n).sum(1)
         x, *_ = np.linalg.lstsq(A, b, rcond=None)
         rx, ry, rz = x[:3]
         Rm = np.array([[1, -rz, ry], [rz, 1, -rx], [-ry, rx, 1]])
         U, _, Vt = np.linalg.svd(Rm)
         Rm = U @ Vt
-        M = to_matrix(Rm, x[3:]) @ M
+        step = to_matrix(Rm, x[3:6])
+        if free_scale:
+            sg = 1.0 + float(np.clip(x[6], -0.2, 0.2))
+            tot = scale_of(M) * sg
+            tot = min(max(tot, lo * s0), hi * s0)
+            sg = tot / scale_of(M)
+            Sc = to_matrix(np.eye(3), c - sg * c, sg)
+            step = Sc @ step
+        M = step @ M
         new = float(np.sqrt((((q - p) * n).sum(1) ** 2).mean()))
         used = int(keep.sum())
         if abs(rms - new) < 1e-7 * max(1.0, new):
