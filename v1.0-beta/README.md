@@ -75,7 +75,7 @@ MURMELI_1.0_beta_Installer.ghuser    installs everything in one step
 MURMELI_1.0_beta_Panel.yak           the tools as a Rhino panel,
                                      without Grasshopper
 MURMELI_1.0_beta_Panel.zip           the same, to unpack by hand
-MURMELI_1.0_beta_Documentation.pdf   all components, A4, 11 pages
+MURMELI_1.0_beta_Documentation.pdf   all components, A4, 12 pages
 MURMELI_1.0_overview.png             all icons by tab
 icons/              one icon per component (svg, png 24 and 48,
                     black and white)
