@@ -554,50 +554,104 @@ def load_cloud(name):
 
 # ================================================== ground filter
 
-def ground_filter(xyz, cell=1.0, window=20.0, slope=0.15, dh=0.3,
-                  dh_max=3.0):
-    """Morphological ground filter (after Zhang et al. 2003).
+def _fill_holes(z, mask):
+    """Fill cells where mask is False from the nearest kept cell,
+    then relax them towards their neighbours (kept cells fixed)."""
+    if mask.all():
+        return z
+    idx = ndimage.distance_transform_edt(
+        ~mask, return_distances=False, return_indices=True)
+    f = z[idx[0], idx[1]]
+    hole = ~mask
+    for _ in range(40):
+        f = np.where(hole, ndimage.uniform_filter(f, 3), f)
+    return f
 
-    Lowest point per cell, opened with growing windows; cells
-    that stick out more than the slope allows are not ground.
-    -> boolean mask of ground points."""
+
+def ground_filter(xyz, cell=0.0, window=20.0, slope=0.15, dh=0.3,
+                  scalar=1.25, info=None):
+    """Ground filter after SMRF (Pingel et al. 2013), with a slope
+    threshold that follows the terrain.
+
+    1 low outliers (points far below their neighbours) are noise
+    2 the minimum surface is opened with growing windows; cells
+      that rise above it more than the slope allows at that
+      window size are objects
+    3 a ground surface (DTM) from the other cells, holes filled
+    4 a point is ground within 'dh' of the DTM, more on slopes.
+    Where a coarse minimum surface is steep, steeper slopes are
+    allowed, so hillsides and knolls stay ground.
+    cell <= 0: about four points per cell.
+    -> boolean mask of ground points; 'info' gets cell, noise
+    mask, dtm raster, x0, y0 and the height above the DTM."""
+    n = xyz.shape[0]
     x0, y0 = xyz[:, 0].min(), xyz[:, 1].min()
+    dx, dy = xyz[:, 0].max() - x0, xyz[:, 1].max() - y0
+    ext = max(dx, dy, 1e-9)
+    if cell <= 0:
+        cell = np.sqrt(max(dx * dy, 1e-12) / n) * 2.0
+    cell = max(cell, ext / 4000.0)
     ix = ((xyz[:, 0] - x0) / cell).astype(np.int64)
     iy = ((xyz[:, 1] - y0) / cell).astype(np.int64)
-    nx, ny = ix.max() + 1, iy.max() + 1
+    nx, ny = int(ix.max()) + 1, int(iy.max()) + 1
     k = iy * nx + ix
-    zmin = np.full(nx * ny, np.inf)
-    np.minimum.at(zmin, k, xyz[:, 2])
-    z = zmin.reshape(ny, nx)
-    empty = ~np.isfinite(z)
-    if empty.all():
-        return np.ones(xyz.shape[0], dtype=bool)
-    if empty.any():
-        idx = ndimage.distance_transform_edt(
-            empty, return_distances=False, return_indices=True)
-        z = z[idx[0], idx[1]]
-    ground = ~empty
-    surf = z.copy()
-    w_prev, w = 0, 1
-    while (2 * w + 1) * cell <= window * 1.5:
-        opened = ndimage.grey_opening(surf, size=(2 * w + 1,
-                                                  2 * w + 1))
-        thr = min(dh_max, slope * (w - w_prev) * cell * 2 + dh)
-        ground &= (surf - opened) <= thr
-        surf = opened
-        w_prev, w = w, w * 2
-    gz = np.where(ground, z, np.nan)
-    if np.isnan(gz).any() and ground.any():
-        idx = ndimage.distance_transform_edt(
-            np.isnan(gz), return_distances=False,
-            return_indices=True)
-        gz = gz[idx[0], idx[1]]
-        gz = ndimage.uniform_filter(gz, size=3)
-    # bilinear ground height at every point
-    r = (xyz[:, 1] - y0) / cell - 0.5
-    c = (xyz[:, 0] - x0) / cell - 0.5
-    zg = ndimage.map_coordinates(gz, [r, c], order=1, mode="nearest")
-    return (xyz[:, 2] - zg) <= dh
+    z = xyz[:, 2]
+
+    def zmin_grid(sel):
+        g = np.full(nx * ny, np.inf)
+        np.minimum.at(g, k[sel], z[sel])
+        g = g.reshape(ny, nx)
+        ok_ = np.isfinite(g)
+        return np.where(ok_, g, 0.0), ok_
+
+    zm, ok = zmin_grid(np.ones(n, bool))
+    if not ok.any():
+        return np.ones(n, bool)
+    # 1 low outliers
+    zf = _fill_holes(zm, ok)
+    med = ndimage.median_filter(zf, size=5)
+    low_thr = max(4.0 * dh, 4.0 * slope * cell)
+    noise = z < med.ravel()[k] - low_thr
+    zm, ok = zmin_grid(~noise)
+    zf = _fill_holes(zm, ok)
+    # slope threshold from a coarse minimum surface
+    wc = int(min(max(3, round(window / cell)), max(nx, ny)))
+    coarse = ndimage.grey_opening(zf, size=(wc, wc))
+    coarse = ndimage.uniform_filter(coarse, wc)
+    gy, gx = np.gradient(coarse, cell)
+    sl = ndimage.maximum_filter(
+        np.maximum(slope, 1.1 * np.hypot(gx, gy)), wc)
+    # 2 progressive opening
+    obj = ~ok
+    surf = zf
+    rmax = int(min(max(1, np.ceil(window / cell / 2.0)),
+                   max(nx, ny) // 2 + 1))
+    radii = sorted(set(np.round(np.geomspace(
+        1, rmax, min(rmax, 14))).astype(int).tolist()))
+    for r in radii:
+        op = ndimage.grey_opening(surf, size=(2 * r + 1, 2 * r + 1))
+        obj |= (surf - op) > (sl * r * cell + dh)
+        surf = op
+    # 3 ground surface
+    keep = ok & ~obj
+    if not keep.any():
+        keep = ok
+    dtm = _fill_holes(np.where(keep, zf, 0.0), keep)
+    # 4 points
+    rr = (xyz[:, 1] - y0) / cell - 0.5
+    cc = (xyz[:, 0] - x0) / cell - 0.5
+    zg = ndimage.map_coordinates(dtm, [rr, cc], order=1,
+                                 mode="nearest")
+    gy, gx = np.gradient(dtm, cell)
+    spt = ndimage.map_coordinates(np.hypot(gx, gy), [rr, cc],
+                                  order=1, mode="nearest")
+    d = z - zg
+    thr = dh + scalar * spt * cell
+    ground = (d <= thr) & (d >= -2.0 * thr) & ~noise
+    if info is not None:
+        info.update(cell=cell, noise=noise, dtm=dtm, ok=ok, x0=x0,
+                    y0=y0, height=d)
+    return ground
 
 
 # ===================================================== geometry

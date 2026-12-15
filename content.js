@@ -204,7 +204,7 @@ window.MURMELI = {
       text: "Reduces a point cloud to a share or a number of points, at random (repeatable with 'seed') or evenly by a grid." },
     { num: "10", tab: 2, section: "Colour, points", name: "Ground Filter",
       icon: "10_ground_filter.png", file: "v1.0-beta/UserObjects/MURMELI 10 Ground Filter.ghuser",
-      text: "Separates the ground from vegetation, buildings and other objects in point clouds that have no classes (scans, older or foreign data)." },
+      text: "Separates the ground from vegetation, buildings and other objects in point clouds without classes (scans, drone or older data), after the Simple Morphological Filter (SMRF). The slope limit follows the terrain, so steep hillsides stay ground; points far below their neighbours are set apart as noise. Also gives the ground surface as a mesh, filled below buildings and trees." },
     { num: "11", tab: 2, section: "Colour, points", name: "Point Cloud Clipper",
       icon: "11_point_clipper.png", file: "v1.0-beta/UserObjects/MURMELI 11 Point Cloud Clipper.ghuser",
       text: "Splits a point cloud into the points inside and outside a clipping geometry: inside or outside a closed mesh, Brep, box or SubD; inside or outside closed curves in plan; below or above an open mesh or surface." },
