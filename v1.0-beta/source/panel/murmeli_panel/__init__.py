@@ -189,7 +189,23 @@ def attach(panels):
             n += 1
         except Exception as e:
             say("MURMELI: panel not filled: {}".format(e))
+            _show_error(p, e)
     return n
+
+
+def _show_error(panel, e):
+    """The error in the panel itself, so it does not stay on
+    'loading'."""
+    try:
+        import traceback
+        box = ef.TextArea()
+        box.ReadOnly = True
+        box.Wrap = True
+        box.Text = ("MURMELI could not build the panel:\n\n"
+                    + traceback.format_exc())
+        panel.Content = box
+    except Exception:
+        pass
 
 
 def tools():

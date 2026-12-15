@@ -66,8 +66,17 @@ def label(text, tip="", bold=False):
     lab.ToolTip = tip
     lab.VerticalAlignment = ef.VerticalAlignment.Center
     if bold:
-        lab.Font = ed.SystemFonts.Bold()
+        try:
+            lab.Font = ed.SystemFonts.Bold()
+        except Exception:
+            pass
     return lab
+
+
+def field(lab, control, width=78):
+    """Label column of fixed width, control filling the rest."""
+    lab.Width = width
+    return hstack([(lab, False), (control, True)], 6)
 
 
 def button(text, tip, handler):
@@ -448,9 +457,7 @@ class ToolView(object):
         exp.Header = head
         exp.Expanded = False
 
-        form = ef.DynamicLayout()
-        form.DefaultSpacing = ed.Size(6, 4)
-        form.Padding = ed.Padding(4, 6, 0, 10)
+        rows = []
         actions = []
         for d in sp["inputs"]:
             if d["kind"] == "button":
@@ -460,9 +467,9 @@ class ToolView(object):
                            self.values.setdefault(d["name"], {}),
                            self.view)
             self.rows.append(row)
-            lab = label(d["name"], d["tip"])
             row.control.ToolTip = d["tip"]
-            form.AddRow(lab, row.control)
+            rows.append(field(label(d["name"], d["tip"]),
+                              row.control))
 
         btns = [(button("Run", "run '{}'".format(sp["name"]),
                         self.on_run), True)]
@@ -470,7 +477,7 @@ class ToolView(object):
             btns.append((button(d["label"], d["tip"],
                                 self.make_action(d["name"])),
                          False))
-        form.AddRow(None, hstack(btns))
+        rows.append(hstack(btns))
 
         st = RUNNER.settings[self.tool_id]
         rep = ef.CheckBox()
@@ -479,12 +486,11 @@ class ToolView(object):
         rep.CheckedChanged += lambda s, e: st.__setitem__(
             "replace", bool(rep.Checked))
         self.rep = rep
-        form.AddRow(None, rep)
+        rows.append(rep)
 
         outs = [d for d in sp["outputs"] if d["name"] != "info"]
         if outs:
-            grid = ef.DynamicLayout()
-            grid.DefaultSpacing = ed.Size(8, 2)
+            lines = []
             cells = []
             for d in outs:
                 cb = ef.CheckBox()
@@ -494,12 +500,12 @@ class ToolView(object):
                 cb.CheckedChanged += self.make_bake(d["name"], cb)
                 cells.append(cb)
             for i in range(0, len(cells), 3):
-                part = cells[i:i + 3]
-                part += [None] * (3 - len(part))
-                grid.AddRow(*part)
-            form.AddRow(label("add", "outputs added to the model "
-                              "on the layers MURMELI::{}::<output>"
-                              .format(sp["name"])), grid)
+                lines.append(hstack([(c, False)
+                                     for c in cells[i:i + 3]], 10))
+            rows.append(field(label(
+                "add", "outputs added to the model on the layers "
+                "MURMELI::{}::<output>".format(sp["name"])),
+                vstack(lines, 2)))
 
         info = ef.TextArea()
         info.ReadOnly = True
@@ -507,7 +513,9 @@ class ToolView(object):
         info.Height = 96
         info.Text = st.get("info", "")
         self.info = info
-        form.AddRow(None, info)
+        rows.append(info)
+        form = vstack(rows, 4)
+        form.Padding = ed.Padding(4, 6, 0, 10)
         exp.Content = form
         self.exp = exp
         return exp
@@ -580,7 +588,12 @@ class PanelView(object):
             parts.append(exp)
         root = vstack(parts, 8, 8)
         sc = ef.Scrollable()
-        sc.Border = getattr(ef.BorderType, "None")
+        try:
+            # 'None' is a Python keyword: by name, through .NET
+            sc.Border = System.Enum.Parse(
+                clr.GetClrType(ef.BorderType), "None")
+        except Exception:
+            pass
         sc.ExpandContentWidth = True
         sc.ExpandContentHeight = False
         sc.Content = root
