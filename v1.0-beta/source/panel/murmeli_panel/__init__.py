@@ -2,13 +2,13 @@
 Grasshopper.
 
     import murmeli_panel
-    murmeli_panel.show()          # docked panel, else a window
     murmeli_panel.show(False)     # floating window
+    murmeli_panel.attach(panels)  # fill the plug-in's panels
 
-The panel is registered with Rhino the first time it is shown.
-Rhino creates its content from a Python class derived from
-Eto.Forms.Panel. If Rhino refuses the class, the same content
-opens in a floating window instead.
+The MURMELIPanel plug-in (source/panel/plugin) registers the
+docked panel and calls attach(). show(True) is for the Script
+Editor project: it registers a Python class derived from
+Eto.Forms.Panel and opens a window if Rhino refuses it.
 """
 
 import base64
@@ -176,9 +176,41 @@ def show(dock=True):
     return "window"
 
 
+def attach(panels):
+    """Fills the panels the MURMELIPanel plug-in made (Eto
+    panels with a 'loading' label) with the MURMELI forms."""
+    n = 0
+    for p in list(panels or []):
+        try:
+            if str(p.Tag) == "murmeli":
+                continue
+            p.Content = _new_view(p)
+            p.Tag = "murmeli"
+            n += 1
+        except Exception as e:
+            say("MURMELI: panel not filled: {}".format(e))
+            _show_error(p, e)
+    return n
+
+
+def _show_error(panel, e):
+    """The error in the panel itself, so it does not stay on
+    'loading'."""
+    try:
+        import traceback
+        box = ef.TextArea()
+        box.ReadOnly = True
+        box.Wrap = True
+        box.Text = ("MURMELI could not build the panel:\n\n"
+                    + traceback.format_exc())
+        panel.Content = box
+    except Exception:
+        pass
+
+
 def tools():
     """Tool numbers and names in this build."""
     return [(k, v["name"]) for k, v in sorted(data.TOOLS.items())]
 
 
-__all__ = ["show", "tools", "RUNNER"]
+__all__ = ["show", "attach", "tools", "RUNNER"]

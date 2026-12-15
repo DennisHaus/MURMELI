@@ -52,7 +52,11 @@ UserObjects_white/  the same with white icons (dark mode)
 source/             the code everything is built from: lib/
                     (shared modules), comp/ (one file per
                     component), assemble.py, userobjects/
-                    (builds the .ghuser files)
+                    (builds the .ghuser files), panel/
+                    (builds the Rhino panel)
+panel/              Rhino 8 panel: the tools without
+                    Grasshopper (command Murmeli), see
+                    panel/README.md
 ```
 
 ## Components
