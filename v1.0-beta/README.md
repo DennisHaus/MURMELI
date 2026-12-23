@@ -482,7 +482,7 @@ installer code is `source/comp/installer_main.py`.
 
 ## Source code archive
 
-[`MURMELI_1.0_beta_Source.pdf`](MURMELI_1.0_beta_Source.pdf): the source code of all components on 92 A3 pages (6 pt, two columns), every file once, with a SHA-256 fingerprint of every built script. Made with `source/userobjects/source_pdf.py`.
+[`MURMELI_1.0_beta_Source.pdf`](MURMELI_1.0_beta_Source.pdf): the source code of all components on 100 A3 pages (6 pt, two columns), every file once, with a SHA-256 fingerprint of every built script. Made with `source/userobjects/source_pdf.py`.
 
 ## Examples
 
