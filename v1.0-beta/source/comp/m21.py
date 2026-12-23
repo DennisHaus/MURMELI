@@ -12,6 +12,13 @@ DESCRIPTIONS.update({
     "film": "For Export Video: the flow lines in motion.",
 })
 DESCRIPTIONS.update({
+    "rivers": (
+        "River curves (List Access, optional), e.g. 'rivers' of\n"
+        "River Network: the water follows them, through\n"
+        "culverts and bridges and across flat valley floors,\n"
+        "where the terrain alone leads it astray. The terrain\n"
+        "itself stays as it is. Drawn curves work too; one\n"
+        "that runs uphill is turned round."),
     "seeds": (
         "Start points of the flow lines (List Access).\n"
         "Empty = evenly spread start points."),
@@ -259,6 +266,7 @@ def main():
         "{} ponds deeper than min_depth {:.3g}".format(
             len(w["basins"]), w["min_depth"]),
         "raster {} x {}, cell {:.3f}".format(g.nx, g.ny, g.cell),
+    ] + river_note(w) + [
         "time: {:.1f} s".format(time.time() - T0),
     ])
     return out

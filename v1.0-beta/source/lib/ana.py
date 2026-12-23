@@ -32,6 +32,11 @@ class Grid(object):
 
     def sample(self, mesh):
         """Topmost mesh height at every cell (NaN = miss)."""
+        rh = globals().get("raster_heights")
+        if rh is not None:
+            V, T = mesh_tris(mesh)
+            return rh(V, T, self.xs[0], self.ys[0], self.cell,
+                      self.nx, self.ny)
         z = np.full((self.ny, self.nx), np.nan)
         mb = mesh.GetBoundingBox(True)
         top = max(self.top, mb.Max.Z + 1.0)

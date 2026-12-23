@@ -20,6 +20,8 @@ INPUTS
                     500 cells on the longer side)
   min_depth  float  depth of a pond (default: auto,
                     4 x terrain roughness, min. 1 cm)
+  rivers     List Access, Curve   rivers the water follows
+                    (optional)
   select     List Access   catchments to pick: points (click
                     into a catchment) or numbers (0 = first)
 OUTPUTS

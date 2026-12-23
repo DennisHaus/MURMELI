@@ -11,6 +11,13 @@ DESCRIPTIONS.update({
     "picked_area": "Area of the picked catchment(s) in m2.",
 })
 DESCRIPTIONS.update({
+    "rivers": (
+        "River curves (List Access, optional), e.g. 'rivers' of\n"
+        "River Network: the water follows them, through\n"
+        "culverts and bridges and across flat valley floors,\n"
+        "where the terrain alone leads it astray. The terrain\n"
+        "itself stays as it is. Drawn curves work too; one\n"
+        "that runs uphill is turned round."),
     "pts": (
         "Points (List Access): for each point the whole area\n"
         "whose water flows through it (its catchment). Set a\n"
@@ -166,7 +173,7 @@ def main():
         "areas: " + ", ".join("{:,.0f} m2".format(a)
                               for a in area),
         "raster {} x {}, cell {:.3f}".format(g.nx, g.ny, g.cell),
-    ])
+    ] + river_note(w))
     return out
 
 

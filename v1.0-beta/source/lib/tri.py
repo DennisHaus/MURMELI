@@ -41,87 +41,76 @@ class TriIndex(object):
               & (ij[:, 1] >= 0) & (ij[:, 1] < self.ny))
         return np.where(ok, ij[:, 1] * self.nx + ij[:, 0], -1)
 
+    def pairs(self, pts, chunk=2000000):
+        """Every point with every triangle over or under it.
+
+        Yields (point numbers, z of the triangle there), all
+        points at once instead of cell by cell."""
+        cell = self.cell_of(pts[:, :2])
+        idx = np.flatnonzero(cell >= 0)
+        if idx.size == 0:
+            return
+        idx = idx[np.argsort(cell[idx], kind="stable")]
+        k = cell[idx]
+        lo = np.searchsorted(self.keys, k, "left")
+        cnt = np.searchsorted(self.keys, k, "right") - lo
+        cum = np.cumsum(cnt)
+        s = 0
+        while s < idx.size:
+            base = cum[s - 1] if s else 0
+            e = int(np.searchsorted(cum, base + chunk, "right"))
+            e = max(e, s + 1)
+            c = cnt[s:e]
+            p = np.repeat(idx[s:e], c)
+            if p.size:
+                first = np.repeat(np.cumsum(c) - c, c)
+                t = self.tris[np.repeat(lo[s:e], c)
+                              + np.arange(p.size) - first]
+                hit, z = self._hits(pts[p], t)
+                yield p[hit], z[hit]
+            s = e
+
     def _hits(self, p, tri):
-        """Barycentric XY test; returns (hit mask, z at hit)."""
+        """Barycentric XY test, point i with triangle i."""
         a, b, c = self.a[tri], self.b[tri], self.c[tri]
         ar = self.area[tri]
-        x, y = p[:, None, 0], p[:, None, 1]
-        w0 = ((b[None, :, 0] - x) * (c[None, :, 1] - y)
-              - (c[None, :, 0] - x) * (b[None, :, 1] - y)) / ar
-        w1 = ((c[None, :, 0] - x) * (a[None, :, 1] - y)
-              - (a[None, :, 0] - x) * (c[None, :, 1] - y)) / ar
+        x, y = p[:, 0], p[:, 1]
+        w0 = ((b[:, 0] - x) * (c[:, 1] - y)
+              - (c[:, 0] - x) * (b[:, 1] - y)) / ar
+        w1 = ((c[:, 0] - x) * (a[:, 1] - y)
+              - (a[:, 0] - x) * (c[:, 1] - y)) / ar
         w2 = 1.0 - w0 - w1
         hit = (w0 >= 0) & (w1 >= 0) & (w2 >= 0)
-        z = (w0 * a[None, :, 2] + w1 * b[None, :, 2]
-             + w2 * c[None, :, 2])
-        return hit, z
-
-    def scan(self, pts, fn):
-        """Call fn(idx, hit, z) per grid cell for points inside."""
-        cell = self.cell_of(pts[:, :2])
-        valid = np.flatnonzero(cell >= 0)
-        if valid.size == 0:
-            return
-        order = valid[np.argsort(cell[valid], kind="stable")]
-        cs = cell[order]
-        bounds = np.flatnonzero(np.diff(cs)) + 1
-        starts = np.concatenate([[0], bounds])
-        ends = np.concatenate([bounds, [cs.size]])
-        for s, e in zip(starts.tolist(), ends.tolist()):
-            k = cs[s]
-            l = np.searchsorted(self.keys, k, "left")
-            r = np.searchsorted(self.keys, k, "right")
-            if r <= l:
-                continue
-            idx = order[s:e]
-            tri = self.tris[l:r]
-            for c0 in range(0, idx.size, 20000):
-                sub = idx[c0:c0 + 20000]
-                hit, z = self._hits(pts[sub], tri)
-                fn(sub, hit, z)
+        return hit, w0 * a[:, 2] + w1 * b[:, 2] + w2 * c[:, 2]
 
     def inside_solid(self, pts):
         """Parity of crossings of a vertical ray going up.
 
         The ray is moved by a tiny odd offset in plan, so points
         on a grid never hit a shared edge or vertex twice."""
-        res = np.zeros(pts.shape[0], dtype=bool)
         q = np.array(pts, dtype=float, copy=True)
         d = self.cs * 1e-5
         q[:, 0] += d * 0.6180339887
         q[:, 1] += d * 0.4142135624
-
-        def fn(idx, hit, z):
-            cnt = (hit & (z > q[idx, 2][:, None])).sum(1)
-            res[idx] = (cnt % 2) == 1
-        self.scan(q, fn)
-        return res
+        n = np.zeros(q.shape[0], dtype=np.int64)
+        for p, z in self.pairs(q):
+            n += np.bincount(p[z > q[p, 2]], minlength=n.size)
+        return n % 2 == 1
 
     def below_surface(self, pts):
         """1 = below the surface, 0 = above, -1 = not under it."""
-        res = np.full(pts.shape[0], -1, dtype=np.int8)
-
-        def fn(idx, hit, z):
-            has = hit.any(1)
-            zz = np.where(hit, z, np.nan)
-            with np.errstate(invalid="ignore"):
-                zmax = np.nanmax(np.where(has[:, None], zz, 0), 1)
-            below = pts[idx, 2] < zmax
-            res[idx] = np.where(has, below.astype(np.int8), -1)
-        self.scan(pts, fn)
-        return res
-
-
+        z = self.height_at(pts[:, :2])
+        with np.errstate(invalid="ignore"):
+            below = (pts[:, 2] < z).astype(np.int8)
+        return np.where(np.isnan(z), np.int8(-1), below)
 
     def height_at(self, xy):
         """Highest surface z above each xy point (NaN = none)."""
-        pts = np.column_stack([xy, np.zeros(xy.shape[0])])
-        res = np.full(xy.shape[0], np.nan)
-
-        def fn(idx, hit, z):
-            zz = np.where(hit, z, -np.inf).max(1)
-            res[idx] = np.where(np.isfinite(zz), zz, np.nan)
-        self.scan(pts, fn)
+        pts = np.asarray(xy, dtype=float)
+        res = np.full(pts.shape[0], -np.inf)
+        for p, z in self.pairs(pts):
+            np.maximum.at(res, p, z)
+        res[~np.isfinite(res)] = np.nan
         return res
 
 

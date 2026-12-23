@@ -451,6 +451,9 @@ def bake_all(groups, parent):
     return n
 
 
+RETRY_S = 20.0         # s before failed map data loads again
+
+
 def start_load(jkey, src, bb, want_dem, want_roof):
     """Background job: map tiles (swisstopo / OSM) and, if
     needed, the swissALTI3D and swissBUILDINGS3D files."""
@@ -476,7 +479,8 @@ def start_load(jkey, src, bb, want_dem, want_roof):
     def ticker():
         while job["state"] == "running":
             time.sleep(1.5)
-            poke()
+            if job["state"] == "running":
+                poke()
 
     def work():
         try:
@@ -531,7 +535,7 @@ def start_load(jkey, src, bb, want_dem, want_roof):
             job["feats"] = feats
         except Exception as e:
             job["error"] = str(e)
-        job["frac"] = 1.0
+        job["frac"], job["t"] = 1.0, time.time()
         job["state"] = "done"
         poke()
 
@@ -623,14 +627,14 @@ def main():
         cstep_ = get_opt("contour", 0.0, float)
         want_dem = cstep_ > 0 and mesh is None
         want_roof = get_opt("roof_plan", False, bool)
-        if job is None or job["state"] == "shown":
+        if job is None or (job["state"] == "done" and
+                           time.time() - job["t"] > RETRY_S):
             start_load(jkey, src, bb, want_dem, want_roof)
             job = sc.sticky.get(jkey)
         if job["state"] == "running":
             show_progress(job["frac"], job["step"], keep=True)
             out["info"] = "loading: {} ...".format(job["step"])
             return out
-        job["state"] = "shown"
         for m_ in job["warn"]:
             warn(m_)
         if job["error"]:

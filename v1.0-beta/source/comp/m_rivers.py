@@ -46,6 +46,17 @@ DESCRIPTIONS = {
     "inflow": (
         "Short lines across every river where it enters the\n"
         "area, largest first: for 'inflow' of Flood."),
+    "discharge": (
+        "Mean flow in m3/s of every river in 'inflow', same\n"
+        "order: for 'discharge' of Flood. Modelled natural flow\n"
+        "1981-2000 of the FOEN, about 17 % error, without power\n"
+        "plants. 0 = no value (catchment under 3 or over\n"
+        "500 km2). This is normal flow: a flood is many\n"
+        "times higher, so multiply it."),
+    "month": (
+        "Month for 'discharge', 1-12 (default 0 = mean of the\n"
+        "year). 6 shows the snowmelt in the Alps, 1 the low\n"
+        "water of winter."),
     "outflow": "Points where rivers leave the area.",
     "lakes": "Outlines of lakes and ponds.",
     "banks": "Outlines of rivers wide enough for an area.",
@@ -56,8 +67,13 @@ DESCRIPTIONS = {
         "is given). Nothing is moved by default."),
 }
 OUTPUT_NAMES = ["rivers", "names", "orders", "kinds", "lengths",
-                "sources", "confluences", "inflow", "outflow",
-                "lakes", "banks", "area_out", "shift", "info"]
+                "sources", "confluences", "inflow", "discharge",
+                "outflow", "lakes", "banks", "area_out", "shift",
+                "info"]
+RETRY_S = 20.0         # s before failed data is loaded again
+MAX_FLOWS = 20         # rivers looked up for 'discharge'
+IDENTIFY = ("https://api3.geo.admin.ch/rest/services/api/"
+            "MapServer/identify?")
 MARGIN = 1000.0        # m loaded around the area, for the orders
 
 
@@ -489,12 +505,12 @@ def strahler(R):
 
 # ============================================================ main
 
-def load_job(jkey, path, bb):
-    """Load in the background, with progress."""
+def start_job(jkey, step, fn):
+    """Run fn(log, prog) in the background, with progress."""
     import threading
     import scriptcontext as sc
     comp = ghenv.Component
-    job = {"state": "running", "frac": 0.0, "step": "map tiles",
+    job = {"state": "running", "frac": 0.0, "step": step,
            "res": None, "log": [], "error": None}
     sc.sticky[jkey] = job
 
@@ -512,20 +528,93 @@ def load_job(jkey, path, bb):
     def ticker():
         while job["state"] == "running":
             time.sleep(1.5)
-            poke()
+            if job["state"] == "running":
+                poke()
 
     def work():
         try:
-            job["res"] = rivers_from_file(
-                path, bb, job["log"], prog) if path else \
-                rivers_from_tiles(bb, job["log"], prog)
+            job["res"] = fn(job["log"], prog)
         except Exception as e:
             job["error"] = str(e)
-        job["frac"], job["state"] = 1.0, "done"
+        job["frac"], job["t"] = 1.0, time.time()
+        job["state"] = "done"
         poke()
     threading.Thread(target=work, daemon=True).start()
     threading.Thread(target=ticker, daemon=True).start()
     return job
+
+
+MQ = "ch.bafu.mittlere-abfluesse"
+MONTHS = ("jahr", "jan", "feb", "mar", "apr", "mai", "jun", "jul",
+          "aug", "sep", "okt", "nov", "dez")
+
+
+def mean_flow(x, y, d):
+    """Mean flow in m3/s (year and 12 months) of the river at
+    LV95 x, y that runs in direction d; None = no value there.
+    One request to the map service of the Confederation."""
+    import json
+    import urllib.parse
+    r = 60.0                    # m: the two networks differ a bit
+    q = urllib.parse.urlencode({
+        "geometry": "{:.1f},{:.1f}".format(x, y),
+        "geometryType": "esriGeometryPoint", "sr": 2056,
+        "layers": "all:" + MQ, "tolerance": int(r),
+        "mapExtent": "{:.0f},{:.0f},{:.0f},{:.0f}".format(
+            x - 500, y - 500, x + 500, y + 500),
+        "imageDisplay": "1000,1000,96", "returnGeometry": "true",
+        "geometryFormat": "geojson", "lang": "en"})
+    js = json.loads(get_url(IDENTIFY + q, timeout=15)
+                    .decode("utf-8"))
+    best = None
+    p = np.array([[x, y]])
+    for f in js.get("results", []):
+        a = f.get("properties") or f.get("attributes") or {}
+        v = [a.get("mqn_" + m) for m in MONTHS]
+        if v[0] is None:
+            continue
+        ge = f.get("geometry") or {}
+        c = ge.get("coordinates") or []
+        parts = [c] if ge.get("type") == "LineString" else c
+        for L in parts:
+            L = np.asarray(L, float)
+            if L.ndim != 2 or L.shape[0] < 2:
+                continue
+            L = np.column_stack([L[:, :2], np.zeros(L.shape[0])])
+            ds = float(seg_nearest(p, L)[0][0])
+            if ds > r:
+                continue
+            # a side stream that joins here runs across: the line
+            # along the river wins
+            k = int(np.argmin(np.hypot(*(
+                (L[:-1, :2] + L[1:, :2]) / 2.0 - p).T)))
+            t = L[k + 1, :2] - L[k, :2]
+            along = abs(float(t @ d)) / (np.hypot(*t) or 1.0)
+            score = ds + 60.0 * (1.0 - along)
+            if best is None or score < best[0]:
+                best = (score, v)
+    if best is None:
+        return None
+    y0 = float(best[1][0])
+    return [y0 if v is None else float(v) for v in best[1]]
+
+
+def mean_flows(P, D, log, prog):
+    """mean_flow for a few points, one after the other."""
+    res = []
+    for k, (p, d) in enumerate(zip(P, D)):
+        prog(k / float(len(P)), "mean flow {}/{}".format(
+            k + 1, len(P)))
+        res.append(mean_flow(p[0], p[1], d))
+    return res
+
+
+def is_stale(job):
+    """Failed or incomplete, and long enough ago to try again
+    (at once would repeat it for ever)."""
+    return job is None or (
+        job["state"] == "done" and (job["error"] or job.get("part"))
+        and time.time() - job["t"] > RETRY_S)
 
 
 def river_box(ext):
@@ -615,13 +704,17 @@ def main():
     key = "murmeli_rivers_{}_{:.0f}_{:.0f}_{:.0f}_{:.0f}".format(
         path, *bb)
     job = sc.sticky.get(key)
-    if job is None or job["error"] or job.get("part"):
+    if is_stale(job):
         big = (bb[0] - MARGIN, bb[1] - MARGIN,
                bb[2] + MARGIN, bb[3] + MARGIN)
         for k_ in [k_ for k_ in list(sc.sticky.keys())
                    if str(k_).startswith("murmeli_rivers_")][:-3]:
             sc.sticky.pop(k_, None)
-        job = load_job(key, path, big)
+
+        def load(log, prog):
+            return rivers_from_file(path, big, log, prog) if path \
+                else rivers_from_tiles(big, log, prog)
+        job = start_job(key, "map tiles", load)
     if job["state"] == "running":
         show_progress(job["frac"], job["step"], keep=True)
         out["info"] = "loading: {} ...".format(job["step"])
@@ -633,7 +726,7 @@ def main():
     for m_ in job["log"]:
         if m_[:1] == "!":
             warn(m_[1:])
-            job["part"] = True            # load again next time
+            job["part"] = True            # load again later
     lines, water = job["res"]
     if not lines:
         warn("No rivers in this area.")
@@ -751,6 +844,55 @@ def main():
         cross.append(rg.PolylineCurve([
             rg.Point3d(x, y, float(z[0])) for x, y in
             ab.tolist()]))
+    # ---- mean flow of the rivers that enter (FOEN)
+    mon = min(12, max(0, get_opt("month", 0, int)))
+    note = []
+    if into:
+        few = into[:MAX_FLOWS]
+        P0, D0 = [], []
+        for _, _, r, run in few:
+            q = densify(run[:, :2], 20.0 / s)
+            k = min(1, q.shape[0] - 1)
+            d = q[k] - q[0]
+            P0.append(q[k] * s + (ox, oy))
+            D0.append(d / (np.hypot(*d) or 1.0))
+        fkey = "murmeli_flows_" + "_".join(
+            "{:.0f},{:.0f}".format(*p) for p in P0)
+        fj = sc.sticky.get(fkey)
+        if is_stale(fj):
+            for k_ in [k_ for k_ in list(sc.sticky.keys()) if
+                       str(k_).startswith("murmeli_flows_")][:-9]:
+                sc.sticky.pop(k_, None)
+            fj = start_job(fkey, "mean flow", lambda log, prog:
+                           mean_flows(P0, D0, log, prog))
+        if fj["state"] == "running":
+            show_progress(fj["frac"], fj["step"], keep=True)
+            out["info"] = "loading: {} ...".format(fj["step"])
+            return out
+        if fj["error"]:
+            remark("Mean flows not loaded ({}): 'discharge' is "
+                   "empty.".format(fj["error"]))
+        else:
+            q = fj["res"] + [None] * (len(into) - len(few))
+            out["discharge"] = [0.0 if v is None else
+                                round(v[mon], 3) for v in q]
+            miss = [t[2]["name"] or t[2]["kind"] for t, v in
+                    zip(into, q) if v is None]
+            note.append("mean flow: " + (
+                "year" if mon == 0 else "month {}".format(mon))
+                + ", {} of {} rivers (FOEN MQ-GWN-CH)".format(
+                    len(into) - len(miss), len(into)))
+            big = [t[2]["name"] or "a river" for t, v in
+                   zip(into, q) if v is None and
+                   t[2]["kind"] == "river"]
+            if big:
+                remark("No mean flow for {}: 'discharge' is 0 there. "
+                       "The data has no values for catchments over "
+                       "500 km2 or partly abroad. Look the river "
+                       "up on hydrodaten.admin.ch and set the "
+                       "value yourself.".format(", ".join(big[:5])))
+            elif miss:
+                note.append("no value (0): " + ", ".join(miss[:5]))
     out["inflow"] = cross
     out["outflow"] = [rg.Point3d(
         p[0], p[1], float(heights(p[None, :2])[0]))
@@ -778,7 +920,8 @@ def main():
         info.append("{} reaches turned to flow downhill".format(
             turned))
     info += [m_ for m_ in job["log"] if m_[:1] != "!"]
-    info.append("source: swisstopo")
+    info += note
+    info.append("source: swisstopo" + (", FOEN" if note else ""))
     out["info"] = "\n".join(info)
     return out
 

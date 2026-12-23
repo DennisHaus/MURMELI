@@ -664,7 +664,7 @@ def vt_load(bb, log, prog=None):
             .format(len(keys)))
     if bad:
         log.append("!{} of {} map tiles did not arrive and are "
-                   "missing in the plan. Run again to fetch them "
+                   "missing. Recompute after 20 s to fetch them "
                    "(the others are kept).".format(len(bad),
                                                    len(keys)))
     return z, keys, bufs

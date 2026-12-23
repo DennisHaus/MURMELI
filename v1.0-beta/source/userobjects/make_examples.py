@@ -404,7 +404,9 @@ def ex4(e):
     e.wire(dl, "area_out", riv, "area")
     e.note_in(b, "'discharge': one value per river, largest "
               "first. '20, 0' lets 20 m3/s into the largest and "
-              "nothing into the others.", 260)
+              "nothing into the others. 'discharge' of River "
+              "Network shows the mean flow of each; a flood is "
+              "many times higher.", 260)
     fl = e.place(b, "39")
     e.wire(imp, "mesh", fl, "terrain")
     e.value(fl, "hours", "1")

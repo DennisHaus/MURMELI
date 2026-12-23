@@ -99,6 +99,7 @@ panel/              Rhino 8 panel: the tools without
 | 1 Import: swisstopo | 01 | swisstopo Download, area drawn in the model or on the swisstopo map |
 |  | 59 | Site Plan: layers for a Situationsplan from the swisstopo base map or OpenStreetMap, with bake |
 |  | 71 | Orthophoto: SWISSIMAGE or the swisstopo map as image files with world files, a coloured preview mesh and picture frames |
+|  | 79 | River Network: the rivers of swisstopo in flow direction, with names, stream order and mean flow |
 | 1 Import: files | 03 | LAS / LAZ / COPC (swissSURFACE3D, also the new .copc.laz) |
 |  | 04 | XYZ (swissALTI3D) |
 |  | 05 | DXF (swissBUILDINGS3D) |
@@ -107,7 +108,7 @@ panel/              Rhino 8 panel: the tools without
 | 2 Tools: colour, points | 02 | swisstopo SWISSIMAGE: colours clouds and meshes with the orthophoto |
 |  | 08 | Point Combiner |
 |  | 09 | Point Thinner |
-|  | 10 | Ground Filter |
+|  | 10 | Ground Filter: ground, objects, noise, and water with outlines of lakes and rivers |
 |  | 11 | Point Cloud Clipper |
 |  | 12 | Point z-Value Max |
 |  | 13 | Point z-Value Min |
@@ -300,7 +301,15 @@ the longer side) but draw the results on your terrain: flow
 lines and streams are smooth curves, the terrain is coloured
 through its vertices, outlines and shorelines are interpolated
 between raster points. Flow accumulation uses multiple flow
-directions, which gives branching, natural patterns instead of
+directions, whic
+
+Connect `rivers` of River Network (or drawn curves) to Flow Lines
+or Watershed: the water then follows the real rivers through
+culverts, under bridges and across flat valley floors, where the
+terrain model alone is a dam or a plain. `discharge` of River
+Network is the mean flow of every river that enters the area
+(FOEN, MQ-GWN-CH: modelled, natural flow, 1981-2000, catchments
+of 3 to 500 km2). A flood is many times higher.h gives branching, natural patterns instead of
 straight raster lines.
 
 ## Soil, erosion and flood
@@ -479,6 +488,11 @@ editor window settings are reused). `build_installer.py` packs
 all user objects into `MURMELI_1.0_Installer.ghuser` (renamed
 to `MURMELI_1.0_beta_Installer.ghuser` for this release); the
 installer code is `source/comp/installer_main.py`.
+
+The documentation PDF is built from the scripts and icons with
+`python source/doc/make_docs.py <package> Documentation.pdf`;
+`<package>` is the folder with `source/`, `scripts/`,
+`installer/` and `icons/png_48/`.
 
 ## Source code archive
 

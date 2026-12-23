@@ -11,7 +11,9 @@ the terrain slope allows is an object; the remaining cells give a
 ground surface, and every point within 'dh' of it (more on
 slopes) is ground. The slope limit follows the terrain, so
 hillsides and knolls stay ground. 'terrain' is the ground
-surface as a mesh, also below buildings and trees.
+surface as a mesh, also below buildings and trees. Lakes and
+rivers lie as low as the ground, so points alone cannot tell
+them apart: with outlines in 'water' they come out separately.
 
 INPUTS
   cloud   List Access, GeometryBase   point cloud(s)
@@ -22,6 +24,9 @@ INPUTS
   slope   float  terrain slope allowed everywhere, 0.15 = 15 %
                  (default); steeper where the terrain is steeper
   dh      float  height tolerance in m (default 0.3)
+  water   List Access, Curve   outlines of lakes and rivers,
+                 e.g. 'lakes' and 'banks' of River Network
+                 (optional)
 OUTPUTS
-  ground, other, noise, terrain, classes, info
+  ground, other, noise, water_pts, terrain, classes, info
 """

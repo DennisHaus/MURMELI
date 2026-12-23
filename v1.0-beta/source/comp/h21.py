@@ -21,6 +21,8 @@ INPUTS
                     500 cells on the longer side)
   min_depth  float  depth of a pond (default: auto,
                     4 x terrain roughness, min. 1 cm)
+  rivers     List Access, Curve   rivers the water follows
+                    (optional)
   motion     int    film: 0 lines grow downhill (default),
                     1 dashes run along the lines
 OUTPUTS

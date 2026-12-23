@@ -28,7 +28,8 @@ DESCRIPTIONS.update({
         "River flow in m3/s at every 'inflow' curve (one\n"
         "value for all, or one per curve; default 5 m3/s).\n"
         "Mean flow of a brook 0.1-1, a small river 5-50,\n"
-        "a flood several times the mean."),
+        "a flood several times the mean. River Network\n"
+        "gives the mean flow in the same order."),
     "field": (
         "Water depth and flow direction and speed over time,\n"
         "for Currents (streamlines of the water)."),

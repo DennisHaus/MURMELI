@@ -23,6 +23,13 @@ DESCRIPTIONS = {
         "to the ground surface count as ground (more on\n"
         "slopes). Raise it for rough ground or noisy scans,\n"
         "lower it to drop grass and low plants."),
+    "water": (
+        "Closed outlines of lakes and rivers (List Access,\n"
+        "optional): 'lakes' and 'banks' of River Network, or\n"
+        "drawn. Ground points inside become water; trees and\n"
+        "bridges above stay in 'other'. Empty = water counts\n"
+        "as ground. Same coordinates as the cloud."),
+    "water_pts": "Points on lakes and rivers inside 'water'.",
     "ground": "Ground points (colours kept).",
     "other": "Vegetation, buildings and other objects.",
     "noise": (
@@ -34,10 +41,10 @@ DESCRIPTIONS = {
         "of the bare ground."),
     "classes": (
         "Class per point of the input: 2 = ground, 1 = other,\n"
-        "7 = noise (LAS convention)."),
+        "7 = noise, 9 = water (LAS convention)."),
 }
-OUTPUT_NAMES = ["ground", "other", "noise", "terrain", "classes",
-                "info"]
+OUTPUT_NAMES = ["ground", "other", "noise", "water_pts", "terrain",
+                "classes", "info"]
 
 
 def dtm_mesh(inf, max_cells=1000000):
@@ -78,21 +85,49 @@ def main():
         max(0.0, get_opt("slope", 0.15, float)),
         max(0.0, get_opt("dh", 0.3, float)) / s, info=inf)
     noise = inf.get("noise", np.zeros(g.size, bool))
+    wet = np.zeros(g.size, bool)
+    outl = load_curves("water")
+    shut = [c for c in outl if c.IsClosed]
+    if len(shut) < len(outl):
+        warn("{} open curve(s) in 'water' skipped: outlines must "
+             "be closed.".format(len(outl) - len(shut)))
+    if shut:
+        # largest first; an outline inside another is an island
+        polys = [curve_polyline(c, 1.0 / s) for c in shut]
+        size = [abs(float((p[:-1, 0] * p[1:, 1] - p[1:, 0] *
+                           p[:-1, 1]).sum())) for p in polys]
+        polys = [polys[i] for i in np.argsort(size)[::-1]]
+        k = np.flatnonzero(g)
+        for i, p in enumerate(polys):
+            deep = sum(bool(in_poly(p[:, :2], q).all())
+                       for q in polys[:i])
+            ins = in_poly(xyz[k, :2], p)
+            wet[k[ins]] = deep % 2 == 0
+        if not wet.any():
+            remark("No points inside 'water'. Are the outlines "
+                   "in the coordinates of the cloud?")
+    g = g & ~wet
     a = np.flatnonzero(g)
-    b = np.flatnonzero(~g & ~noise)
+    b = np.flatnonzero(~g & ~noise & ~wet)
     c = np.flatnonzero(noise)
     out["ground"] = make_cloud(xyz[a], colors, a)
     out["other"] = make_cloud(xyz[b], colors, b)
     if c.size:
         out["noise"] = make_cloud(xyz[c], colors, c)
+    if wet.any():
+        d = np.flatnonzero(wet)
+        out["water_pts"] = make_cloud(xyz[d], colors, d)
     show_progress(0.8, "ground surface")
     out["terrain"] = dtm_mesh(inf)
-    out["classes"] = np.where(g, 2, np.where(noise, 7, 1)).tolist()
+    out["classes"] = np.where(g, 2, np.where(
+        wet, 9, np.where(noise, 7, 1))).tolist()
     n = max(1, xyz.shape[0])
     summary("{:.0f} % ground".format(100.0 * a.size / n))
     out["info"] = "\n".join([
         "{:,} ground ({:.0f} %), {:,} other, {:,} noise".format(
-            a.size, 100.0 * a.size / n, b.size, c.size),
+            a.size, 100.0 * a.size / n, b.size, c.size) + (
+                ", {:,} water".format(int(wet.sum()))
+                if wet.any() else ""),
         "cell {:.3g} m, window {:g} m, slope from {:g}".format(
             inf["cell"] * s, get_opt("window", 40.0, float),
             get_opt("slope", 0.15, float)),

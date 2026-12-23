@@ -9,8 +9,11 @@ kind (river, stream, canal, culvert) and stream order after
 Strahler (1 = spring stream, higher = larger river). Also
 springs, confluences, lakes, the banks of wide rivers, and
 lines across every river that enters the area, ready for
-'inflow' of Flood. Site Plan draws the same rivers as bands
-for a plan; this component gives the system behind them.
+'inflow' of Flood, with the mean flow of each from the FOEN.
+Connect 'rivers' to Flow Lines or Watershed and the water
+follows them through culverts. Site Plan draws the same
+rivers as bands for a plan; this component gives the system
+behind them.
 
 Without 'file' the network comes from the swisstopo vector
 tiles, for any area up to 20 x 20 km. For the original data
@@ -27,7 +30,9 @@ INPUTS
   file       str    swissTLM3D GeoPackage (.gpkg, optional)
   min_order  int    smallest stream order shown (default 1)
   culverts   bool   show underground reaches (default True)
+  month      int    month of 'discharge', 1-12 (0 = year)
 OUTPUTS
   rivers, names, orders, kinds, lengths, sources, confluences,
-  inflow, outflow, lakes, banks, area_out, shift, info
+  inflow, discharge, outflow, lakes, banks, area_out, shift,
+  info
 """

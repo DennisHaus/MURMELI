@@ -159,7 +159,15 @@ def water_setup(route=True, max_cells=1000000, name="terrain",
     min_depth = get_opt("min_depth", 0.0, float)
     if min_depth <= 0:
         min_depth = auto_min_depth(zz, ok, s)
-    zr, n_flat = route_surface(zz, ok, g.cell, min_depth / 4.0)
+    noise = min_depth / 4.0
+    paths = river_cells(g, zz, ok, load_curves("rivers"),
+                        min_depth)
+    riv = np.zeros(zz.shape, dtype=bool)
+    for j, i in paths:
+        riv[j, i] = True
+    zr, n_flat = route_surface(zz, ok, g.cell, noise, riv)
+    if paths:
+        zr = carve_rivers(zr, zz, ok, paths, g.cell, noise)
     show_progress(0.15, "water routing")
     filled, recv, order = flow_routing(zr, g.cell, True)
     show_progress(0.6, "water accumulation")
@@ -190,10 +198,106 @@ def water_setup(route=True, max_cells=1000000, name="terrain",
             "order": order, "acc": acc, "acc_d8": acc_d8,
             "depth": depth, "basins": basins,
             "basin_lab": basin_lab, "min_depth": w_md,
-            "zr": zr, "n_flat": n_flat}
+            "zr": zr, "n_flat": n_flat,
+            "n_rivers": len(paths)}
 
 
-def route_surface(zz, ok, cell, noise):
+def river_cells(g, zz, ok, crvs, min_depth):
+    """The raster cells along every river curve, in flow
+    direction. -> list of (rows, columns)."""
+    res = []
+    for c in crvs:
+        P = curve_polyline(c, g.cell)[:, :2]
+        L = np.r_[0.0, np.cumsum(np.hypot(*np.diff(P, axis=0).T))]
+        n = int(L[-1] / (0.4 * g.cell)) + 2
+        t = np.linspace(0.0, L[-1], n)
+        r, q = g.rc(np.column_stack([np.interp(t, L, P[:, 0]),
+                                     np.interp(t, L, P[:, 1])]))
+        j = np.rint(r).astype(np.int64)
+        i = np.rint(q).astype(np.int64)
+        ins = (j >= 0) & (j < g.ny) & (i >= 0) & (i < g.nx)
+        ins[ins] = ok[j[ins], i[ins]]
+        # one run per part on the terrain, every cell once
+        lab, m = ndimage.label(ins)
+        for k in range(1, m + 1):
+            a, b = j[lab == k], i[lab == k]
+            new = np.r_[True, (np.diff(a) != 0)
+                        | (np.diff(b) != 0)]
+            a, b = a[new], b[new]
+            if a.size < 2:
+                continue
+            z = zz[a, b]
+            x = np.arange(a.size) - (a.size - 1) / 2.0
+            rise = float((x * z).sum() / (x * x).sum()) * a.size
+            if rise > 4.0 * min_depth:      # drawn uphill
+                a, b = a[::-1], b[::-1]
+            res.append((a, b))
+    return res
+
+
+def carve_rivers(zr, zz, ok, paths, cell, noise):
+    """Lower the routing surface along the rivers, so that each
+    falls all the way: through the dam above a culvert, under a
+    bridge, over a flat floor. A river goes on from the lowest
+    level of the ones that reach its start."""
+    low = np.where(ok, np.fmin(zr, zz), np.inf)
+    low = ndimage.minimum_filter(low, 3, mode="nearest")
+    n = len(paths)
+    start, left = {}, [0] * n
+    for k, (j, i) in enumerate(paths):
+        start.setdefault((int(j[0]), int(i[0])), []).append(k)
+    down = []
+    for k, (j, i) in enumerate(paths):
+        d = [q for q in start.get((int(j[-1]), int(i[-1])), [])
+             if q != k]
+        down.append(d)
+        for q in d:
+            left[q] += 1
+    top = [np.inf] * n          # level that arrives at the start
+    todo = [k for k in range(n) if left[k] == 0]
+    done = [False] * n
+    zr = zr.copy()
+    grid = zr.shape
+    fall = 1e-4 * cell          # per cell, so nothing stays flat
+    rest = iter(range(n))
+    while True:
+        if not todo:            # a loop: go on anywhere
+            k = next((q for q in rest if not done[q]), None)
+            if k is None:
+                break
+            todo.append(k)
+        k = todo.pop()
+        if done[k]:
+            continue
+        done[k] = True
+        j, i = paths[k]
+        z = low[j, i] - noise
+        z[0] = min(z[0], top[k])
+        m = np.arange(z.size) * fall
+        z = np.minimum.accumulate(z + m) - m
+        zr[j, i] = np.fmin(zr[j, i], z)
+        # the cells beside it too, or a dam closes over the cut
+        for dj in (-1, 0, 1):
+            for di in (-1, 0, 1):
+                a = np.clip(j + dj, 0, grid[0] - 1)
+                b = np.clip(i + di, 0, grid[1] - 1)
+                np.fmin.at(zr, (a, b), z + 0.5 * noise)
+        for q in down[k]:
+            top[q] = min(top[q], float(z[-1]))
+            left[q] -= 1
+            if left[q] == 0:
+                todo.append(q)
+    zr[~ok] = np.nan
+    return zr
+
+
+def river_note(w):
+    n = w.get("n_rivers", 0)
+    return ["the water follows {} river curve(s)".format(n)] \
+        if n else []
+
+
+def route_surface(zz, ok, cell, noise, rivers=None):
     """Heights for routing water across flat ground.
 
     On flat valley floors the measured heights are mostly noise,
@@ -204,6 +308,7 @@ def route_surface(zz, ok, cell, noise):
     in the channel or, without one, in the middle of the floor
     and runs down it as one river (after Garbrecht & Martz
     1997).
+    rivers: cells of known rivers, they count as the channel.
     -> (heights, number of flat cells)."""
     if ok.sum() < 50:
         return zz, 0
@@ -220,6 +325,9 @@ def route_surface(zz, ok, cell, noise):
     thr = max(3.0 * noise / cell, 0.005)
     flat = ok & (slope < thr)
     flat = ndimage.binary_opening(flat, iterations=2)
+    riv = np.zeros(ok.shape, dtype=bool) if rivers is None \
+        else rivers & ok
+    flat &= ~riv
     lab, n = ndimage.label(flat)
     if n == 0:
         return zz, 0
@@ -234,7 +342,7 @@ def route_surface(zz, ok, cell, noise):
         ~flat, return_distances=False, return_indices=True)
     lvl = s2[jj[0], jj[1]]
     high = ~flat & ok & (s2 > lvl + noise)
-    low = ~flat & ok & (s2 < lvl - noise)
+    low = (~flat & ok & (s2 < lvl - noise)) | riv
     d_high = ndimage.distance_transform_edt(~high) * cell \
         if high.any() else np.zeros(zz.shape)
     # towards lower ground (a channel, the valley exit)
