@@ -8,7 +8,7 @@ From swisstopo LiDAR to 3D-printed formworks, sand models and back to digital an
 **Paper:** [Hybrid Terrain Modeling (JoDLA 2026)](https://dennishaus.github.io/overview/hub.html?kind=writing&read=hybrid-terrain-modeling) · doi:[10.14627/537770039](https://doi.org/10.14627/537770039)
 **Video:** https://youtu.be/fldxn9C9Zao
 
-Current version: v1.0 beta (10 December 2026, Rhino 8, 78 components, in [`v1.0-beta/`](v1.0-beta)). For Rhino 7: v0.8 (14 April 2026). MIT license, free.
+Current version: v1.0 beta (10 December 2026, Rhino 8, 79 components, in [`v1.0-beta/`](v1.0-beta)). For Rhino 7: v0.8 (14 April 2026). MIT license, free.
 
 ![MURMELI 1.0 toolbar](assets/figures/murmeli-1.0-toolbar.png)
 
@@ -18,7 +18,7 @@ Current version: v1.0 beta (10 December 2026, Rhino 8, 78 components, in [`v1.0-
 
 | What | File |
 |---|---|
-| **Installer 1.0 beta** (Rhino 8, all 78 components in one file) | [`v1.0-beta/MURMELI_1.0_beta_Installer.ghuser`](https://github.com/DennisHaus/MURMELI/raw/main/v1.0-beta/MURMELI_1.0_beta_Installer.ghuser) |
+| **Installer 1.0 beta** (Rhino 8, all 79 components in one file) | [`v1.0-beta/MURMELI_1.0_beta_Installer.ghuser`](https://github.com/DennisHaus/MURMELI/raw/main/v1.0-beta/MURMELI_1.0_beta_Installer.ghuser) |
 | **Panel 1.0 beta** (Rhino 8, the tools without Grasshopper) | [`v1.0-beta/MURMELI_1.0_beta_Panel.yak`](https://github.com/DennisHaus/MURMELI/raw/main/v1.0-beta/MURMELI_1.0_beta_Panel.yak) |
 | Documentation 1.0 beta (PDF, 15 pages) | [`v1.0-beta/MURMELI_1.0_beta_Documentation.pdf`](v1.0-beta/MURMELI_1.0_beta_Documentation.pdf) |
 | All 1.0 files (user objects, icons, source) | [`v1.0-beta/`](v1.0-beta) |
@@ -56,7 +56,7 @@ Rhino 8 uses the IronPython plug-in. Reading `.laz` files needs Rhino 8 and the 
 
 ## MURMELI 1.0 beta
 
-Version 1.0 rebuilds the plug-in as 78 Python 3 components for
+Version 1.0 rebuilds the plug-in as 79 Python 3 components for
 Rhino 8 in eight panels: 0 Installer, 1 Import, 2 Tools,
 3a Spatial Analysis, 3b Temporal Analysis, 4a Spatial Design,
 4b Temporal Design, 5 Export. Drag the installer onto the Grasshopper

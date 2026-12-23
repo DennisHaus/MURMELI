@@ -186,14 +186,14 @@ class Example(object):
         ip["items"].append(("Source", n, 9, sg))
         self._set(ip, "SourceCount", n + 1)
 
-    def value(self, dst, in_name, text, w=None):
+    def value(self, dst, in_name, text, w=None, dx=0):
         """Panel with a value, left of the input it feeds."""
         n = text.count("\n") + 1
         w = w or max(30, 7 * max(len(l) for l in text.split("\n"))
                      + 12)
         h = 8 + 11 * n
         y = dst["rows"][in_name] - h / 2
-        p = self.panel(text, dst["x"] - w - 25, y, w, h)
+        p = self.panel(text, dst["x"] - w - 25 - dx, y, w, h)
         self.wire(p, None, dst, in_name)
         return p
 
@@ -393,20 +393,24 @@ def ex3(e):
 
 def ex4(e):
     head(e, "River and floodplain",
-         "A river enters the site: Flood with an inflow line and "
-         "a discharge, Currents draws how the water moves, Flood "
-         "Levels shapes terraces that flood at different return "
-         "periods.")
+         "River Network loads the rivers of the area and gives a "
+         "line across each where it enters. Flood lets the water "
+         "in there, Currents draws how it moves, Flood Levels "
+         "shapes terraces that flood at different return periods.")
     a, b, c, d = cols(0, 560, 1000, 1400)
     dl, imp = terrain_source(e, a)
-    e.note_in(b, "Right-click 'inflow' > Set one Curve: a line "
-              "across the river where it enters the site.", 260)
+    riv = e.place(b, "79")
+    e.wire(imp, "mesh", riv, "terrain")
+    e.wire(dl, "area_out", riv, "area")
+    e.note_in(b, "'discharge': one value per river, largest "
+              "first. '20, 0' lets 20 m3/s into the largest and "
+              "nothing into the others.", 260)
     fl = e.place(b, "39")
     e.wire(imp, "mesh", fl, "terrain")
     e.value(fl, "hours", "1")
     e.value(fl, "after", "0")
-    e.param_for(fl, "inflow", "curve", "inflow")
-    e.value(fl, "discharge", "20")
+    e.wire(riv, "inflow", fl, "inflow")
+    e.value(fl, "discharge", "20\n0")
     cur = e.place(c, "73")
     e.wire(fl, "field", cur, "field")
     vid = e.place(d, "65")
@@ -419,7 +423,7 @@ def ex4(e):
     lev = e.place(c, "76")
     e.wire(imp, "mesh", lev, "terrain")
     e.param_for(lev, "area", "curve", "terraces")
-    e.value(lev, "periods", "1\n30\n100")
+    e.value(lev, "periods", "1\n30\n100", dx=45)
     e.value(lev, "step", "0.5")
 
 
@@ -478,8 +482,8 @@ EXAMPLES = [
      "Erosion Risk, Erosion, Hachures with fields, Section of "
      "states, Space-Time Stack, Export Video"),
     ("MURMELI 4 River and floodplain.gh", ex4,
-     "Flood with a river inflow, Currents, Flood Levels, Export "
-     "Video"),
+     "River Network, Flood with a river inflow, Currents, Flood "
+     "Levels, Export Video"),
     ("MURMELI 5 Designing in time.gh", ex5,
      "Relative Area, Phases, Space to Be Filled, Adjust, Site "
      "Plan, Growth, Export Video"),

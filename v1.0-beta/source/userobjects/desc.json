@@ -89,13 +89,15 @@
 },
 "10_ground_filter": {
 "cloud": "Point cloud(s) (List Access, GeometryBase).",
-"cell": "Cell size in m (default 1). About the point spacing\nof the ground, larger for sparse data.",
-"window": "Largest object to remove in m, e.g. the biggest\nbuilding footprint (default 20).",
-"slope": "Steepest terrain slope as ratio (0.15 = 15 %,\ndefault). Raise it in steep terrain, so slopes are\nnot taken for objects.",
-"dh": "Height tolerance in m (default 0.3): points this\nclose to the ground surface count as ground.",
+"cell": "Cell size in m (default 0 = automatic: 4.5 x the\npoint spacing, 1 m for swissSURFACE3D). Larger for\nnoisy data; smaller keeps small ground forms but\ntakes more low plants for ground.",
+"window": "Largest object to remove in m, e.g. the longest side\nof the biggest building (default 40). Too small:\nroofs of large buildings stay ground. Too large:\nsmall hills may be cut off in flat terrain.",
+"slope": "Terrain slope allowed everywhere, as ratio (0.15 =\n15 %, default). Where the terrain is steeper, the\nlimit rises with it, so steep hillsides stay ground.\nLower it to catch low objects (cars, hedges) on flat\nground.",
+"dh": "Height tolerance in m (default 0.3): points this close\nto the ground surface count as ground (more on\nslopes). Raise it for rough ground or noisy scans,\nlower it to drop grass and low plants.",
 "ground": "Ground points (colours kept).",
-"other": "All other points.",
-"classes": "Class per point of the input: 2 = ground,\n1 = other (LAS convention)."
+"other": "Vegetation, buildings and other objects.",
+"noise": "Points far below their neighbours (multipath, holes\nin the scan); neither ground nor objects.",
+"terrain": "The ground surface as a mesh (DTM), filled below\nbuildings and trees. For contours, water and sections\nof the bare ground.",
+"classes": "Class per point of the input: 2 = ground, 1 = other,\n7 = noise (LAS convention)."
 },
 "11_point_clipper": {
 "cloud": "Point cloud(s) or points to clip (List Access,\nType Hint GeometryBase).",
@@ -1288,5 +1290,35 @@
 "states": "The terrain after every round, coloured by the change\n(red cut, blue fill).",
 "history": "The tested value after every round: deepest water in\nm or steepest slope in degrees.",
 "film": "For Export Video: the terrain settling round by round."
+},
+"79_river_network": {
+"terrain": "Terrain mesh or cloud: sets the area when no 'area'\nis given, lays the rivers on the ground and checks\nthat they flow downhill (List Access).",
+"refine": "Meshes only: finest edge length where the terrain\nchanges, in model units. Coarse meshes are\nsubdivided there so the form shows.\n0 = automatic (default), -1 = off.",
+"inside": "Where the slope lies:\nFalse = the curve or radius is the outline of the\n    full form, the slope lies outside (default)\nTrue = the slope lies inside and meets the\n    existing terrain exactly at the curve.",
+"result": "Edited terrain, same type as the input.",
+"cut": "Cut volume in m3.",
+"fill": "Fill volume in m3.",
+"net": "Fill minus cut in m3 (positive = material needed).",
+"info": "Summary of the operation.",
+"slope": "True = orient along the terrain: wave crests and\ntile rows follow the contour lines (perpendicular\nto the slope), stamps face downhill. 'angle' then\nturns them further. False = fixed direction\n(default).",
+"browse": "Connect a Button: the swisstopo map opens in your web\nbrowser; choose the area and press 'Use this area'.",
+"area": "Closed curve(s) in the model: their bounding box is\nthe area, e.g. 'area_out' of swisstopo Download or\nSite Plan (List Access).",
+"origin": "LV95 coordinates of the model origin, e.g. 'shift'.\nEmpty = no shift (LV95).",
+"file": "swissTLM3D as GeoPackage (.gpkg, unzipped): original\nlines with heights and names, no internet needed.\nEmpty = swisstopo vector tiles.",
+"min_order": "Smallest stream order shown (default 1 = all). 2\ndrops the spring streams, 3 and more leaves the\nlarger rivers. Handy for large areas.",
+"culverts": "Show underground reaches (default True). False leaves\nthem out; the orders still count them.",
+"rivers": "One curve per reach (confluence to confluence), in\nflow direction, largest river first. 'names',\n'orders', 'kinds' and 'lengths' have the same order.",
+"names": "Name of the river or stream of every reach.",
+"orders": "Stream order after Strahler: 1 = spring stream; where\ntwo of the same order meet it rises by one. Counted\nwithin the loaded map: a river that enters from far\noutside gets a lower order than in reality.",
+"kinds": "river, stream, canal, culvert or seasonal (dry at\ntimes). With 'file', streams of order 4 and\nmore count as rivers.",
+"lengths": "Length of every reach in m.",
+"sources": "Points where a stream begins.",
+"confluences": "Points where rivers meet.",
+"inflow": "Short lines across every river where it enters the\narea, largest first: for 'inflow' of Flood.",
+"outflow": "Points where rivers leave the area.",
+"lakes": "Outlines of lakes and ponds.",
+"banks": "Outlines of rivers wide enough for an area.",
+"area_out": "The area as a curve, for the other imports.",
+"shift": "Suggested model origin in LV95: the lower left\nkilometre corner of the area (or 'origin', when it\nis given). Nothing is moved by default."
 }
 }

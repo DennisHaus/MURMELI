@@ -8,7 +8,7 @@ lib = {k: R(L + k + ".py") for k in
 part = {k: R(C + k + ".py") for k in
         ("imp_common", "cont_common", "sec_common", "water_helpers",
          "zcommon", "gen_common", "tile_common", "ortho_common",
-         "map_pick", "td_common")}
+         "map_pick", "td_common", "vt_common")}
 # No '# r:' lines: MURMELI installs its packages itself (lib/boot.py,
 # once, into ~/.rhinocode/murmeli-site). The boot code goes right
 # after the docstring, before the first import of numpy.
@@ -74,7 +74,8 @@ comps = [
  ("35_watershed", "", "h23", "m23", W),
  ("40_legend", "", "h_legend", "m_legend", ["ana"]),
  ("36_wetness_index", "", "h_wet", "m_wet", W),
- ("37_erosion_risk", "", "h_rusle", "m_rusle", W),
+ ("37_erosion_risk", "", "h_rusle", "m_rusle",
+  W + ["map_pick", "vt_common"]),
  ("38_wetness_event", "", "h_soil", "m_soil", W),
  ("39_flood", "", "h_flood", "m_flood", W),
  ("60_wetness_over_time", "", "h_wetp", "m_wetp", W),
@@ -87,7 +88,7 @@ comps = [
  ("77_growth", "", "h_growth", "m_growth", W + ["td_common"]),
  ("78_adjust", "", "h_adjust", "m_adjust", D + W + ["td_common"]),
  ("59_site_plan", "", "h_site", "m_site",
-  ["ana", "tri", "map_pick", "cont_common"]),
+  ["ana", "tri", "map_pick", "vt_common", "cont_common"]),
  ("55_traces", "", "h_traces", "m_traces", W),
  ("56_bands", "", "h_bands", "m_bands", W),
  ("57_space_time_stack", "", "h_stack", "m_stack",
@@ -122,6 +123,8 @@ comps = [
   ["ortho_common", "map_pick"]),
  ("72_overlay", "", "h_overlay", "m_overlay",
   ["tri", "edit", "map_pick"]),
+ ("79_river_network", "", "h_rivers", "m_rivers",
+  ["ana", "tri", "edit", "map_pick", "vt_common"]),
  ("65_export_video", "# r: imageio-ffmpeg\n# r: pillow\n", "h_video",
   "m_video", ["ana", "tri", "edit", "film"]),
 ]

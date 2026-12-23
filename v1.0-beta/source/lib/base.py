@@ -678,49 +678,107 @@ def curve_polyline(crv, step):
     return np.array([[p.X, p.Y, p.Z] for p in pts])
 
 
-def seg_nearest(xy, poly, chunk=2000000):
-    """XY distance to a polyline, and the polyline z there."""
+def seg_nearest(xy, poly):
+    """XY distance to a polyline, and the polyline z there.
+    Exact: sample points on the segments (KD tree) give the
+    candidates; a point is done when no other segment can be
+    nearer, else more candidates are looked at."""
     a = poly[:-1]
     b = poly[1:]
     ab = b[:, :2] - a[:, :2]
     l2 = np.maximum((ab ** 2).sum(1), 1e-18)
-    n = xy.shape[0]
-    m = a.shape[0]
-    step = max(1, chunk // max(1, m))
+    n, m = xy.shape[0], a.shape[0]
     dist = np.empty(n)
     zt = np.empty(n)
-    for s in range(0, n, step):
-        p = xy[s:s + step]
-        ap = p[:, None, :] - a[None, :, :2]
-        t = np.clip((ap * ab[None]).sum(2) / l2[None], 0, 1)
-        q = a[None, :, :2] + t[..., None] * ab[None]
+
+    def solve(p, seg):
+        """Nearest of the candidate segments seg (n, k)."""
+        t = np.clip((((p[:, None, :] - a[seg, :2]) * ab[seg])
+                     .sum(2)) / l2[seg], 0, 1)
+        q = a[seg, :2] + t[..., None] * ab[seg]
         d2 = ((p[:, None, :] - q) ** 2).sum(2)
         k = d2.argmin(1)
         r = np.arange(p.shape[0])
-        dist[s:s + step] = np.sqrt(d2[r, k])
-        tk = t[r, k]
-        zt[s:s + step] = a[k, 2] + tk * (b[k, 2] - a[k, 2])
+        g = seg[r, k]
+        return np.sqrt(d2[r, k]), \
+            a[g, 2] + t[r, k] * (b[g, 2] - a[g, 2])
+    if n * m <= 200000 or m <= 8:
+        allseg = np.arange(m)
+        step = max(1, 1000000 // m)
+        for s in range(0, n, step):
+            p = xy[s:s + step]
+            dist[s:s + step], zt[s:s + step] = solve(
+                p, np.broadcast_to(allseg, (p.shape[0], m)))
+        return dist, zt
+    from scipy.spatial import cKDTree
+    ln = np.sqrt(l2)
+    h = max(float(np.median(ln)), float(ln.sum()) / (4.0 * m))
+    cnt = np.maximum(1, np.ceil(ln / h)).astype(int)
+    sid = np.repeat(np.arange(m), cnt)
+    off = np.arange(sid.size) - np.repeat(
+        np.concatenate([[0], np.cumsum(cnt)[:-1]]), cnt)
+    pts = a[sid, :2] + ab[sid] * ((off + 0.5) / cnt[sid])[:, None]
+    half = 0.5 * float((ln / cnt).max())
+    tree = cKDTree(pts)
+    todo, k = np.arange(n), 8
+    while todo.size:
+        k = min(k, sid.size)
+        step = max(1, 1000000 // k)
+        rest = []
+        for s in range(0, todo.size, step):
+            i = todo[s:s + step]
+            dd, ii = tree.query(xy[i], k)
+            if k == 1:
+                dd, ii = dd[:, None], ii[:, None]
+            dist[i], zt[i] = solve(xy[i], np.sort(sid[ii], 1))
+            if k < sid.size:
+                rest.append(i[dd[:, -1] < dist[i] + half])
+        todo = np.concatenate(rest) if rest else todo[:0]
+        k *= 4
     return dist, zt
 
 
-def in_poly(xy, poly, chunk=2000000):
-    """Even-odd point-in-polygon test (closed polyline)."""
+def in_poly(xy, poly):
+    """Even-odd point-in-polygon test (closed polyline). The
+    edges are sorted into bands of y, so every point meets only
+    the edges at its height."""
     a = poly[:-1, :2]
     b = poly[1:, :2]
-    n = xy.shape[0]
-    step = max(1, chunk // max(1, a.shape[0]))
+    n, m = xy.shape[0], a.shape[0]
     res = np.zeros(n, dtype=bool)
-    for s in range(0, n, step):
-        p = xy[s:s + step]
-        ya = a[None, :, 1]
-        yb = b[None, :, 1]
-        py = p[:, None, 1]
-        cond = (ya > py) != (yb > py)
-        with np.errstate(divide="ignore", invalid="ignore"):
-            xi = a[None, :, 0] + (py - ya) * (
-                b[None, :, 0] - a[None, :, 0]) / (yb - ya)
-        cross = cond & (p[:, None, 0] < xi)
-        res[s:s + step] = (cross.sum(1) % 2) == 1
+    lo = np.minimum(a, b)
+    hi = np.maximum(a, b)
+    y0, y1 = float(lo[:, 1].min()), float(hi[:, 1].max())
+    # outside the bounding box: never inside
+    cand = np.flatnonzero((xy[:, 0] <= hi[:, 0].max()) &
+                          (xy[:, 1] >= y0) & (xy[:, 1] <= y1))
+    if cand.size == 0 or y1 <= y0:
+        return res
+    nb = int(min(1024, max(1, m // 4)))
+    f = nb / (y1 - y0)
+
+    def band_of(y):
+        return np.clip(((y - y0) * f).astype(int), 0, nb - 1)
+    pb = band_of(xy[cand, 1])
+    order = np.argsort(pb, kind="stable")
+    cand = cand[order]
+    start = np.searchsorted(pb[order], np.arange(nb + 1))
+    e0, e1 = band_of(lo[:, 1]), band_of(hi[:, 1])
+    for j in range(nb):
+        i = cand[start[j]:start[j + 1]]
+        e = np.flatnonzero((e0 <= j) & (e1 >= j))
+        if i.size == 0 or e.size == 0:
+            continue
+        ya, yb = a[None, e, 1], b[None, e, 1]
+        xa, xb = a[None, e, 0], b[None, e, 0]
+        step = max(1, 2000000 // e.size)
+        for s in range(0, i.size, step):
+            q = i[s:s + step]
+            px, py = xy[q, 0][:, None], xy[q, 1][:, None]
+            cond = (ya > py) != (yb > py)
+            with np.errstate(divide="ignore", invalid="ignore"):
+                xi = xa + (py - ya) * (xb - xa) / (yb - ya)
+            res[q] = ((cond & (px < xi)).sum(1) % 2) == 1
     return res
 
 

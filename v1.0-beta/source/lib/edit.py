@@ -360,7 +360,8 @@ def run_operation(op, label, detail=None, regions=None):
         "terrain: {} {}".format(t.kind, count),
         "changed: {:,}".format(moved),
         "cut {:,.2f} m3, fill {:,.2f} m3, net {:+,.2f} m3".format(
-            out["cut"], out["fill"], out["net"]),
+            max(0.0, out["cut"]), max(0.0, out["fill"]),
+            out["net"] + 0.0),
         "time: {:.1f} s".format(time.time() - T0),
     ])
     if moved == 0:

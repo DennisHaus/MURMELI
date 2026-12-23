@@ -8,7 +8,7 @@ T = [
  ("0 Installer", [("", ["00 MURMELI Installer"])]),
  ("1 Import", [
   ("swisstopo", ["01 swisstopo Download", "59 Site Plan",
-                 "71 Orthophoto"]),
+                 "71 Orthophoto", "79 River Network"]),
   ("Files", ["03 Import LAS LAZ COPC", "04 Import XYZ",
              "05 Import DXF"]),
   ("Scan", ["06 Astra 2 Scan", "67 Astra 2 Rig"])]),

@@ -491,7 +491,7 @@ Five Grasshopper files in [`examples`](examples), each starting from the swissto
 1. **Site model and plan**: Download, Import XYZ, Site Plan, Orthophoto, Contours, Hachures, Slope Analysis, Overlay
 2. **Water on the terrain**: Flow Lines, Watershed, Wetness Index, Flood, Wetness over Time, Legend, Export Video
 3. **Erosion**: Erosion Risk, Erosion, Hachures with fields, Section of all states, Space-Time Stack, Export Video
-4. **River and floodplain**: Flood with a river inflow, Currents, Flood Levels, Export Video
+4. **River and floodplain**: River Network, Flood with a river inflow, Currents, Flood Levels, Export Video
 5. **Designing in time**: Relative Area, Phases, Space to Be Filled, Adjust, Site Plan, Growth, Export Video
 
 Press 'browse', draw an area on the map, press 'download'. Notes on the canvas say where to set a curve or point. Values sit in Panels and can be edited; True/False in a Panel works as a switch.

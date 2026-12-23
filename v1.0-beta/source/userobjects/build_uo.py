@@ -57,6 +57,7 @@ NAMES = {
 "75": ("Space to Be Filled", "Fill"),
 "76": ("Flood Levels", "FLev"), "77": ("Growth", "Grow"),
 "78": ("Adjust", "Adjust"),
+"79": ("River Network", "Rivers"),
  "61": ("Export STL", "STL"), "62": ("Export Cloud", "ExpCld"),
  "63": ("Export G-code", "Gcode"), "64": ("Export PDF", "PDF"),
  "65": ("Export Video", "Video"),
@@ -65,7 +66,7 @@ NAMES = {
 GROUPS = [
  (0, 0, "0 Installer", 2),
  (1, 1, "1 Import", 2), (59, 59, "1 Import", 2),
- (71, 71, "1 Import", 2),
+ (71, 71, "1 Import", 2), (79, 79, "1 Import", 2),
  (3, 4, "1 Import", 4), (5, 5, "1 Import", 8),
  (6, 6, "1 Import", 16), (67, 67, "1 Import", 16),
  (2, 2, "2 Tools", 2), (8, 13, "2 Tools", 2),

@@ -39,6 +39,23 @@ for f in sorted(glob.glob(D + "/*.py")):
     d = dict(g.get("COMMON_DESCRIPTIONS", {}))
     d.update(g.get("DESCRIPTIONS", {}))
     desc[key] = d
+# names that are used but never defined (also in code this test
+# does not reach, e.g. the camera)
+try:
+    from pyflakes import checker, messages
+    for f in sorted(glob.glob(D + "/*.py")):
+        tree = ast.parse(open(f).read())
+        names = set(m.message_args[0] for m in
+                    checker.Checker(tree, f).messages
+                    if isinstance(m, messages.UndefinedName))
+        # hydro meshes are not used by the two exports
+        names -= {"ghenv", "corner_heights", "build_mesh_rgb"} \
+            if "_63_" in f or "_64_" in f else {"ghenv"}
+        if names:
+            print("!! undefined", os.path.basename(f), names)
+            bad += 1
+except ImportError:
+    print("(pip install pyflakes to check for undefined names)")
 print("smoke: problems", bad, "of", len(desc))
 HERE = os.path.dirname(os.path.abspath(__file__))
 json.dump(desc, open(os.path.join(HERE, "desc.json"), "w"),

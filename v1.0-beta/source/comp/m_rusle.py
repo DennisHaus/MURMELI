@@ -60,6 +60,54 @@ SEALED = (205, 205, 200)
 NAMES = ["< 1", "1 - 2", "2 - 4", "4 - 8", "8 - 16", "> 16"]
 
 
+def tlm_roads(w, cover):
+    """Roads of the swisstopo base map (from swissTLM3D) as 'road
+    / paved' on the cover raster. Needs 'origin' (LV95 of the
+    model origin) or a terrain in LV95.
+    -> number of roads found, or None."""
+    org = load_points("origin")
+    g, s = w["g"], w["s"]
+    if org:
+        ox, oy = org[0].X, org[0].Y
+    elif 2.4e6 < g.xs[0] * s < 2.9e6 and \
+            1.0e6 < g.ys[0] * s < 1.4e6:
+        ox = oy = 0.0
+    else:
+        return None
+    bb = (ox + g.xs[0] * s, oy + g.ys[0] * s,
+          ox + g.xs[-1] * s, oy + g.ys[-1] * s)
+    log = []
+    feats = swisstopo(bb, log)
+    for m_ in log:
+        if m_[:1] == "!":
+            warn(m_[1:])
+    X, Y = np.meshgrid(g.xs, g.ys)
+    xy = np.column_stack([X.ravel(), Y.ravel()])
+    flat = cover.ravel()
+    lo = (float(g.xs[0]), float(g.ys[0]))
+    hi = (float(g.xs[-1]), float(g.ys[-1]))
+    n = 0
+    for typ, cls, extra, geo in feats:
+        if typ != "line" or cls != "Roads and squares":
+            continue
+        P0 = np.column_stack([(geo[:, 0] - ox) / s,
+                              (geo[:, 1] - oy) / s])
+        half = max(extra[0], 2.0) / 2.0 / s
+        for run in clip_line(P0, lo, hi):
+            a, b = run.min(0) - half, run.max(0) + half
+            near = np.flatnonzero(
+                (xy[:, 0] >= a[0]) & (xy[:, 0] <= b[0]) &
+                (xy[:, 1] >= a[1]) & (xy[:, 1] <= b[1]))
+            if near.size == 0:
+                continue
+            d, _ = seg_nearest(xy[near], np.column_stack(
+                [run, np.zeros(run.shape[0])]))
+            hit = near[d <= half]
+            flat[hit[flat[hit] != 5]] = 4
+            n += 1
+    return n
+
+
 def main():
     out = dict.fromkeys(OUTPUT_NAMES)
     w = water_setup()

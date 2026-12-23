@@ -152,7 +152,7 @@ window.MURMELI = {
   },
 
   /*
-    MURMELI 1.0 beta: 78 Python 3 components for Rhino 8, in the
+    MURMELI 1.0 beta: 79 Python 3 components for Rhino 8, in the
     folder v1.0-beta/. Icons in ./assets/icons-1.0/ (white set for
     the dark page). "file" is the single user object to download.
   */
@@ -178,6 +178,9 @@ window.MURMELI = {
     { num: "71", tab: 1, section: "swisstopo", name: "Orthophoto",
       icon: "71_orthophoto.png", file: "v1.0-beta/UserObjects/MURMELI 71 Orthophoto.ghuser",
       text: "The SWISSIMAGE orthophoto or the swisstopo map of an area as image files at the pixel size you choose, with world files, a coloured preview mesh and picture frames for Rhino. Downloads in the background." },
+    { num: "79", tab: 1, section: "swisstopo", name: "River Network",
+      icon: "79_river_network.png", file: "v1.0-beta/UserObjects/MURMELI 79 River Network.ghuser",
+      text: "The rivers and streams of swisstopo (swissTLM3D) as a connected network: one curve per reach in flow direction, with name, kind and stream order (Strahler), springs, confluences, lakes, and lines across every river that enters the area, ready for Flood. From the vector tiles, or from a swissTLM3D GeoPackage with exact heights." },
     { num: "03", tab: 1, section: "Files", name: "Import LAS LAZ COPC",
       icon: "03_import_las.png", file: "v1.0-beta/UserObjects/MURMELI 03 Import LAS LAZ COPC.ghuser",
       text: "Reads LiDAR point clouds: .las, the compressed .laz and the cloud-optimised .copc.laz of the newest swissSURFACE3D tiles, with colours and classes." },
@@ -426,7 +429,7 @@ window.MURMELI = {
                  caption: "Fig. 1: Method diagram, the digital-physical-digital workflow.",
                  credit: "Image credits: the authors." },
     "toolbar-1.0": { file: "murmeli-1.0-toolbar.png", natural: true, notInPaper: true,
-                 caption: "Toolbar of MURMELI 1.0 beta in Grasshopper for Rhino 8: 78 components in the panels 0 Installer, 1 Import, 2 Tools, 3a Spatial Analysis, 3b Temporal Analysis, 4a Spatial Design, 4b Temporal Design and 5 Export.",
+                 caption: "Toolbar of MURMELI 1.0 beta in Grasshopper for Rhino 8: 79 components in the panels 0 Installer, 1 Import, 2 Tools, 3a Spatial Analysis, 3b Temporal Analysis, 4a Spatial Design, 4b Temporal Design and 5 Export.",
                  credit: "Image: drawn from the MURMELI 1.0 beta icons and ribbon groups, December 2026." },
     "fig-2":   { file: "haeusler-2026-jodla11_fig2_murmeli-toolbar.png", natural: true,
                  caption: "Fig. 2: Toolbar of the Rhino Grasshopper plug-in (Murmeli 0.8, 2025).",

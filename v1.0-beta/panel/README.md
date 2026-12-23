@@ -5,7 +5,7 @@ Grasshopper. The forms are built from the component headers; the
 component scripts run unchanged.
 
 It has all components except the installer (00) and the Astra 2
-camera (06, 67): 76 tools in the sections 1 Import to 5 Export.
+camera (06, 67): 77 tools in the sections 1 Import to 5 Export.
 Sections and order follow the component list of the website
 (content.js); without it, the headers (and the table TEMPORAL in
 build_panel.py for headers that still say '3 Analysis').
