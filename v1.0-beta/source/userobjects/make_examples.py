@@ -486,17 +486,18 @@ def ex6(e):
     e.wire(dl, "area_out", riv, "area")
     e.note_in(c, "Press 'browse': River Pulse opens with your "
               "terrain. Set 'run' to True: the river runs for "
-              "'hours' and the states arrive here. Change the "
+              "'until' hours and the states arrive here. Change the "
               "terrain or add walls, and it runs again. Flow "
               "and flood are estimated from the width of the "
               "river; set 'discharge' and 'peak' if you know "
-              "them.", 260)
+              "them. 'site' 1 to 6 opens the other tools.", 260)
     web = e.place(c, "80")
     e.button_for(web, "browse")
     e.wire(imp, "mesh", web, "terrain")
     e.wire(riv, "inflow", web, "inflow")
+    e.value(web, "site", "0")
     e.value(web, "run", "False")
-    e.value(web, "hours", "72")
+    e.value(web, "until", "72")
     e.value(web, "count", "12")
     e.param_for(web, "protect", "curve", "protected bank")
     e.note_in(d, "Right-click 'cut' > Set one Curve: a line across "

@@ -9,6 +9,10 @@ part = {k: R(C + k + ".py") for k in
         ("imp_common", "cont_common", "sec_common", "water_helpers",
          "zcommon", "gen_common", "tile_common", "ortho_common",
          "map_pick", "td_common", "vt_common", "web_link")}
+part["web_link"] = part["web_link"].replace("@@JS@@", ",\n".join(
+    '    "%s": r"""\n%s"""' % (k, R(C + "web/" + k + ".js"))
+    for k in ("link", "pulse", "ground", "debris", "rivers_first",
+              "rivers", "lidar", "climate", "retention")))
 # No '# r:' lines: MURMELI installs its packages itself (lib/boot.py,
 # once, into ~/.rhinocode/murmeli-site). The boot code goes right
 # after the docstring, before the first import of numpy.

@@ -378,7 +378,7 @@ window.MURMELI = {
       text: "How the water moves inside a river or a flood: evenly spaced streamlines of the flow worked out by Flood (with an inflow curve and a discharge for a river), heavier where the water runs fast, as moving dashes in the film." },
     { num: "80", tab: 4, section: "Water", name: "Web Simulation",
       icon: "80_web_simulation.png", file: "v1.0-beta/UserObjects/MURMELI 80 Web Simulation.ghuser",
-      text: "River Pulse in a window beside Grasshopper: the terrain goes there by itself, with inflow, walls and bank protection, the river erodes and deposits, and a stack of states comes back as the same mesh at the same coordinates. For Section, Space-Time Stack and Export Video. Also rivers chosen on the Swiss map, in LV95." },
+      text: "The web tools in a window beside Grasshopper, linked with the model: River Pulse, Groundwater, Debris Flow Simulator, Released Rivers, Swiss LiDAR Viewer, Climate Data and Water Retention. The terrain goes there by itself, and a stack of states comes back as the same mesh at the same coordinates, in LV95 or anywhere else. For Section, Space-Time Stack and Export Video." },
     { num: "77", tab: 6, section: "Processes", name: "Growth",
       icon: "77_growth.png", file: "v1.0-beta/UserObjects/MURMELI 77 Growth.ghuser",
       text: "Planting as a design in time: trees grow year by year (Chapman-Richards curve). Crowns, simple tree volumes for sun hours and views, heights, canopy cover and a film of the canopy closing." },

@@ -148,7 +148,7 @@ panel/              Rhino 8 panel: the tools without
 | 3b Temporal Analysis: water | 39 | Flood: heavy rain as shallow water over time, depth and speed |
 |  | 56 | Bands: many runs, how often each place is wet, envelope |
 |  | 73 | Currents: streamlines of the flow worked out by Flood, also for a river with inflow and discharge |
-| 3b Temporal Analysis: water | 80 | Web Simulation: River Pulse in a window, terrain there and states back at the same coordinates |
+| 3b Temporal Analysis: water | 80 | Web Simulation: seven web tools in a window, terrain there and states back at the same coordinates |
 | 3b Temporal Analysis: traces | 55 | Traces: water particles leaving a point every few minutes |
 | 3b Temporal Analysis: change | 57 | Space-Time Stack: states layered with time as height |
 |  | 58 | Displacement: movement vectors between two scans |
@@ -315,17 +315,35 @@ straight raster lines.
 
 ### Web Simulation
 
-Opens [River Pulse](https://dennishaus.github.io/riverpulse/) in a
-window of Rhino (or the web browser, `window` 0) and links it with
-Grasshopper. A small server on your own computer (127.0.0.1, with a
-random address) shows the page and passes terrain and states on;
-the terrain does not leave the computer. The page needs internet the
-first time and is then kept for offline use.
+Opens the web tools of dennishaus.github.io in a window of Rhino (or
+the web browser, `window` 0) and links them with Grasshopper:
 
-Coordinates: the terrain is sent in metres from its first cell, the
-change in height comes back and moves your own mesh. LV95, shifted
-and local models return exactly where they were, in any unit. A river
-chosen on the map in the window comes back in LV95, minus `origin`.
+| `site` | Tool | `until` | comes back |
+|---|---|---|---|
+| 0 | River Pulse | hours | terrain eroded and deposited, water |
+| 1 | Groundwater | years | groundwater table, yield of springs |
+| 2 | Debris Flow Simulator | seconds | terrain, flow depth |
+| 3 | Released Rivers | years, up to 1000 | terrain, course of the river |
+| 4 | Swiss LiDAR Viewer | | ponds (needs LV95) |
+| 5 | Climate Data | years | rain and temperature per day (needs LV95) |
+| 6 | Water Retention | mm of rain | water in hollows |
+
+A small server on your own computer (127.0.0.1, with a random
+address) shows the page, adds the link to it and passes terrain and
+states on; the terrain does not leave the computer. The web tools
+themselves are not changed. They need internet the first time and
+are then kept for offline use; Swiss data always needs internet.
+
+Coordinates: the terrain is sent in metres from its first cell and
+the change in height moves your own mesh. LV95, shifted and local
+models return exactly where they were, in any unit. If a model was
+moved near 0, 0, give its LV95 place in `origin`: Groundwater,
+LiDAR Viewer, Climate Data and Released Rivers then use the Swiss
+data of that place. Without LV95, Groundwater calculates with even
+ground and made-up weather. A place chosen in the window comes back
+in LV95, minus `origin`.
+
+The adapters are in `source/comp/web`, one file per tool.
 
 ## Soil, erosion and flood
 
