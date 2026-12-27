@@ -473,6 +473,46 @@ def ex5(e):
     e.button_for(vid, "export")
 
 
+def ex6(e):
+    head(e, "River in the window",
+         "River Pulse, the web tool, runs in a window beside "
+         "Grasshopper. The terrain goes there by itself, and the "
+         "states of the river come back to the same place: cut, "
+         "stacked in time and filmed. Exploratory, not calibrated.")
+    a, b, c, d = cols(0, 560, 1000, 1420)
+    dl, imp = terrain_source(e, a)
+    riv = e.place(b, "79")
+    e.wire(imp, "mesh", riv, "terrain")
+    e.wire(dl, "area_out", riv, "area")
+    e.note_in(c, "Press 'browse': River Pulse opens with your "
+              "terrain. Set 'run' to True: the river runs for "
+              "'hours' and the states arrive here. Change the "
+              "terrain or add walls, and it runs again. Flow "
+              "and flood are estimated from the width of the "
+              "river; set 'discharge' and 'peak' if you know "
+              "them.", 260)
+    web = e.place(c, "80")
+    e.button_for(web, "browse")
+    e.wire(imp, "mesh", web, "terrain")
+    e.wire(riv, "inflow", web, "inflow")
+    e.value(web, "run", "False")
+    e.value(web, "hours", "72")
+    e.value(web, "count", "12")
+    e.param_for(web, "protect", "curve", "protected bank")
+    e.note_in(d, "Right-click 'cut' > Set one Curve: a line across "
+              "the river.", 260)
+    sec = e.place(d, "26")
+    e.wire(web, "states", sec, "terrain")
+    e.param_for(sec, "crv", "curve", "cut")
+    e.wire(web, "times", sec, "times")
+    st = e.place(d, "57")
+    e.wire(web, "states", st, "states")
+    e.wire(web, "times", st, "times")
+    vid = e.place(d, "65")
+    e.wire(web, "film", vid, "films")
+    e.button_for(vid, "export")
+
+
 EXAMPLES = [
     ("MURMELI 1 Site model and plan.gh", ex1,
      "swisstopo Download, Import XYZ, Site Plan, Orthophoto, "
@@ -489,6 +529,9 @@ EXAMPLES = [
     ("MURMELI 5 Designing in time.gh", ex5,
      "Relative Area, Phases, Space to Be Filled, Adjust, Site "
      "Plan, Growth, Export Video"),
+    ("MURMELI 6 River in the window.gh", ex6,
+     "River Network, Web Simulation (River Pulse), Section of "
+     "states, Space-Time Stack, Export Video"),
 ]
 
 

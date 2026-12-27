@@ -36,7 +36,8 @@ T = [
   ("Soil", ["37 Erosion Risk", "36 Wetness Index"])]),
  ("3b Temporal Analysis", [
   ("Wetness", ["38 Wetness Event", "60 Wetness over Time"]),
-  ("Water", ["39 Flood", "73 Currents", "56 Bands"]),
+  ("Water", ["39 Flood", "73 Currents", "56 Bands",
+             "80 Web Simulation"]),
   ("Traces", ["55 Traces"]),
   ("Change", ["57 Space-Time Stack", "58 Displacement"])]),
  ("4a Spatial Design", [

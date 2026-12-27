@@ -148,6 +148,7 @@ panel/              Rhino 8 panel: the tools without
 | 3b Temporal Analysis: water | 39 | Flood: heavy rain as shallow water over time, depth and speed |
 |  | 56 | Bands: many runs, how often each place is wet, envelope |
 |  | 73 | Currents: streamlines of the flow worked out by Flood, also for a river with inflow and discharge |
+| 3b Temporal Analysis: water | 80 | Web Simulation: River Pulse in a window, terrain there and states back at the same coordinates |
 | 3b Temporal Analysis: traces | 55 | Traces: water particles leaving a point every few minutes |
 | 3b Temporal Analysis: change | 57 | Space-Time Stack: states layered with time as height |
 |  | 58 | Displacement: movement vectors between two scans |
@@ -311,6 +312,20 @@ Network is the mean flow of every river that enters the area
 (FOEN, MQ-GWN-CH: modelled, natural flow, 1981-2000, catchments
 of 3 to 500 km2). A flood is many times higher.h gives branching, natural patterns instead of
 straight raster lines.
+
+### Web Simulation
+
+Opens [River Pulse](https://dennishaus.github.io/riverpulse/) in a
+window of Rhino (or the web browser, `window` 0) and links it with
+Grasshopper. A small server on your own computer (127.0.0.1, with a
+random address) shows the page and passes terrain and states on;
+the terrain does not leave the computer. The page needs internet the
+first time and is then kept for offline use.
+
+Coordinates: the terrain is sent in metres from its first cell, the
+change in height comes back and moves your own mesh. LV95, shifted
+and local models return exactly where they were, in any unit. A river
+chosen on the map in the window comes back in LV95, minus `origin`.
 
 ## Soil, erosion and flood
 
@@ -500,12 +515,13 @@ The documentation PDF is built from the scripts and icons with
 
 ## Examples
 
-Five Grasshopper files in [`examples`](examples), each starting from the swisstopo map, so no own geometry is needed to begin:
+Six Grasshopper files in [`examples`](examples), each starting from the swisstopo map, so no own geometry is needed to begin:
 
 1. **Site model and plan**: Download, Import XYZ, Site Plan, Orthophoto, Contours, Hachures, Slope Analysis, Overlay
 2. **Water on the terrain**: Flow Lines, Watershed, Wetness Index, Flood, Wetness over Time, Legend, Export Video
 3. **Erosion**: Erosion Risk, Erosion, Hachures with fields, Section of all states, Space-Time Stack, Export Video
 4. **River and floodplain**: River Network, Flood with a river inflow, Currents, Flood Levels, Export Video
 5. **Designing in time**: Relative Area, Phases, Space to Be Filled, Adjust, Site Plan, Growth, Export Video
+6. **River in the window**: River Network, Web Simulation (River Pulse), Section of states, Space-Time Stack, Export Video
 
 Press 'browse', draw an area on the map, press 'download'. Notes on the canvas say where to set a curve or point. Values sit in Panels and can be edited; True/False in a Panel works as a switch.

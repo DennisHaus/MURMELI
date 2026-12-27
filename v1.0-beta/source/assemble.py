@@ -8,7 +8,7 @@ lib = {k: R(L + k + ".py") for k in
 part = {k: R(C + k + ".py") for k in
         ("imp_common", "cont_common", "sec_common", "water_helpers",
          "zcommon", "gen_common", "tile_common", "ortho_common",
-         "map_pick", "td_common", "vt_common")}
+         "map_pick", "td_common", "vt_common", "web_link")}
 # No '# r:' lines: MURMELI installs its packages itself (lib/boot.py,
 # once, into ~/.rhinocode/murmeli-site). The boot code goes right
 # after the docstring, before the first import of numpy.
@@ -79,6 +79,9 @@ comps = [
  ("38_wetness_event", "", "h_soil", "m_soil", W),
  ("39_flood", "", "h_flood", "m_flood", W),
  ("60_wetness_over_time", "", "h_wetp", "m_wetp", W),
+ ("80_web_simulation", "", "h_websim", "m_websim",
+  W + ["td_common", "imp_common", "map_pick", "vt_common",
+       "web_link"]),
  ("73_currents", "", "h_currents", "m_currents", W),
  ("74_phases", "", "h_phases", "m_phases", W + ["td_common"]),
  ("75_space_to_be_filled", "", "h_spacefill", "m_spacefill",
