@@ -378,7 +378,7 @@ window.MURMELI = {
       text: "Model a point cloud or mesh by hand in the Rhino viewport: raise, dig, level and smooth, with undo, contour lines and cut and fill while you draw. The strokes stay parametric: they are drawn again when the terrain changes, are saved with the Grasshopper file and can be mixed for variants." },
     { num: "54", tab: 6, section: "Processes", name: "Erosion",
       icon: "54_erosion.png", file: "v1.0-beta/UserObjects/MURMELI 54 Erosion.ghuser",
-      text: "The terrain over time: running water carries soil from where the flow speeds up and leaves it where the flow slows down (ponds, foot of slopes, fans); slopes also creep and round off. Its 'field' draws erosion as hachures and deposition as stipple in Hachures." },
+      text: "The terrain over time: running water cuts the ground, so gullies grow where it gathers (stream power law), and the soil settles in hollows and ponds; slopes also creep and round off. Its 'field' draws erosion as hachures and deposition as stipple in Hachures." },
     { num: "73", tab: 4, section: "Water", name: "Currents",
       icon: "73_currents.png", file: "v1.0-beta/UserObjects/MURMELI 73 Currents.ghuser",
       text: "How the water moves inside a river or a flood: evenly spaced streamlines of the flow worked out by Flood (with an inflow curve and a discharge for a river), heavier where the water runs fast, as moving dashes in the film." },

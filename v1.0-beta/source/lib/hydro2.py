@@ -144,66 +144,104 @@ def laplace(z):
             + p[1:-1, 2:] - 4.0 * z)
 
 
-def evolve(z0, cell, years, kt, dif, rain=1.0, max_iter=400,
-           save=0, report=None):
+def evolve(z0, cell, years, kt, dif, rain=1.0, max_iter=80,
+           save=0, report=None, settle=1.0):
     """Erosion and deposition over time.
 
-    Water (multiple flow directions) carries sediment with a
-    capacity kt * q * S^1.3 (q = upstream area per width, S =
-    slope); where the capacity drops, material settles, where it
-    grows, the ground is worn down. Slopes also creep (diffusion
-    dif, m2/yr). Edge cells keep their height (base level).
+    Running water cuts with the stream power law: rate = kt *
+    sqrt(A) * S in m/yr (A = upstream area in m2, S = slope), so
+    water that gathers digs gullies. The soil travels on and
+    settles where little water spreads out, and fills hollows
+    ('settle' = 0: it is washed away). Solved implicitly from the
+    outlets upwards (Braun and Willett 2013; deposition after
+    Davy and Lague 2009), stable for any time step. Slopes also
+    creep (diffusion dif, m2/yr). Cells at the edge where water
+    leaves keep their height (base level).
     -> final heights, saved states [(year, z)], years reached."""
-    z = z0.copy()
     ok = ~np.isnan(z0)
-    z = np.where(ok, z, np.nanmin(z0))
+    z = np.where(ok, z0, np.nanmin(z0)).astype(float)
     ny, nx = z.shape
     edge = np.zeros(z.shape, dtype=bool)
     edge[0, :] = edge[-1, :] = edge[:, 0] = edge[:, -1] = True
     edge |= ~ndimage.binary_erosion(ok, iterations=1)
-    t = 0.0
+    edge &= ok
+    inner = ok & ~edge
+    if years <= 0 or not inner.any():
+        return z0.copy(), [], max(0.0, years)
+    near = ndimage.distance_transform_edt(
+        ~inner, return_distances=False, return_indices=True)
+    per = max(1, int(save))
+    n = min(max_iter, int(math.ceil(years / 2.0)))
+    n = max(1, int(math.ceil(n / float(per)))) * per
+    dt = years / n
+    a = cell * cell
+    diag = cell * math.sqrt(2.0)
     states = []
-    marks = [years * (k + 1) / save for k in range(save)] \
-        if save else []
-    it = 0
-    while t < years - 1e-9 and it < max_iter:
-        it += 1
-        show_progress(t / max(years, 1e-9),
-                      "erosion, year {:.0f} of {:.0f}".format(t,
-                                                              years))
+    for it in range(n):
+        show_progress(it / float(n),
+                      "erosion, year {:.0f} of {:.0f}".format(
+                          it * dt, years))
+        start = z.copy()
         zm = np.where(ok, z, np.nan)
         filled, recv, order = flow_routing(zm, cell)
-        src, dst, val = mfd_links(filled, recv, cell)
-        acc = mfd_accumulate(filled, recv, order,
-                             ok * cell * cell, cell)
-        q = acc.reshape(z.shape) / cell * rain
-        fz = np.where(ok, filled, z)
-        gy, gx = np.gradient(fz, cell)
-        S = np.hypot(gx, gy)
-        cap = kt * q * np.power(S, 1.3) * cell        # m3/yr out
-        cap[~ok] = 0.0
-        cflat = cap.ravel()
-        cin = np.bincount(dst, weights=cflat[src] * val,
-                          minlength=z.size).reshape(z.shape)
-        rate = (cin - cap) / (cell * cell)            # m/yr
-        rate += dif * laplace(z) / (cell * cell)
-        rate[edge | ~ok] = 0.0
-        mx = float(np.abs(rate).max())
-        dt = years - t
-        if mx > 0:
-            dt = min(dt, 0.02 * cell / mx)
+        acc = mfd_accumulate(filled, recv, order, ok * a, cell)
+        acc = np.maximum(np.asarray(acc).ravel(), a)
+        idx = np.arange(z.size)
+        far = (np.abs(recv // nx - idx // nx)
+               + np.abs(recv % nx - idx % nx)) > 1
+        F = kt * np.sqrt(acc * rain) * dt / np.where(far, diag,
+                                                     cell)
+        wet = np.nan_to_num(filled - zm).ravel() > 1e-9
+        fl, Fl, wl = filled.ravel().tolist(), F.tolist(), \
+            wet.tolist()
+        rl, new = recv.tolist(), z.ravel().tolist()
+        old, ed = z.ravel().tolist(), edge.ravel().tolist()
+        # cutting: from the outlets upwards
+        for c in order:
+            r = rl[c]
+            if r < 0 or ed[c] or wl[c]:
+                continue
+            zr = fl[r] if wl[r] else new[r]
+            if zr < new[c]:
+                f = Fl[c]
+                new[c] = (new[c] + f * zr) / (1.0 + f)
+        # the soil on its way down: from the top to the outlets
+        load = [0.0] * len(new)
+        drop = (settle * a / acc).tolist()
+        for c in reversed(order):
+            r = rl[c]
+            q = load[c] + (old[c] - new[c])
+            if q > 0 and not ed[c]:
+                if wl[c]:
+                    d = min(q, max(0.0, fl[c] - new[c]))
+                else:
+                    # not above the ground that feeds it
+                    d = min(load[c] * min(1.0, drop[c]),
+                            0.5 * max(0.0, old[c] - new[c])
+                            + 0.05 * cell)
+                new[c] += d
+                q -= d
+            if r >= 0:
+                load[r] += q
+        z = np.array(new).reshape(ny, nx)
         if dif > 0:
-            dt = min(dt, 0.2 * cell * cell / dif)
-        nxt = [mk for mk in marks if t < mk <= t + dt + 1e-9]
-        if nxt:
-            dt = nxt[0] - t
-        z = z + rate * dt
-        t += dt
-        if nxt:
+            m = max(1, int(math.ceil(dif * dt / (0.2 * a))))
+            for _ in range(m):
+                g = dif * laplace(z) / a * (dt / m)
+                z = z + np.where(inner, g, 0.0)
+        # upper edges go down with the ground beside them
+        gone = z - start
+        side = gone[near[0], near[1]]
+        out = np.zeros(z.size, dtype=bool)
+        out[recv[(recv >= 0) & inner.ravel()]] = True
+        lift = edge & ~out.reshape(z.shape)
+        z = np.where(lift, start + np.minimum(side, 0.0), z)
+        t = (it + 1) * dt
+        if save and (it + 1) % (n // per) == 0:
             states.append((t, np.where(ok, z, np.nan)))
         if report:
-            report(t, it)
-    return np.where(ok, z, np.nan), states, t
+            report(t, it + 1)
+    return np.where(ok, z, np.nan), states, years
 
 
 # -------------------------------------------------- flood (2D)

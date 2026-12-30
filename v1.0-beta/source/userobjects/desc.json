@@ -825,7 +825,7 @@
 "film": "For Export Video: the change over the years, worn\nground in vermilion, deposits in indigo.",
 "arrows_out": "Arrow field of the soil transport on the result:\ndirection of the running water, longer where it\ncarries more soil (shaft and head per arrow).",
 "years": "Simulated years (default 100).",
-"k": "Transport coefficient (default 0.0001). It gives\nlosses of about 0.1-1 mm per year on fields; 10 x\nfor bare soil, 0.1 x under grass.",
+"k": "How easily the ground is cut (default 0.0001): about\n0.05 mm per year on a 10 % field, a centimetre where\na stream gathers. 10 x for bare soil: deep gullies in\na few hundred years; 0.1 x under grass.",
 "creep": "Soil creep in m2 per year (default 0.005): slopes\nround off slowly, edges soften.",
 "rain": "Rain factor: 1 = today, 1.2 = 20 % more (default 1).",
 "save": "Number of states in between (default 4).",
