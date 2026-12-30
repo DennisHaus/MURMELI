@@ -216,7 +216,7 @@ P("(Rhino 8)", st_sub)
 story.append(Spacer(1, 12))
 P("Developed at ETH Zurich<br/>"
   "LVML &amp; Chair of Landscape Architecture Prof. Martina Voser<br/>"
-  "by Dennis Häusler, Matthias Vollmer, Nathan Lorethan", st_sub)
+  "by Dennis Häusler, Matthias Vollmer, Nathan Loretan", st_sub)
 story.append(Spacer(1, 8))
 P("License: MIT<br/>dennishaus.github.io/MURMELI", st_sub)
 story.append(Spacer(1, 18))
@@ -330,7 +330,7 @@ doc = BaseDocTemplate(OUT, pagesize=A4, leftMargin=M, rightMargin=M,
                       topMargin=M, bottomMargin=42,
                       title="MURMELI 1.0 beta Documentation",
                       author="Dennis Häusler, Matthias Vollmer, "
-                             "Nathan Lorethan",
+                             "Nathan Loretan",
                       subject="Rhino 8 Grasshopper plug-in")
 fr = Frame(M, 42, W - 2 * M, H - M - 42, id="f", leftPadding=0,
            rightPadding=0, topPadding=0, bottomPadding=0)

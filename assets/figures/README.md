@@ -13,7 +13,7 @@ File names follow `haeusler-2026-jodla11_<figure>_<subject>_<author>`.
 |---|---|---|
 | haeusler-2026-jodla11_fig1_method-diagram.png | Fig. 1 Method diagram (digital-physical-digital workflow) | The authors |
 | haeusler-2026-jodla11_fig2_murmeli-toolbar.png | Fig. 2 Toolbar Rhino Grasshopper plug-in (Murmeli 2025) | The authors |
-| haeusler-2026-jodla11_fig3-1_inner-city-model-1-500_lorethan.jpg | Fig. 3 left: Inner city model 1:500 | N. Lorethan |
+| haeusler-2026-jodla11_fig3-1_inner-city-model-1-500_loretan.jpg | Fig. 3 left: Inner city model 1:500 | N. Loretan |
 | haeusler-2026-jodla11_fig3-2_concept-models-1-25000_student-works.jpg | Fig. 3 middle: Concept models 1:25'000 | Collective student works |
 | haeusler-2026-jodla11_fig3-3_flow-channels-1-200_chen-hou.jpg | Fig. 3 right: Flow channels 1:200 | T.-W. Chen & Y. Hou |
 | haeusler-2026-jodla11_fig4-1_mixed-models-rescan-lidar-1-25000.jpg | Fig. 4 left: Mixed models, rescan juxtaposed with LiDAR model, 1:25'000 | Design Studio 2025 |

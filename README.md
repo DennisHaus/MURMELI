@@ -120,7 +120,7 @@ Häusler, D., Vollmer, M., Voser, M., Fricker, P. (2026). Hybrid Terrain Modelin
 
 ## Credits
 
-Developed by Dennis Häusler, Nathan Lorethan and Matthias Vollmer at the Chair of Landscape Architecture of Martina Voser and the LVML, Institute for Landscape and Urban Studies, ETH Zürich. AI support was used for Python scripting.
+Developed by Dennis Häusler, Nathan Loretan and Matthias Vollmer at the Chair of Landscape Architecture of Martina Voser and the LVML, Institute for Landscape and Urban Studies, ETH Zürich. AI support was used for Python scripting.
 
 Based on the ideas of:
 
