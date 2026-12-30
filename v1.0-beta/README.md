@@ -551,6 +551,13 @@ The documentation PDF is built from the scripts and icons with
 
 [`MURMELI_1.0_beta_Source.pdf`](MURMELI_1.0_beta_Source.pdf): the source code of all components on 105 A3 pages (6 pt, two columns), every file once, with a SHA-256 fingerprint of every built script. Made with `source/userobjects/source_pdf.py`.
 
+## Credits
+
+Based on the ideas of:
+
+- [Docofossor](https://github.com/dbt-ethz/docofossor) by Mathias Bernhard and Ilmar Hurkxkens (Digital Building Technologies and Chair of Landscape Architecture of Christophe Girot, ETH Zürich, MIT license): the relative and absolute terrain operations 41 to 46 follow its 'form' and 'level', and Mesh to df writes its distance field.
+- [Landform Brush](https://zihaozhang.cc/tools/landform-brush/) by Zihao Zhang (City College of New York): shaping terrain by hand in the Rhino viewport, the inspiration for Earthworks (81). MURMELI uses its own code.
+
 ## Examples
 
 Six Grasshopper files in [`examples`](examples), each starting from the swisstopo map, so no own geometry is needed to begin:

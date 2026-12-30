@@ -3,6 +3,8 @@
 # The terrain engine of Earthworks: plain numpy, no Rhino. A stroke
 # is a list of dabs (x, y) with a tool and its settings; the
 # same strokes on the same terrain always give the same result.
+# Inspired by Landform Brush by Zihao Zhang
+# (zihaozhang.cc/tools/landform-brush); written from scratch.
 
 TOOLS = ["raise", "dig", "level", "smooth"]
 STEP = 0.15                      # distance of the dabs / radius

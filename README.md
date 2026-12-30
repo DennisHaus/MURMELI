@@ -122,6 +122,11 @@ Häusler, D., Vollmer, M., Voser, M., Fricker, P. (2026). Hybrid Terrain Modelin
 
 Developed by Dennis Häusler, Nathan Lorethan and Matthias Vollmer at the Chair of Landscape Architecture of Martina Voser and the LVML, Institute for Landscape and Urban Studies, ETH Zürich. AI support was used for Python scripting.
 
+Based on the ideas of:
+
+- [Docofossor](https://github.com/dbt-ethz/docofossor) by Mathias Bernhard and Ilmar Hurkxkens (Digital Building Technologies and Chair of Landscape Architecture of Christophe Girot, ETH Zürich, MIT license): the relative and absolute terrain operations 41 to 46 follow its 'form' and 'level', and Mesh to df writes its distance field.
+- [Landform Brush](https://zihaozhang.cc/tools/landform-brush/) by Zihao Zhang (City College of New York): shaping terrain by hand in the Rhino viewport, the inspiration for Earthworks (81). MURMELI uses its own code.
+
 Before using public open government data, check the [swisstopo terms of use](https://www.swisstopo.admin.ch/en/terms-of-use-free-geodata-and-geoservices).
 
 ## License
