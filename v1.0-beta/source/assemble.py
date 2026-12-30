@@ -155,13 +155,21 @@ open(out + "MURMELI_06_astra2_scan.py", "w").write(
 _a = R(C + "astra2_standalone.py")
 
 
-def _core(tag):
-    i = re.search(r"^# >>> " + tag + r"[ \n]", _a, re.M).start()
-    j = re.search(r"^# <<< " + tag + r"\n", _a, re.M).start()
-    return _a[i:j]
+def _core(tag, src=None):
+    s = src or _a
+    i = re.search(r"^# >>> " + tag + r"[ \n]", s, re.M).start()
+    j = re.search(r"^# <<< " + tag + r"\n", s, re.M).start()
+    return s[i:j]
 
 
 _rig = R(C + "astra2_rig.py").replace(
     "# @@CORE@@\n", _core("core") + "\n" + _core("core2"))
 open(out + "MURMELI_67_astra2_rig.py", "w").write(finish(_rig))
-print(len(comps) + 2, "scripts built")
+# 82 Handheld Scan: camera core of 06, fits of 67, scan engine
+_hand = R(C + "astra2_hand.py").replace(
+    "# @@CORE@@\n", _core("core") + "\n" + _core("core2")
+    + "\n" + _core("core3", R(C + "astra2_rig.py"))).replace(
+    "# @@ENGINE@@\n", R(C + "scan_engine.py"))
+open(out + "MURMELI_82_handheld_scan.py", "w").write(
+    finish(_hand))
+print(len(comps) + 3, "scripts built")

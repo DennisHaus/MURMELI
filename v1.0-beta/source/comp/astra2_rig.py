@@ -414,6 +414,7 @@ def match_targets(A, B):
     return T, rms, m
 
 
+# >>> core3
 def apply(T, P):
     return P @ T[:3, :3].T + T[:3, 3]
 
@@ -572,6 +573,7 @@ def markerless(P0, n0, P1):
     return np.linalg.inv(L0) @ best[1] @ L1
 
 
+# <<< core3
 def voxel_thin(P, C, cell):
     if cell <= 0 or P.shape[0] == 0:
         return P, C

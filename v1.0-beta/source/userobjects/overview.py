@@ -11,7 +11,8 @@ T = [
                  "71 Orthophoto", "79 River Network"]),
   ("Files", ["03 Import LAS LAZ COPC", "04 Import XYZ",
              "05 Import DXF"]),
-  ("Scan", ["06 Astra 2 Scan", "67 Astra 2 Rig"])]),
+  ("Scan", ["06 Astra 2 Scan", "67 Astra 2 Rig",
+            "82 Handheld Scan"])]),
  ("2 Tools", [
   ("Colour, points", ["02 swisstopo SWISSIMAGE", "08 Point Combiner", "09 Point Thinner",
               "10 Ground Filter", "11 Point Cloud Clipper",

@@ -67,7 +67,7 @@ TEMPORAL = {"55": "3b Temporal Analysis",
             "58": "3b Temporal Analysis",
             "54": "4b Temporal Design"}
 # hardware (Astra 2 camera) and the installer: not in the panel
-SKIP = ("00", "06", "67")
+SKIP = ("00", "06", "67", "82")
 COMMANDS = [("Murmeli", "Murmeli.py"),
             ("MurmeliWindow", "MurmeliWindow.py")]
 # outputs that are not added to the model unless switched on

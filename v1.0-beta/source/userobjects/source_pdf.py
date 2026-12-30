@@ -78,6 +78,12 @@ def plan():
                   "files": ["comp/astra2_rig.py"],
                   "deps": ["camera core of 06 (between '# >>> core'"
                            " and '# <<< core' marks)"]})
+    comps.append({"num": "82", "key": "82_handheld_scan",
+                  "name": names.get("82", "Handheld Scan"),
+                  "files": ["comp/astra2_hand.py",
+                            "comp/scan_engine.py"],
+                  "deps": ["camera core of 06, fits of 67 "
+                           "('core3' marks)"]})
     comps.sort(key=lambda c: (c["num"], c["key"]))
     tools = ["assemble.py"] + ["userobjects/%s" % f for f in (
         "build_uo.py", "build_installer.py", "smoke.py",

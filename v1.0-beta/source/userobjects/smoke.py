@@ -20,7 +20,7 @@ D = sys.argv[1]
 bad, desc = 0, {}
 for f in sorted(glob.glob(D + "/*.py")):
     key = os.path.basename(f)[8:-3]
-    if "astra" in f:
+    if "astra" in f or "handheld" in f:
         continue
     g = {"ghenv": MagicMock(), "__name__": "gh"}
     # Grasshopper sets every input, unconnected ones to None

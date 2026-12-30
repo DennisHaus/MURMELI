@@ -34,7 +34,7 @@ Installer cannot undo a newer installation.
 Without Grasshopper, as a Rhino panel (Rhino 8)
 1. Drag `MURMELI_1.0_beta_Panel.yak` onto the Rhino window and
    restart Rhino.
-2. Type `Murmeli`. A docked panel opens with 76 tools: a form
+2. Type `Murmeli`. A docked panel opens with 79 tools: a form
    per tool, Pick buttons, Run; results on layers
    `MURMELI::<tool>::<output>`. `MurmeliWindow` opens it as a
    window. The Astra 2 components are in Grasshopper only.
@@ -105,6 +105,7 @@ panel/              Rhino 8 panel: the tools without
 |  | 05 | DXF (swissBUILDINGS3D) |
 | 1 Import: scan | 06 | Astra 2 Scan: live point cloud at real size, snapshots, recording at an interval (film, Space-Time Stack) |
 |  | 67 | Astra 2 Rig: two or more cameras over one model, taking turns, merged into one cloud |
+|  | 82 | Handheld Scan: walk round a model with one camera, by stops or continuously, one cloud from all sides |
 | 2 Tools: colour, points | 02 | swisstopo SWISSIMAGE: colours clouds and meshes with the orthophoto |
 |  | 08 | Point Combiner |
 |  | 09 | Point Thinner |
@@ -219,6 +220,29 @@ loaded again; recalibrate after a camera moved. The table becomes
 the XY plane, Y points away from the first camera. `clouds` shows
 what each camera covers, `cell` 0.5 thins the double points where
 they overlap.
+
+With one camera in the hand, use Handheld Scan (82). It follows the
+camera by the shape of what it sees (SLAM) and joins the scans.
+
+- Stops (default): go to a place, hold still for a second. The scan is
+  taken by itself with a sound, `frames` depth images averaged. 10 to
+  20 stops round a model, at two or three heights.
+- `continuous` True: move slowly, scans are taken on the way.
+- `run` False, or `finish`: all scans are fitted to each other at once,
+  so the error left after a full round spreads evenly, and merged. Set
+  `table` to False to drop the table.
+
+Stay 0.6 to 1.2 m away (the Astra 2 sees nothing closer than 0.6 m)
+and keep part of the last view in sight. A very even model can slide:
+put a few blocks or balls round it. A low sound means the position is
+lost: go back to a place already scanned, or hold still somewhere and
+it is searched by shape. `views` shows which sides are still missing.
+Scans are kept until Rhino closes; bake or internalise the cloud. Scan
+Alignment (07) brings it onto the terrain.
+
+So far tested in simulation only: the cloud of a 400 x 300 mm model was
+within 0.5 mm for 95 % of the points, and within about 2 mm with strong
+noise and lens distortion.
 
 ## Gradients
 
