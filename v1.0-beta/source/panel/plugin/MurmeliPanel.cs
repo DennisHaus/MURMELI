@@ -25,7 +25,7 @@ using Rhino.PlugIns;
 [assembly: AssemblyCompany("Dennis Häusler")]
 [assembly: AssemblyProduct("MURMELI")]
 [assembly: AssemblyCopyright("Copyright (c) 2025-2026 " +
-                             "Dennis Häusler")]
+                             "ETH Zurich")]
 [assembly: AssemblyVersion("1.0.0.0")]
 [assembly: AssemblyFileVersion("1.0.0.0")]
 [assembly: AssemblyInformationalVersion("1.0.0-beta")]

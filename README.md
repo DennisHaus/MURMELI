@@ -120,7 +120,12 @@ Häusler, D., Vollmer, M., Voser, M., Fricker, P. (2026). Hybrid Terrain Modelin
 
 ## Credits
 
-Developed by Dennis Häusler, Nathan Loretan and Matthias Vollmer at the Chair of Landscape Architecture of Martina Voser and the LVML, Institute for Landscape and Urban Studies, ETH Zürich. AI support was used for Python scripting.
+Developed at the Chair of Landscape Architecture of Martina Voser and the LVML, Institute for Landscape and Urban Studies, ETH Zürich.
+
+- Version 1.0: Dennis Häusler
+- Up to version 0.9: Dennis Häusler, Nathan Loretan and Matthias Vollmer
+
+Claude (Anthropic) and ChatGPT (OpenAI) were used for coding.
 
 Based on the ideas of:
 
@@ -131,4 +136,4 @@ Before using public open government data, check the [swisstopo terms of use](htt
 
 ## License
 
-Plug-in and website code: [MIT](LICENSE). Figures in `assets/figures/`: Häusler et al. (2026), CC BY-ND 4.0, credits per figure in [`assets/figures/README.md`](assets/figures/README.md).
+Plug-in and website code: [MIT](LICENSE), copyright ETH Zurich. Figures in `assets/figures/`: Häusler et al. (2026), CC BY-ND 4.0, credits per figure in [`assets/figures/README.md`](assets/figures/README.md).

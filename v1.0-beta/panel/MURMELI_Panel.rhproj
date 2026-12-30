@@ -10,7 +10,7 @@
     "name": "MURMELIPanel",
     "version": "1.0.0",
     "description": "MURMELI 1.0 beta panel: the MURMELI terrain tools (swisstopo import, analysis, water, site plans) in a Rhino side panel, without Grasshopper. Command: Murmeli.",
-    "copyright": "Copyright (c) 2025-2026 Dennis Häusler",
+    "copyright": "Copyright (c) 2025-2026 ETH Zurich",
     "license": "MIT",
     "url": "https://dennishaus.github.io/MURMELI/",
     "publisher": {

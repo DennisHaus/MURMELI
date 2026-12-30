@@ -553,6 +553,15 @@ The documentation PDF is built from the scripts and icons with
 
 ## Credits
 
+Developed at the Chair of Landscape Architecture of Martina Voser and the LVML, Institute for Landscape and Urban Studies, ETH Zürich.
+
+- Version 1.0: Dennis Häusler
+- Up to version 0.9: Dennis Häusler, Nathan Loretan and Matthias Vollmer
+
+Claude (Anthropic) and ChatGPT (OpenAI) were used for coding.
+
+Copyright ETH Zurich, [MIT license](../LICENSE).
+
 Based on the ideas of:
 
 - [Docofossor](https://github.com/dbt-ethz/docofossor) by Mathias Bernhard and Ilmar Hurkxkens (Digital Building Technologies and Chair of Landscape Architecture of Christophe Girot, ETH Zürich, MIT license): the relative and absolute terrain operations 41 to 46 follow its 'form' and 'level', and Mesh to df writes its distance field.

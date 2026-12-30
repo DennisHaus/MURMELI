@@ -565,8 +565,7 @@ def write_project(version):
                 "terrain tools (swisstopo import, analysis, water, "
                 "site plans) in a Rhino side panel, without "
                 "Grasshopper. Command: Murmeli."),
-            "copyright": ("Copyright (c) 2025-2026 "
-                          "Dennis H\u00e4usler"),
+            "copyright": "Copyright (c) 2025-2026 ETH Zurich",
             "license": "MIT",
             "url": "https://dennishaus.github.io/MURMELI/",
             "publisher": {"name": "Dennis H\u00e4usler",

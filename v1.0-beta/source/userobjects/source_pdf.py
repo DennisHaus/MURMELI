@@ -93,7 +93,7 @@ class Doc(object):
                                                 pagesize=(PW, PH))
         if not dry:
             self.c.setTitle(title)
-            self.c.setAuthor("Dennis Häusler")
+            self.c.setAuthor("Dennis Häusler, ETH Zurich")
             self.c.setSubject("MURMELI source code, archive copy")
             self.c.setCreator("MURMELI source_pdf.py")
         self.page = 0
@@ -267,7 +267,9 @@ def build(doc, meta, toc_pages, marks):
               "Commit {} (github.com/DennisHaus/MURMELI)".format(
                   meta["commit"]),
               "Rhino 8, Grasshopper, Python 3",
-              "Dennis Häusler, MIT license"):
+              "Dennis Häusler. Copyright ETH Zurich, MIT license",
+              "Claude (Anthropic) and ChatGPT (OpenAI) were used "
+              "for coding"):
         doc.text(s, "Sans", 9, gap=13)
     doc.space(12)
     pre = [

@@ -216,9 +216,11 @@ P("(Rhino 8)", st_sub)
 story.append(Spacer(1, 12))
 P("Developed at ETH Zurich<br/>"
   "LVML &amp; Chair of Landscape Architecture Prof. Martina Voser<br/>"
-  "by Dennis Häusler, Matthias Vollmer, Nathan Loretan", st_sub)
+  "Version 1.0 by Dennis Häusler<br/>"
+  "Up to version 0.9 by Dennis Häusler, Matthias Vollmer, "
+  "Nathan Loretan", st_sub)
 story.append(Spacer(1, 8))
-P("License: MIT<br/>dennishaus.github.io/MURMELI", st_sub)
+P("Copyright ETH Zurich, license: MIT<br/>dennishaus.github.io/MURMELI", st_sub)
 story.append(Spacer(1, 18))
 # ribbon in two rows
 row1 = PImage.new("RGB", (1, 1))
@@ -310,6 +312,7 @@ P("The relative and absolute terrain operations (41 to 46) follow "
   "was inspired by Landform Brush by Zihao Zhang, City College of "
   "New York (zihaozhang.cc/tools/landform-brush); its code is "
   "MURMELI's own.")
+P("Claude (Anthropic) and ChatGPT (OpenAI) were used for coding.")
 
 for ti, (tab, groups) in enumerate(TABS):
     if ti == 0:
@@ -329,8 +332,7 @@ for ti, (tab, groups) in enumerate(TABS):
 doc = BaseDocTemplate(OUT, pagesize=A4, leftMargin=M, rightMargin=M,
                       topMargin=M, bottomMargin=42,
                       title="MURMELI 1.0 beta Documentation",
-                      author="Dennis Häusler, Matthias Vollmer, "
-                             "Nathan Loretan",
+                      author="Dennis Häusler, ETH Zurich",
                       subject="Rhino 8 Grasshopper plug-in")
 fr = Frame(M, 42, W - 2 * M, H - M - 42, id="f", leftPadding=0,
            rightPadding=0, topPadding=0, bottomPadding=0)
