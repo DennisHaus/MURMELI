@@ -1363,10 +1363,10 @@
 "shift": "For a place chosen in the window: suggested 'origin'.\nNothing is moved by itself."
 },
 "81_earthworks": {
-"terrain": "Terrain to model: mesh, Brep or surface (a point cloud\nneeds a mesh first). When it changes, the strokes are\ndrawn again on the new one.\nSettings: List Access, Type Hint GeometryBase.",
-"refine": "Longest mesh edge under the tool, in model units.\nCoarse meshes are divided there so the form shows.\n0 = a quarter of the radius (default), -1 = the mesh\nstays as it is.",
+"terrain": "Terrain to model: point cloud, mesh, Brep or surface.\nEvery point of a cloud moves with the ground under it.\nWhen the terrain changes, the strokes are drawn again\non the new one.\nSettings: List Access, Type Hint GeometryBase.",
+"refine": "Longest mesh edge under the tool, in model units.\nCoarse meshes are divided there so the form shows.\n0 = a quarter of the radius (default), -1 = the mesh\nstays as it is. Point cloud: cell of the surface that\nis worked, 0 = 1.5 x the point spacing.",
 "inside": "Where the slope lies:\nFalse = the curve or radius is the outline of the\n    full form, the slope lies outside (default)\nTrue = the slope lies inside and meets the\n    existing terrain exactly at the curve.",
-"result": "The modelled terrain as a mesh.",
+"result": "The modelled terrain, a cloud or a mesh like the input.",
 "cut": "Cut volume in m3.",
 "fill": "Fill volume in m3.",
 "net": "Fill minus cut in m3 (positive = material needed).",
@@ -1379,7 +1379,8 @@
 "soft": "Edge of the tool, 0 to 1 (default 0.7).\nNear 0 = flat top with steep sides, for terraces;\n1 = round, for hills and hollows.",
 "target": "Height for the tool level, in model units, for\nexample a water level or a square. Empty (default) =\nthe height where the stroke starts.",
 "contours": "Distance of the contour lines drawn while you work, in\nmodel units. 0 = none (default).",
-"strokes": "Strokes of another Earthworks ('strokes_out'), drawn\nbefore the ones made here. Cull the list to leave some out.\nEmpty = none (default). List Access, Type Hint str.",
+"strokes": "Strokes of another Earthworks ('strokes_out'), drawn\nbefore the ones made here. Cull the list to leave some\nout.\nEmpty = none (default). List Access, Type Hint str.",
+"objects": "Point clouds only. True (default) = trees and houses\nstand on the ground and move with it. False = every\npoint is ground, for scans of models.",
 "reset": "True (a Button) removes all strokes made in this\ncomponent. The ones from 'strokes' stay. Default\nFalse.",
 "strokes_out": "All strokes, one text per stroke, for 'strokes' of\nanother Earthworks (variants) or to save in a panel."
 }

@@ -354,8 +354,14 @@ the Grasshopper file. `strokes_out` lists one text per stroke; cull or
 mix them and connect them to `strokes` of another Earthworks for variants.
 Coarse meshes are divided under the tool (`refine`). While you
 work, the Grasshopper preview is off and the terrain in Rhino is
-hidden; both come back at the end. Earthworks works on meshes, not yet
-on point clouds. The same tool is in the Rhino panel.
+hidden; both come back at the end.
+
+Point clouds work too: MURMELI makes a surface from the ground points
+(`refine` sets its cell), the tools change that surface, and every
+point moves up or down with the ground under it. Trees and houses go
+along (`objects` True, default; False for scans of models), and the
+cloud keeps its points, their order and their colours. The same tool
+is in the Rhino panel.
 
 ### Web Simulation
 

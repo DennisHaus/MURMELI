@@ -37,8 +37,10 @@ def say_line(text):
 class EarthSession(object):
     """One session: from the button to Done or Discard."""
 
-    def __init__(self, mesh, own, opt, done):
+    def __init__(self, mesh, own, opt, done, cloud=None):
         self.m = mesh
+        self.cloud = cloud       # points to draw, or None
+        self.clouds = [None] * mesh.nc
         self.opt = opt           # b, r, h, s, z, contours
         self.done_fn = done      # called with strokes or None
         self.strokes = []
@@ -137,6 +139,11 @@ class EarthSession(object):
 
     # ------------------------------------------------- display
 
+    def pointed(self):
+        """True while the points are drawn, not the surface."""
+        return self.cloud is not None and \
+            self.opt.get("points", True)
+
     def make_parts(self, i):
         """Rhino meshes of chunk i: ground, cut and fill."""
         m = self.m
@@ -151,7 +158,7 @@ class EarthSession(object):
         out = []
         for k in range(3):
             f = loc[kind == k]
-            if f.shape[0] == 0:
+            if f.shape[0] == 0 or (k == 0 and self.pointed()):
                 continue
             g = rg.Mesh()
             g.Vertices.UseDoublePrecisionVertices = True
@@ -164,6 +171,11 @@ class EarthSession(object):
                 g.Normals.ComputeNormals()
             out.append((k, g))
         self.parts[i] = out
+        self.clouds[i] = None
+        if self.pointed():
+            q = self.cloud.points(m, i)
+            if len(q):
+                self.clouds[i] = make_cloud(q, self.cloud.col[i])
         c = self.opt["contours"]
         self.lines[i] = None
         if c > 0:
@@ -226,11 +238,15 @@ class EarthSession(object):
             for p in self.parts:
                 for k, g in p or ():
                     e.Display.DrawMeshShaded(g, self.mats[k])
+            for c in self.clouds:
+                if c is not None:
+                    e.Display.DrawPointCloud(c, 2)
             for ln in self.lines:
                 if ln is not None:
                     e.Display.DrawLines(ln, self.ink, 1)
         except Exception as ex:
             self.parts = [None] * self.m.nc
+            self.clouds = [None] * self.m.nc
             say_line("drawing stopped: {}".format(ex))
 
     # --------------------------------------------------- mouse
@@ -397,6 +413,8 @@ class EarthSession(object):
         if d:
             kinds = (rg.Mesh, rg.Brep, rg.Surface, rg.Extrusion,
                      rg.SubD)
+            if self.cloud is not None:
+                kinds += (rg.PointCloud,)
             for o in list(d.Objects):
                 try:
                     if o.Visible and isinstance(
@@ -585,6 +603,17 @@ class EarthSession(object):
             self.changed()
         tint.CheckedChanged += tinted
         rows.append(tint)
+        if self.cloud is not None:
+            pts = ef.CheckBox()
+            pts.Text = "show the points, not the surface"
+            pts.Checked = o.get("points", True)
+
+            def pointed(s, e):
+                self.opt["points"] = bool(pts.Checked)
+                self.dirty.update(range(m.nc))
+                self.changed()
+            pts.CheckedChanged += pointed
+            rows.append(pts)
 
         # ---- result and buttons
         self.w_i = label("")

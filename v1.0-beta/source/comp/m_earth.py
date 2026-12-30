@@ -3,9 +3,10 @@
 
 DESCRIPTIONS = {
     "terrain": (
-        "Terrain to model: mesh, Brep or surface (a point cloud\n"
-        "needs a mesh first). When it changes, the strokes are\n"
-        "drawn again on the new one.\n"
+        "Terrain to model: point cloud, mesh, Brep or surface.\n"
+        "Every point of a cloud moves with the ground under it.\n"
+        "When the terrain changes, the strokes are drawn again\n"
+        "on the new one.\n"
         "Settings: List Access, Type Hint GeometryBase."),
     "start": (
         "True (a Button) begins in the Rhino viewport\n"
@@ -40,18 +41,25 @@ DESCRIPTIONS = {
         "model units. 0 = none (default)."),
     "strokes": (
         "Strokes of another Earthworks ('strokes_out'), drawn\n"
-        "before the ones made here. Cull the list to leave some out.\n"
+        "before the ones made here. Cull the list to leave some\n"
+        "out.\n"
         "Empty = none (default). List Access, Type Hint str."),
     "refine": (
         "Longest mesh edge under the tool, in model units.\n"
         "Coarse meshes are divided there so the form shows.\n"
         "0 = a quarter of the radius (default), -1 = the mesh\n"
-        "stays as it is."),
+        "stays as it is. Point cloud: cell of the surface that\n"
+        "is worked, 0 = 1.5 x the point spacing."),
+    "objects": (
+        "Point clouds only. True (default) = trees and houses\n"
+        "stand on the ground and move with it. False = every\n"
+        "point is ground, for scans of models."),
     "reset": (
         "True (a Button) removes all strokes made in this\n"
         "component. The ones from 'strokes' stay. Default\n"
         "False."),
-    "result": "The modelled terrain as a mesh.",
+    "result": (
+        "The modelled terrain, a cloud or a mesh like the input."),
     "strokes_out": (
         "All strokes, one text per stroke, for 'strokes' of\n"
         "another Earthworks (variants) or to save in a panel."),
@@ -99,6 +107,11 @@ def save_strokes(own):
         pass                     # the panel has no file
 
 
+def cloud_mark(xyz):
+    return (xyz.shape[0],) + tuple(np.round(np.concatenate(
+        [xyz.min(0), xyz.mean(0)]), 3))
+
+
 def in_canvas():
     try:
         return COMP.OnPingDocument() is not None
@@ -120,14 +133,15 @@ def given_strokes():
     return out
 
 
-def open_session(ses, V, T, before, asked, ref):
+def open_session(ses, V, T, before, asked, ref, cloud=None):
     """Opens the session after this solution."""
     opt = ses["opt"]
     if opt is None or ses["asked"] != asked:
         # new inputs win over the settings of the last time
         opt = dict(zip(("b", "r", "h", "s", "z", "contours"),
                        asked))
-        opt["tint"] = (ses["opt"] or {}).get("tint", True)
+        for k in ("tint", "points"):
+            opt[k] = (ses["opt"] or {}).get(k, True)
         ses["opt"], ses["asked"] = opt, asked
     own = list(ses["own"])
     ses["live"] = True
@@ -143,14 +157,15 @@ def open_session(ses, V, T, before, asked, ref):
     def go():
         try:
             V2, T2, held = V, T, True
-            if ref >= 0:
+            if ref >= 0 and cloud is None:
                 V2, T2, _, held = refine_to(
                     V, T, ref or opt["r"] / 4.0, None, None,
                     SESSION_LIMIT)
             m = GroundMesh(V2, T2)
             for st in before:
                 m.update(m.draw(st))
-            EarthSession(m, own, opt, done).run()
+            pts = None if cloud is None else CloudParts(m, *cloud)
+            EarthSession(m, own, opt, done, pts).run()
         except Exception as ex:
             done(None, "{}: {}".format(type(ex).__name__, ex))
     try:
@@ -169,19 +184,33 @@ def main():
     canvas = in_canvas()
     t = load_terrain()
     if t is None:
-        remark("Connect a mesh to 'terrain', then press "
-               "'start'.")
-        out["info"] = "Connect a terrain mesh, then 'start'."
+        remark("Connect a point cloud or mesh to 'terrain', then "
+               "press 'start'.")
+        out["info"] = "Connect a terrain, then 'start'."
         return out
+    ref = get_opt("refine", 0.0, float)
+    ground = None
     if t.kind == "cloud":
-        warn("Earthworks needs a mesh. Make one from the cloud first "
-             "(Mesh from Points, or the XYZ import).")
-        out["info"] = "A point cloud does not work yet."
-        return out
-    V, T = t.xyz, triangles(t.faces)
-    mark = (V.shape[0], T.shape[0]) + tuple(
-        np.round(np.concatenate([V.min(0), V.max(0),
-                                 V.mean(0)]), 3))
+        if len(t.xyz) < 50:
+            warn("The cloud has too few points.")
+            return out
+        objects = bool(get_opt("objects", True, bool))
+        key = cloud_mark(t.xyz) + (ref, objects)
+        ground = ses.get("ground")
+        if ground is None or ground[0] != key:
+            ground = (key, CloudGround(t.xyz, max(ref, 0.0),
+                                       objects, s))
+            ses["ground"] = ground
+        ground = ground[1]
+        V, T = ground.V, ground.T
+        if len(T) == 0:
+            warn("No surface could be made from this cloud. Set "
+                 "'refine' larger.")
+            return out
+        mark = key[:7]
+    else:
+        V, T = t.xyz, triangles(t.faces)
+        mark = cloud_mark(V) + (T.shape[0],)
     if get_opt("reset", False, bool) and not ses["live"]:
         ses["own"] = []
         save_strokes([])
@@ -190,7 +219,6 @@ def main():
     ses["mark"] = mark
     before = given_strokes()
 
-    ref = get_opt("refine", 0.0, float)
     size = float(np.ptp(V[:, :2], axis=0).max())
     r = get_opt("radius", 0.0, float)
     if r <= 0:
@@ -208,12 +236,14 @@ def main():
             remark("'start' was already True when the file "
                    "opened: set it to False and True again.")
         else:
-            open_session(ses, V, T, before, asked, ref)
+            open_session(ses, V, T, before, asked, ref,
+                         None if ground is None else
+                         (ground, t.xyz, t.colors))
 
     # ---- the strokes on this terrain
     todo = before + ses["own"]
     F, argb, note = t.faces, t.argb, ""
-    if todo and ref >= 0:
+    if todo and ref >= 0 and ground is None:
         L = ref or min(st["r"] for st in todo) / 4.0
         n0 = T.shape[0]
         V, T, argb, held = refine_to(
@@ -234,7 +264,14 @@ def main():
         new[:, 2] = m.heights()
     dz = new[:, 2] - V[:, 2]
     cut, fill = mesh_volume(V, T, dz)
-    out["result"] = build_mesh(new, F, argb)
+    if ground is None:
+        out["result"] = build_mesh(new, F, argb)
+        what = "mesh: {:,} triangles{}".format(T.shape[0], note)
+    else:
+        out["result"] = make_cloud(
+            ground.move(t.xyz, dz) if todo else t.xyz, t.colors)
+        what = "cloud: {:,} points, surface cell {:.3g}".format(
+            len(t.xyz), ground.cell)
     s3 = s ** 3
     out["cut"] = round(abs(cut) * s3, 3)
     out["fill"] = round(abs(fill) * s3, 3)
@@ -251,7 +288,7 @@ def main():
         else "'start' begins",
         "{} stroke(s), {} from 'strokes'".format(
             len(todo), len(before)),
-        "mesh: {:,} triangles{}".format(T.shape[0], note),
+        what,
         "cut {:,.2f} m3, fill {:,.2f} m3, net {:+,.2f} m3".format(
             max(0.0, out["cut"]), max(0.0, out["fill"]),
             out["net"] + 0.0),

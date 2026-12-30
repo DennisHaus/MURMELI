@@ -375,7 +375,7 @@ window.MURMELI = {
       text: "Finds the easiest route across the terrain between two points: short, but avoiding steep slopes." },
     { num: "81", tab: 5, section: "By hand", name: "Earthworks",
       icon: "81_earthworks.png", file: "v1.0-beta/UserObjects/MURMELI 81 Earthworks.ghuser",
-      text: "Model the terrain by hand in the Rhino viewport: raise, dig, level and smooth, with undo, contour lines and cut and fill while you draw. The strokes stay parametric: they are drawn again when the terrain changes, are saved with the Grasshopper file and can be mixed for variants." },
+      text: "Model a point cloud or mesh by hand in the Rhino viewport: raise, dig, level and smooth, with undo, contour lines and cut and fill while you draw. The strokes stay parametric: they are drawn again when the terrain changes, are saved with the Grasshopper file and can be mixed for variants." },
     { num: "54", tab: 6, section: "Processes", name: "Erosion",
       icon: "54_erosion.png", file: "v1.0-beta/UserObjects/MURMELI 54 Erosion.ghuser",
       text: "The terrain over time: running water carries soil from where the flow speeds up and leaves it where the flow slows down (ponds, foot of slopes, fans); slopes also creep and round off. Its 'field' draws erosion as hachures and deposition as stipple in Hachures." },
