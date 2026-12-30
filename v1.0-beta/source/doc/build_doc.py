@@ -221,7 +221,7 @@ P("Developed at ETH Zurich<br/>"
   "Nathan Loretan", st_sub)
 story.append(Spacer(1, 8))
 P("Copyright ETH Zurich, license: MIT<br/>dennishaus.github.io/MURMELI", st_sub)
-story.append(Spacer(1, 18))
+story.append(Spacer(1, 10))
 # ribbon in two rows
 row1 = PImage.new("RGB", (1, 1))
 ims = [PImage.open(S + "strip_%s.png" % t.split()[0]) for t, _ in TABS]
@@ -259,7 +259,7 @@ INTRO = (
     "PDF and videos. Nothing is moved by default: data stays in LV95; "
     "connect a 'shift' output to the 'origin' inputs to work near 0/0.")
 P(INTRO)
-story.append(Spacer(1, 14))
+story.append(Spacer(1, 7))
 P("<b>Installation</b>", st_head)
 for t in (
     "1 Drag MURMELI_1.0_beta_Installer.ghuser onto the Grasshopper "
@@ -283,7 +283,7 @@ P("With 'remove_old' set to True, the files of MURMELI 0.8 and 0.9 "
   "the User Object folder. Nothing is deleted. By hand: copy the "
   ".ghuser files from UserObjects into File › Special Folders › User "
   "Object Folder and restart Rhino.")
-story.append(Spacer(1, 14))
+story.append(Spacer(1, 7))
 P("<b>Requirements</b>", st_head)
 P("Rhino 8. MURMELI installs its Python packages itself, once, into "
   "its own folder ~/.rhinocode/murmeli-site (numpy, scipy, laspy, lazrs, "
@@ -293,19 +293,18 @@ P("Rhino 8. MURMELI installs its Python packages itself, once, into "
   "internet. If Rhino reports a corrupted Python environment, replace "
   "MURMELI components from an earlier build on the canvas and restart "
   "Rhino.")
-story.append(Spacer(1, 14))
+story.append(Spacer(1, 7))
 P("<b>Reading this documentation</b>", st_head)
 P("Words in quotes are inputs or outputs of the component. Every "
   "input and output also has a description: hover over it in "
   "Grasshopper. This is a beta: please report problems to "
   "haeusler@arch.ethz.ch.")
-story.append(Spacer(1, 14))
+story.append(Spacer(1, 7))
 P("<b>Data</b>", st_head)
 P("Before using open government data, check the swisstopo terms of "
   "use. Site Plan can read OpenStreetMap: © OpenStreetMap "
   "contributors, ODbL. Wetness over Time reads MeteoSwiss open data.")
-story.append(Spacer(1, 14))
-story.append(CondPageBreak(90))
+story.append(Spacer(1, 7))
 P("<b>Credits</b>", st_head)
 P("The relative and absolute terrain operations (41 to 46) follow "
   "Docofossor by Mathias Bernhard and Ilmar Hurkxkens, ETH Zurich, "
