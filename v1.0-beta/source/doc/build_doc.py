@@ -305,6 +305,7 @@ P("Before using open government data, check the swisstopo terms of "
   "use. Site Plan can read OpenStreetMap: © OpenStreetMap "
   "contributors, ODbL. Wetness over Time reads MeteoSwiss open data.")
 story.append(Spacer(1, 14))
+story.append(CondPageBreak(90))
 P("<b>Credits</b>", st_head)
 P("The relative and absolute terrain operations (41 to 46) follow "
   "Docofossor by Mathias Bernhard and Ilmar Hurkxkens, ETH Zurich, "
