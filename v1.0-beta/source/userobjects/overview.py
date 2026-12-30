@@ -47,7 +47,7 @@ T = [
                 "46 Absolute Surface"]),
   ("Texture and forms", ["47 Smooth", "48 Noise", "49 Wave",
                          "50 Pattern", "51 Stamp", "52 Drape"]),
-  ("Route", ["53 Route"])]),
+  ("Route", ["53 Route"]), ("By hand", ["81 Earthworks"])]),
  ("4b Temporal Design", [
   ("Processes", ["54 Erosion", "77 Growth"]),
   ("Sequence", ["74 Phases"]),

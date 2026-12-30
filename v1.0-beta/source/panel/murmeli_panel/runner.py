@@ -454,7 +454,10 @@ class Runner(object):
         geo = {n: g for n, g in geo.items() if g}
         if not geo:
             return 0
-        sig = signature(outs)
+        # numbers too: a form inside the same outline is new
+        sig = signature(outs) + "|" + repr(sorted(
+            (n, v) for n, v in res.outputs.items()
+            if isinstance(v, (int, float))))
         if auto and sig == self.last_sig.get(tool_id):
             return 0
         self.last_sig[tool_id] = sig

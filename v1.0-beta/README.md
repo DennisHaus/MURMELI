@@ -165,6 +165,7 @@ panel/              Rhino 8 panel: the tools without
 |  | 51 | Stamp |
 |  | 52 | Drape |
 | 4a Spatial Design: route | 53 | Route with a gradient limit |
+| 4a Spatial Design: by hand | 81 | Earthworks: raise, dig, level and smooth by hand in the Rhino viewport, cut and fill live |
 | 4b Temporal Design: processes | 54 | Erosion: the terrain after years of rain and creep, with transport arrows |
 |  | 77 | Growth: trees grow year by year, crowns, volumes, canopy cover and a film |
 | 4b Temporal Design: sequence | 74 | Phases: a design as a sequence, blended for any moment, cut and fill from phase to phase |
@@ -302,7 +303,8 @@ the longer side) but draw the results on your terrain: flow
 lines and streams are smooth curves, the terrain is coloured
 through its vertices, outlines and shorelines are interpolated
 between raster points. Flow accumulation uses multiple flow
-directions, whic
+directions, which gives branching, natural patterns instead of
+straight raster lines.
 
 Connect `rivers` of River Network (or drawn curves) to Flow Lines
 or Watershed: the water then follows the real rivers through
@@ -310,8 +312,26 @@ culverts, under bridges and across flat valley floors, where the
 terrain model alone is a dam or a plain. `discharge` of River
 Network is the mean flow of every river that enters the area
 (FOEN, MQ-GWN-CH: modelled, natural flow, 1981-2000, catchments
-of 3 to 500 km2). A flood is many times higher.h gives branching, natural patterns instead of
-straight raster lines.
+of 3 to 500 km2). A flood is many times higher.
+
+### Earthworks
+
+`start` (a Button) begins in the Rhino viewport. Drag over
+the terrain; hold Shift to smooth; type a number for the radius;
+Enter or Done ends. A small window holds the tools, radius,
+height, edge, a fixed height for Level, contour lines, undo and redo,
+and shows cut and fill in m3 while you draw (yellow = taken away,
+red = new). One pass of Raise or Dig changes the ground by exactly
+`height` in the middle, a single click does the same.
+
+The component keeps the strokes, not a mesh: change the terrain
+upstream and they are drawn again on the new one. They are saved in
+the Grasshopper file. `strokes_out` lists one text per stroke; cull or
+mix them and connect them to `strokes` of another Earthworks for variants.
+Coarse meshes are divided under the tool (`refine`). While you
+work, the Grasshopper preview is off and the terrain in Rhino is
+hidden; both come back at the end. Earthworks works on meshes, not yet
+on point clouds. The same tool is in the Rhino panel.
 
 ### Web Simulation
 

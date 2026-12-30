@@ -241,7 +241,7 @@ story.append(Spacer(1, 14))
 INTRO = (
     "The plug-in is structured in 0 Installer, 1 Import, 2 Tools, "
     "3a Spatial Analysis, 3b Temporal Analysis, 4a Spatial Design, "
-    "4b Temporal Design and 5 Export. Version 1.0 beta has 79 "
+    "4b Temporal Design and 5 Export. Version 1.0 beta has 81 "
     "components. All of them are Python 3 script components for "
     "Rhino 8; they do not run in Rhino 7 (the components of version 0.8 "
     "still do). The importers are made for swisstopo data "
@@ -272,7 +272,7 @@ story.append(Spacer(1, 6))
 P("Without Grasshopper: drag MURMELI_1.0_beta_Panel.yak onto the "
   "Rhino window and restart Rhino; the command Murmeli opens the "
   "tools as a panel in the side bar (all but the installer and the "
-  "Astra 2 camera). Five "
+  "Astra 2 camera). Six "
   "example files in v1.0-beta/examples show the components working "
   "together, each starting from the swisstopo map.")
 story.append(Spacer(1, 6))

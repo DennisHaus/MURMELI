@@ -1361,5 +1361,26 @@
 "csv": "Path of 'table' as a file: from Climate Data to 'table'\nof Wetness over Time.",
 "legend": "Legends of the colours.",
 "shift": "For a place chosen in the window: suggested 'origin'.\nNothing is moved by itself."
+},
+"81_earthworks": {
+"terrain": "Terrain to model: mesh, Brep or surface (a point cloud\nneeds a mesh first). When it changes, the strokes are\ndrawn again on the new one.\nSettings: List Access, Type Hint GeometryBase.",
+"refine": "Longest mesh edge under the tool, in model units.\nCoarse meshes are divided there so the form shows.\n0 = a quarter of the radius (default), -1 = the mesh\nstays as it is.",
+"inside": "Where the slope lies:\nFalse = the curve or radius is the outline of the\n    full form, the slope lies outside (default)\nTrue = the slope lies inside and meets the\n    existing terrain exactly at the curve.",
+"result": "The modelled terrain as a mesh.",
+"cut": "Cut volume in m3.",
+"fill": "Fill volume in m3.",
+"net": "Fill minus cut in m3 (positive = material needed).",
+"info": "Summary of the operation.",
+"slope": "True = orient along the terrain: wave crests and\ntile rows follow the contour lines (perpendicular\nto the slope), stamps face downhill. 'angle' then\nturns them further. False = fixed direction\n(default).",
+"start": "True (a Button) begins in the Rhino viewport\nand opens the window with the tools. Drag over the\nterrain, Shift smooths, Enter or Done ends. Default\nFalse.",
+"tool": "Tool at the start, changed in the window later:\n0 raise (default): adds ground\n1 dig: takes ground away\n2 level: brings the ground to one height\n3 smooth: evens out bumps",
+"radius": "Radius of the tool at the start, in model units.\nLarger = wider forms. 0 = 1/20 of the terrain\n(default). It also sets how fine a coarse mesh is\ndivided, see 'refine'.",
+"height": "What one pass of raise or dig adds or takes in the\nmiddle of the tool, in model units (default 1 m).\nA second pass adds it again.",
+"soft": "Edge of the tool, 0 to 1 (default 0.7).\nNear 0 = flat top with steep sides, for terraces;\n1 = round, for hills and hollows.",
+"target": "Height for the tool level, in model units, for\nexample a water level or a square. Empty (default) =\nthe height where the stroke starts.",
+"contours": "Distance of the contour lines drawn while you work, in\nmodel units. 0 = none (default).",
+"strokes": "Strokes of another Earthworks ('strokes_out'), drawn\nbefore the ones made here. Cull the list to leave some out.\nEmpty = none (default). List Access, Type Hint str.",
+"reset": "True (a Button) removes all strokes made in this\ncomponent. The ones from 'strokes' stay. Default\nFalse.",
+"strokes_out": "All strokes, one text per stroke, for 'strokes' of\nanother Earthworks (variants) or to save in a panel."
 }
 }
