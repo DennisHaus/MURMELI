@@ -32,7 +32,7 @@ def wanted():
             continue
         i = len(out)
         if q not in out:
-            out[q] = s[min(i, len(s) - 1)] if s else 1.0
+            out[q] = s[min(i, len(s) - 1)] if s else 0.75
     return out
 
 
@@ -179,6 +179,10 @@ def contour_cover(v, g, size, step, share):
             order=3, mode="nearest")
     if step <= 0:
         q = g.full[m]
+        # near and far in one picture: fit the near ground
+        f = np.percentile(v.depth[k][~v.far[k]], (20, 50, 90))
+        if f[2] > 8 * f[0]:
+            mpp *= f[0] / f[1]
         step = nice(max(26 * v.W / 1000.0 * mpp * tan,
                         float(q.max() - q.min()) / 90.0))
     on = (v.what == GROUND).reshape(v.H, v.W)
@@ -214,62 +218,90 @@ def contour_cover(v, g, size, step, share):
 
 def hachure_lines(v, g, step, rng):
     """Strokes down the slope from contour to contour, bold on
-    steep ground: (xy (n, k, 2), thickness 0-1)."""
-    m, mpp, tan = seen_cells(v, g)
-    if not m.any():
-        return None, None, 1.0
+    steep ground; finer and closer the nearer they are.
+    -> [(xy (n, k, 2), width (n,) in model units)], number"""
+    seen, _, _ = seen_cells(v, g)
+    if not seen.any():
+        return [], 0
     z = ndimage.gaussian_filter(g.full, 1.5)
     gy, gx = np.gradient(z, g.cell)
+    tan = np.hypot(gx, gy)
+    ny, nx = z.shape
+    X, Y = np.meshgrid(g.x0 + (np.arange(nx) + 0.5) * g.cell,
+                       g.y0 + (np.arange(ny) + 0.5) * g.cell)
+    dist = np.sqrt((X - v.o[0]) ** 2 + (Y - v.o[1]) ** 2
+                   + (z - v.o[2]) ** 2)
+    rise = np.abs(z - v.o[2]) / np.maximum(dist, 1e-9)
+    band = np.floor(np.log2(np.maximum(dist, 1e-6))).astype(int)
     u = v.W / 1000.0
-    lo, hi = float(z[m].min()), float(z[m].max())
-    if step <= 0:
-        step = max(30 * u * mpp * tan, (hi - lo) / 140.0)
-    step = max(step, (hi - lo) / 400.0)
-    gap = 7.0 * u * mpp
-    P, S = [], []
-    for i in range(int(np.ceil(lo / step)),
-                   int(np.floor(hi / step)) + 1):
-        q = level_cuts(z, m, i * step)
-        if not len(q):
+    out, total = [], 0
+    for b in np.unique(band[seen]):
+        # a ring around the eye; its cells and their neighbours
+        m = seen & (band == b)
+        mpp = 1.4 * 2.0 ** b / v.px
+        gap = 7.0 * u * mpp
+        t = max(0.03, float(np.median(tan[m])))
+        # seen flat, the rows move together: further apart
+        c = float(np.clip(np.median(rise[m]) + 0.5 * t, 0.08,
+                          1.0))
+        s = step or 2.0 ** np.round(np.log2(
+            30 * u * mpp * t / np.sqrt(c)))
+        m = ndimage.binary_dilation(m, iterations=1) & g.ok
+        lo, hi = float(z[m].min()), float(z[m].max())
+        s = max(s, (hi - lo) / 400.0, 1e-6)
+        P, S = [], []
+        for i in range(int(np.ceil(lo / s)),
+                       int(np.floor(hi / s)) + 1):
+            q = level_cuts(z, m, i * s)
+            if not len(q):
+                continue
+            # points on the contour, one in each piece of 'gap'
+            n = np.maximum(1, np.ceil(np.hypot(*(
+                q[:, 1] - q[:, 0]).T) * g.cell / (0.5 * gap)))
+            k = np.repeat(np.arange(len(q)), n.astype(int))
+            q = world_xy(g, q[k, 0] + rng.random((len(k), 1)) * (
+                q[k, 1] - q[k, 0]))
+            f = np.sqrt((q[:, 0] - v.o[0]) ** 2
+                        + (q[:, 1] - v.o[1]) ** 2
+                        + (i * s - v.o[2]) ** 2)
+            q = q[(f >= 2.0 ** b) & (f < 2.0 ** (b + 1))]
+            c = np.floor((q - [g.x0, g.y0]) / gap).astype(
+                np.int64)
+            _, j = np.unique(c[:, 0] * 10000019 + c[:, 1],
+                             return_index=True)
+            P.append(q[j])
+            S.append(np.full(len(j), (i - 0.93) * s))
+        if not P:
             continue
-        # points along the contour, one in every piece of 'gap'
-        n = np.maximum(1, np.ceil(np.hypot(*(
-            q[:, 1] - q[:, 0]).T) * g.cell / (0.5 * gap)))
-        k = np.repeat(np.arange(len(q)), n.astype(int))
-        q = world_xy(g, q[k, 0] + rng.random((len(k), 1)) * (
-            q[k, 1] - q[k, 0]))
-        c = np.floor((q - [g.x0, g.y0]) / gap).astype(np.int64)
-        _, j = np.unique(c[:, 0] * 10000019 + c[:, 1],
-                         return_index=True)
-        P.append(q[j])
-        S.append(np.full(len(j), (i - 0.93) * step))
-    if not P:
-        return None, None, gap
-    P, S = np.concatenate(P), np.concatenate(S)
-    if len(P) > 150000:
-        j = rng.choice(len(P), 150000, replace=False)
-        P, S = P[j], S[j]
-    a = np.hypot(g.at(gx, P[:, 0], P[:, 1]),
-                 g.at(gy, P[:, 0], P[:, 1]))
-    # none on level ground
-    j = a > 0.035
-    P, S, a = P[j], S[j], a[j]
-    # as long as the way to the next contour, but not endless
-    far = np.minimum(step / a, 9.0 * gap)
-    k = 9
-    H = np.zeros((len(P), k, 2))
-    H[:, 0] = P
-    go = np.ones(len(P), bool)
-    for i in range(1, k):
-        b = np.column_stack([g.at(gx, P[:, 0], P[:, 1]),
-                             g.at(gy, P[:, 0], P[:, 1])])
-        b /= np.maximum(np.hypot(*b.T), 1e-9)[:, None]
-        N = P - b * (far * 1.15 / (k - 1))[:, None]
-        go &= g.at(z, N[:, 0], N[:, 1]) > S
-        P = np.where(go[:, None], N, P)
-        H[:, i] = P
-    return H, np.clip(np.degrees(np.arctan(a)) / 45.0, 0.12,
-                      1.0), gap
+        P, S = np.concatenate(P), np.concatenate(S)
+        if len(P) > 60000:
+            j = rng.choice(len(P), 60000, replace=False)
+            P, S = P[j], S[j]
+        a = np.hypot(g.at(gx, P[:, 0], P[:, 1]),
+                     g.at(gy, P[:, 0], P[:, 1]))
+        # none on level ground
+        j = a > 0.02
+        P, S, a = P[j], S[j], a[j]
+        if not len(P):
+            continue
+        # to the next contour, but not endless
+        far = np.minimum(s / a, 12.0 * gap)
+        k = 9
+        H = np.zeros((len(P), k, 2))
+        H[:, 0] = P
+        go = np.ones(len(P), bool)
+        for i in range(1, k):
+            d = np.column_stack([g.at(gx, P[:, 0], P[:, 1]),
+                                 g.at(gy, P[:, 0], P[:, 1])])
+            d /= np.maximum(np.hypot(*d.T), 1e-9)[:, None]
+            N = P - d * (far * 1.15 / (k - 1))[:, None]
+            go &= g.at(z, N[:, 0], N[:, 1]) > S
+            P = np.where(go[:, None], N, P)
+            H[:, i] = P
+        out.append((H, 0.42 * gap * np.clip(np.degrees(
+            np.arctan(a)) / 45.0, 0.2, 1.0)))
+        total += len(H)
+    return out, total
 
 
 def stamp(v, g, size, xy, wide, lo, hi, taper=None):
@@ -321,14 +353,15 @@ def drawn_lines(v, g, size, want, rng):
     step = max(0.0, get_opt("draw_step", 0.0, float))
     if 1 in want:
         show_progress(0.5, "hachures")
-        H, t, gap = hachure_lines(v, g, step, rng)
-        if H is not None and len(H):
+        L, n = hachure_lines(v, g, step, rng)
+        if n:
             s = want[1]
-            c = stamp(v, g, size, H, 0.42 * gap * t * max(1.0, s),
-                      0.0006, 0.006, np.linspace(1.0, 0.45,
-                                                 H.shape[1]))
+            H = np.concatenate([q[0] for q in L])
+            t = np.concatenate([q[1] for q in L])
+            c = stamp(v, g, size, H, t * max(1.0, s), 0.0006,
+                      0.006, np.linspace(1.0, 0.45, H.shape[1]))
             out.append((c, min(1.0, s)))
-            said.append("{:,} hachures".format(len(H)))
+            said.append("{:,} hachures".format(n))
     if 2 in want:
         show_progress(0.52, "contours")
         c, step = contour_cover(v, g, size, step, want[2])

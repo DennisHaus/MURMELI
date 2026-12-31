@@ -1211,7 +1211,7 @@ def watercolour(v, pic, F, size, u, rng):
         c = ndimage.gaussian_filter(v.wash[1] * g, (
             1.6 * u, 1.6 * u, 0)) / ndimage.gaussian_filter(
                 g, (1.6 * u, 1.6 * u, 0))
-        dens = dens * (1 - 0.45 * np.clip(b, 0, 1)) - b * np.log(
+        dens = dens * (1 - np.clip(1.7 * b, 0, 0.85)) - b * np.log(
             np.clip(to_size(c, size) + 8, 8, 258) / 258.0)
     # pigment: clouds of it, grains in the hollows of the paper
     bloom = soft_noise(sh, 38 * u * k, rng)

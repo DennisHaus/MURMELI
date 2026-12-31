@@ -77,7 +77,7 @@ DESCRIPTIONS = {
         "pencil in the sketch. Dark colours count as much,\n"
         "light ones as little. List Access."),
     "map_share": (
-        "Strength of the map, 0 to 1 (default 0.85)."),
+        "Strength of the map, 0 to 1 (default 0.75)."),
     "map_flip": (
         "True = light colours of the map count as much. Default\n"
         "False."),
@@ -89,8 +89,8 @@ DESCRIPTIONS = {
         "and 'streams' of Flow Lines, rivers, contours, paths.\n"
         "They get wider along their way. List Access."),
     "line_share": (
-        "Strength of the lines: 0 = none, 0.5 = pale, 1 =\n"
-        "default, above 1 also wider, up to 3."),
+        "Strength of the lines: 0 = none, 0.4 = pale, 0.75 =\n"
+        "default, 1 = full, above 1 also wider, up to 3."),
     "line_density": (
         "Share of the lines that are drawn, 0 to 1 (default 1 =\n"
         "all). The long ones stay, spread over the site, so 0.1\n"
@@ -104,7 +104,7 @@ DESCRIPTIONS = {
     "draw_share": (
         "Strength of each analysis in 'draw', in the same\n"
         "order: 0 to 1, for hachures and contours up to 2\n"
-        "(bolder). Empty = 1. The last one counts for the\n"
+        "(bolder). Empty = 0.75. The last one counts for the\n"
         "rest. List Access."),
     "draw_step": (
         "Height between two contours, or two rows of hachures,\n"
@@ -679,7 +679,7 @@ def read_map(g):
     if get_opt("map_flip", False, bool):
         val[ok] = 1 - val[ok]
     val = ndimage.gaussian_filter(val, 0.8)
-    much = min(1.0, max(0.0, get_opt("map_share", 0.85, float)))
+    much = min(1.0, max(0.0, get_opt("map_share", 0.75, float)))
     own = None
     if get_opt("map_colours", False, bool):
         for k in range(3):
@@ -723,7 +723,8 @@ def line_cover(v, g, size, unit):
     from PIL import Image, ImageDraw
     crvs = load_curves("lines")
     part = min(1.0, max(0.0, get_opt("line_density", 1.0, float)))
-    share = min(3.0, max(0.0, get_opt("line_share", 1.0, float)))
+    share = min(3.0, max(0.0, get_opt("line_share", 0.75,
+                                         float)))
     if not crvs or part <= 0 or share <= 0:
         return None
     L = [np.asarray(curve_polyline(c, 2.0 * g.cell), float)
@@ -738,6 +739,11 @@ def line_cover(v, g, size, unit):
     # many lines are drawn finer than a few
     wide = wide or 0.0022 * math.hypot(*g.z.shape) * g.cell * min(
         1.0, (150.0 / max(1, len(L))) ** 0.4)
+    # seen from near they are not bars but lines
+    k = np.flatnonzero((v.what == GROUND) & ~v.far)
+    if k.size and get_opt("line_width", 0.0, float) <= 0:
+        wide = min(wide, 0.0070 * v.W * float(np.percentile(
+            v.depth[k], 25)) / v.px)
     wide *= max(1.0, share)
     s = size[0] * f / float(v.W)
     lo, hi = 0.0007 * size[0] * f, 0.012 * size[0] * f
@@ -755,18 +761,33 @@ def line_cover(v, g, size, unit):
         ok[i[~(near & (v.what[q] == GROUND))]] = False
         # wider down the line, as water gathers
         t = np.linspace(0.45, 1.0, len(P))
-        w = np.clip(wide * t * v.px * s / np.maximum(z, 1e-6),
-                    lo, hi)
+        w = wide * t * v.px * s / np.maximum(z, 1e-6)
+        # on ground seen flat a line across is thin, one that
+        # runs away from the eye keeps its width
+        q = np.clip(y, 0, v.H - 1).astype(int) * v.W + np.clip(
+            x, 0, v.W - 1).astype(int)
+        c = np.abs((v.D[q] * v.N[q]).sum(1)) / np.linalg.norm(
+            v.D[q], axis=1)
+        dx, dy = np.gradient(x), np.gradient(y)
+        n = np.maximum(np.hypot(dx, dy), 1e-9)
+        w = w * np.sqrt((dy / n) ** 2 + (
+            dx / n * np.clip(1.5 * c, 0.4, 1)) ** 2)
+        # too fine to be drawn: paler instead
+        pale = np.rint(255 * np.clip(w / lo, 0.25, 1)).astype(
+            int)
+        w = np.clip(w, lo, hi)
         for a in range(len(P) - 1):
             if ok[a] and ok[a + 1]:
                 r = max(1, int(round(w[a])))
                 d.line([x[a] * s, y[a] * s, x[a + 1] * s,
-                        y[a + 1] * s], fill=255, width=r)
+                        y[a + 1] * s], fill=int(pale[a]),
+                       width=r)
                 if r > 3:
                     d.ellipse([x[a] * s - r / 2.0,
                                y[a] * s - r / 2.0,
                                x[a] * s + r / 2.0,
-                               y[a] * s + r / 2.0], fill=255)
+                               y[a] * s + r / 2.0],
+                              fill=int(pale[a]))
     return min(1.0, share) * np.asarray(im.resize(
         size, Image.LANCZOS), float) / 255
 

@@ -391,6 +391,8 @@ possible, `draw_share` sets the strength of each: 1 hachures, 2
 contours, 3 slope angle (classes from 30, 35, 40 and 45 degrees, or
 your own in `slope_from`), 4 aspect, 5 hollows and ridges, 6 heights.
 `draw_step` is the height between contours or rows of hachures.
+Maps, lines and analyses are laid on at 75 % by default, so the
+painting shows through; 1 is full strength.
 
 `relief` sets how strongly light and shade model the ground;
 2 helps on flat meadows. Water mirrors the land and the sky.
