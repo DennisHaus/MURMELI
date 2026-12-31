@@ -8,7 +8,8 @@ clouds, painted in strokes that follow the form of the ground.
 The manners: soft light, after Segantini (threads of pure
 colour), Kirchner (angular planes, dark contours), Turner
 (watercolour, a blue and a red one), Hodler (calm planes, blue
-contour) and the Japanese woodblock. Two of them can be mixed.
+contour), the Japanese woodblock and the pencil. Several can be
+mixed. Flow lines and maps of the analyses are painted in.
 Each has its own sun and sky, all of it can be changed. Writes
 a PNG.
 
@@ -28,14 +29,23 @@ INPUTS
   lens      float  lens in mm (0 = 35, first person 24)
   manner    int    0 light, 1 Segantini (default), 2 Kirchner,
                    3 Turner blue, 4 Hodler, 5 woodblock,
-                   6 Turner red
-  manner2   int    second manner to mix in (empty = none)
-  blend     float  share of the second, 0 to 1 (default 0.5)
-  blend_by  int    0 patches (default), 1 distance, 2 sky,
-                   3 colours only
+                   6 Turner red, 7 pencil
+  manner2   List Access, int   other manners to mix in
+  blend     List Access, float   their shares, 0 to 1 (empty =
+                   equal)
+  blend_by  int    0 overlay (default), 1 distance, 2 parts,
+                   3 colours only, 4 patches
+  paint_map  List Access, GeometryBase   coloured mesh of an
+                   analysis, painted into the ground
+  map_share  float  strength of the map (default 0.85)
+  map_flip  bool   light colours count as much (default False)
+  map_colours  bool   the map keeps its colours (default False)
+  lines     List Access, Curve   flow lines, rivers, contours
+  line_width  float  width of the lines (0 = automatic)
   sun_dir   float  sun, degrees from north (empty = manner)
   sun_alt   float  sun above the horizon (empty = manner)
   haze      float  1 = as the manner (default), 0 none, 3 thick
+  relief    float  hills modelled by light (default 1, 0 to 3)
   clouds    float  0 to 1 (empty = manner)
   snow      float  snow above this height (empty = none)
   own       float  share of the terrain's own colours (0 to 1,

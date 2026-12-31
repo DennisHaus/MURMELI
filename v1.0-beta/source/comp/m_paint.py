@@ -50,20 +50,47 @@ DESCRIPTIONS = {
         "3 Turner: watercolour, blue morning\n"
         "4 Hodler: calm planes, blue contour, long clouds\n"
         "5 woodblock: flat colours, thin lines\n"
-        "6 Turner: watercolour, red evening"),
+        "6 Turner: watercolour, red evening\n"
+        "7 pencil: hatching and contours on paper"),
     "manner2": (
-        "A second manner to mix with the first, 0 to 6 as\n"
-        "above. Empty = none (default)."),
+        "Other manners to mix with the first, 0 to 7 as above:\n"
+        "one, or a list of up to four. Empty = none (default)."),
     "blend": (
-        "How much of the second manner, 0 to 1 (default 0.5)."),
+        "Share of the other manners, 0 to 1. One number = all\n"
+        "of them together, a list = one for each. The first\n"
+        "manner gets the rest. Empty = equal shares (default)."),
     "blend_by": (
         "How the two are mixed:\n"
-        "0 = patches (default): the colours are mixed, and the\n"
-        "    two ways of painting change from place to place\n"
-        "1 = distance: the first in front, the second far away\n"
-        "2 = sky: the land in the first, the sky in the second\n"
+        "0 = overlay (default): all on top of each other over\n"
+        "    the whole picture, colours, strokes and contours\n"
+        "1 = distance: the first in front, the last far away\n"
+        "2 = parts: land in the first, sky in the last, trees\n"
+        "    and houses in the one between\n"
         "3 = colours only: painted like the first, with the\n"
-        "    colours of both"),
+        "    colours of all\n"
+        "4 = patches: they change from place to place"),
+    "paint_map": (
+        "Map of an analysis, painted into the ground: the\n"
+        "'mesh' of Wetness Index, Wetness Event, Flood,\n"
+        "Erosion Risk ... It becomes pigment of the manner, a\n"
+        "blue wash in Turner, blue planes in Kirchner, the blue\n"
+        "pencil in the sketch. Dark colours count as much,\n"
+        "light ones as little. List Access."),
+    "map_share": (
+        "Strength of the map, 0 to 1 (default 0.85)."),
+    "map_flip": (
+        "True = light colours of the map count as much. Default\n"
+        "False."),
+    "map_colours": (
+        "True = the map keeps its own colours, for maps with\n"
+        "several classes. Default False."),
+    "lines": (
+        "Lines on the ground, painted with the brush: 'lines'\n"
+        "and 'streams' of Flow Lines, rivers, contours, paths.\n"
+        "They get wider along their way. List Access."),
+    "line_width": (
+        "Width of the lines at their end in model units. 0 =\n"
+        "fitted to the terrain (default)."),
     "sun_dir": (
         "Direction of the sun in degrees from north, 90 = east,\n"
         "180 = south. Look towards it for glow, away from it\n"
@@ -75,6 +102,11 @@ DESCRIPTIONS = {
     "haze": (
         "Air between you and the far things. 0 = clear, 1 = as\n"
         "the manner (default), 3 = thick mist."),
+    "relief": (
+        "How much light and shade model the hills and hollows of\n"
+        "the ground. 1 = default, 0 = only as steep as they are,\n"
+        "2 = strong; helps on flat meadows. Kirchner also draws\n"
+        "dark sweeps along the slopes."),
     "clouds": (
         "Share of the sky with clouds, 0 to 1. Empty = as the\n"
         "manner."),
@@ -108,7 +140,7 @@ DESCRIPTIONS = {
 }
 OUTPUT_NAMES = ["picture", "info"]
 NAMES = ["Light", "Segantini", "Kirchner", "Turner blue",
-         "Hodler", "Woodblock", "Turner red"]
+         "Hodler", "Woodblock", "Turner red", "Pencil"]
 RASTER_CELLS = 1500000
 MAX_POINTS = 1500000
 
@@ -493,6 +525,7 @@ def scene(unit, rng):
     for name, what in (("trees", TREE), ("houses", HOUSE),
                        ("water", WATER)):
         read_things(name, what, g, things, unit, rng)
+    read_map(g)
     a = load_terrain("around")
     if a is not None:
         if a.kind == "cloud":
@@ -531,27 +564,151 @@ def between(a, b, t):
     return m
 
 
-def share_of(v, how, t, rng):
-    """0-1 per pixel: where the second manner paints."""
+def shares(first, others, given):
+    """Shares of all manners, sum 1."""
+    n = len(others)
+    if not given:
+        w = [1.0 / (n + 1)] * n
+    elif len(given) == 1:
+        w = [given[0] / n] * n
+    else:
+        w = (list(given) + [given[-1]] * n)[:n]
+    w = [min(1.0, max(0.0, float(q))) for q in w]
+    w = [max(0.0, 1.0 - sum(w))] + w
+    return [q / sum(w) for q in w]
+
+
+def zones_of(v, how, w, rng):
+    """For every manner 0-1 per pixel: where it paints."""
     H, W = v.H, v.W
     sky = (v.what == 0).reshape(H, W)
     if how == 2:
-        return ndimage.gaussian_filter(sky.astype(float),
-                                       W / 700.0)
+        # land, (trees and houses,) sky
+        r = [None] * len(w)
+        up = ndimage.gaussian_filter(sky.astype(float), W / 700.0)
+        r[-1] = up
+        r[0] = 1 - up
+        if len(w) > 2:
+            q = ((v.what == TREE) | (v.what == HOUSE)).reshape(
+                H, W)
+            q = ndimage.gaussian_filter(q.astype(float), W / 900.0)
+            q = np.minimum(q, 1 - up)
+            r[0] = 1 - up - q
+            for i in range(1, len(w) - 1):
+                r[i] = q / float(len(w) - 2)
+        return r
     n = (soft_noise((H, W), W / 22.0, rng)
          + 0.45 * soft_noise((H, W), W / 90.0, rng))
+    soft = 0.35
     if how == 1:
         z = np.log(np.where(sky, np.nan, np.maximum(
             v.depth.reshape(H, W), 1e-6)))
         if np.isnan(z).all():
-            return np.ones((H, W))
+            return [np.zeros((H, W))] * (len(w) - 1) + [
+                np.ones((H, W))]
         a, b = np.nanpercentile(z, (3, 97))
         q = np.where(sky, 1.0, (z - a) / max(b - a, 1e-6))
-        q = np.nan_to_num(q, nan=1.0) + 0.05 * n
-        return smooth01(q, 1 - t - 0.16, 1 - t + 0.16)
-    cut = np.quantile(n, 1 - t) if 0 < t < 1 else (
-        -99.0 if t >= 1 else 99.0)
-    return smooth01(n, cut - 0.35, cut + 0.35)
+        n = np.nan_to_num(q, nan=1.0) + 0.05 * n
+        soft = 0.14
+    left, r, c = np.ones((H, W)), [], 0.0
+    for q in w[:-1]:
+        c += q
+        cut = c if how == 1 else np.quantile(n, min(c, 1.0))
+        after = smooth01(n, cut - soft, cut + soft)
+        r.append(np.clip(left - after, 0, 1))
+        left = np.minimum(left, after)
+    return r + [left]
+
+
+def read_map(g):
+    """The map of an analysis on the raster of the ground:
+    (values 0-1, own colours or None, strength)."""
+    m = load_mesh("paint_map")
+    if m is None:
+        return
+    V, F, argb = mesh_arrays(m)
+    c = rgb_from(argb)
+    if c is None:
+        warn("'paint_map' has no colours. Connect the 'mesh' of an "
+             "analysis.")
+        return
+    ny, nx = g.z.shape
+    z, col = raster_heights(V, triangles(F), g.x0 + 0.5 * g.cell,
+                            g.y0 + 0.5 * g.cell, g.cell, nx, ny,
+                            attr=c)
+    ok = ~np.isnan(z)
+    if ok.mean() < 0.001:
+        warn("'paint_map' does not lie on the terrain.")
+        return
+    q = col[ok]
+    # the scale of the map: the line on which its colours lie,
+    # from light (little) to dark (much)
+    mid = q.mean(0)
+    _, _, ax = np.linalg.svd(q[::max(1, len(q) // 20000)] - mid,
+                             full_matrices=False)
+    ax = ax[0] * (-1.0 if ax[0].sum() > 0 else 1.0)
+    t = (q - mid) @ ax
+    a, b = np.percentile(t, (4, 98))
+    val = np.zeros(z.shape)
+    val[ok] = np.clip((t - a) / max(b - a, 1e-6), 0, 1)
+    if get_opt("map_flip", False, bool):
+        val[ok] = 1 - val[ok]
+    val = ndimage.gaussian_filter(val, 0.8)
+    much = min(1.0, max(0.0, get_opt("map_share", 0.85, float)))
+    own = None
+    if get_opt("map_colours", False, bool):
+        for k in range(3):
+            col[..., k] = np.where(ok, np.nan_to_num(col[..., k]),
+                                   mid[k])
+        own = col
+    g.map = (val, own, much)
+
+
+def line_cover(v, g, size, unit):
+    """0-1 in the size of the picture: lines on the ground."""
+    from PIL import Image, ImageDraw
+    crvs = load_curves("lines")
+    if not crvs:
+        return None
+    f = 2 if size[0] <= 3000 else 1
+    im = Image.new("L", (size[0] * f, size[1] * f), 0)
+    d = ImageDraw.Draw(im)
+    wide = max(0.0, get_opt("line_width", 0.0, float))
+    # many lines are drawn finer than a few
+    wide = wide or 0.0022 * math.hypot(*g.z.shape) * g.cell * min(
+        1.0, (150.0 / len(crvs)) ** 0.4)
+    s = size[0] * f / float(v.W)
+    lo, hi = 0.0007 * size[0] * f, 0.012 * size[0] * f
+    for c in crvs:
+        P = np.asarray(curve_polyline(c, 2.0 * g.cell), float)
+        if len(P) < 2:
+            continue
+        # on the ground as it is painted
+        P = P.copy()
+        P[:, 2] = g.at(g.full, P[:, 0], P[:, 1]) + 0.05 * g.cell
+        x, y, z = v.project(P)
+        ok = (z > 1e-6) & (x >= 0) & (y >= 0) & (x < v.W) & (
+            y < v.H)
+        i = np.flatnonzero(ok)
+        q = np.clip(y[i], 0, v.H - 1).astype(int) * v.W \
+            + np.clip(x[i], 0, v.W - 1).astype(int)
+        near = z[i] < v.depth[q] * 1.02 + 2.0 * g.cell
+        ok[i[~(near & (v.what[q] == GROUND))]] = False
+        # wider down the line, as water gathers
+        t = np.linspace(0.45, 1.0, len(P))
+        w = np.clip(wide * t * v.px * s / np.maximum(z, 1e-6),
+                    lo, hi)
+        for a in range(len(P) - 1):
+            if ok[a] and ok[a + 1]:
+                r = max(1, int(round(w[a])))
+                d.line([x[a] * s, y[a] * s, x[a + 1] * s,
+                        y[a + 1] * s], fill=255, width=r)
+                if r > 3:
+                    d.ellipse([x[a] * s - r / 2.0,
+                               y[a] * s - r / 2.0,
+                               x[a] * s + r / 2.0,
+                               y[a] * s + r / 2.0], fill=255)
+    return np.asarray(im.resize(size, Image.LANCZOS), float) / 255
 
 
 def main():
@@ -584,25 +741,43 @@ def main():
     i = min(last, max(0, get_opt("manner", 1, int)))
     m = dict(MANNERS[i])
     title = NAMES[i]
-    j = get_opt("manner2", -1, int)
-    part = min(1.0, max(0.0, get_opt("blend", 0.5, float)))
-    how = min(3, max(0, get_opt("blend_by", 0, int)))
-    m2 = None
-    if 0 <= j <= last and j != i and part > 0:
-        b = MANNERS[j]
-        title += " + " + NAMES[j]
-        if how in (0, 3):
-            c = dict(m)
-            m = between(c, b, part)
-            if how == 0:
-                m2 = dict(m, name=b["name"])
-        else:
-            m2 = dict(b)
+    more, w = [], [1.0]
+    for q in get_list("manner2"):
+        try:
+            q = int(float(str(q)))
+        except ValueError:
+            continue
+        if 0 <= q <= last and q != i and q not in more:
+            more.append(q)
+    more = more[:4]
+    how = min(4, max(0, get_opt("blend_by", 0, int)))
+    if more:
+        given = []
+        for q in get_list("blend"):
+            try:
+                given.append(float(q))
+            except (TypeError, ValueError):
+                pass
+        w = shares(i, more, given)
+        title = " + ".join([title] + [NAMES[q] for q in more])
+    P = [m] + [dict(MANNERS[q]) for q in more]
+    # the light of all, step by step
+    c, t = dict(m), w[0]
+    for q, p in zip(w[1:], P[1:]):
+        t += q
+        c = between(c, p, q / t if t > 0 else 1.0)
+    if more and how in (0, 3, 4):
+        m["sun"] = c["sun"]
+    if more and how == 3:
+        P = [c]
+    elif more and how == 4:
+        P = [dict(c, name=p["name"]) for p in P]
+    m = P[0]
     W1 = min(6000, max(400, get_opt("width", 2400, int)))
     ratio = min(6.0, max(0.25, get_opt("ratio", 1.6, float)))
     H1 = int(round(W1 / ratio))
     # the scene is seen smaller; the strokes are drawn in full
-    area = 1600000.0 if i == 0 and m2 is None else 700000.0
+    area = 1600000.0 if i == 0 and len(P) == 1 else 700000.0
     W = int(min(W1, math.sqrt(area * ratio)))
     H = max(8, int(round(W / ratio)))
     view = min(2, max(0, get_opt("view", 0, int)))
@@ -624,6 +799,9 @@ def main():
 
     show_progress(0.2, "looking")
     v = View(W, H, eye, look, lens)
+    v.unit = unit
+    v.relief = min(3.0, max(0.0, get_opt("relief", 1.0,
+                                          float)))
     v.see_ground(g)
     if g.around is not None:
         show_progress(0.3, "the land around")
@@ -634,15 +812,17 @@ def main():
         v.see_lake(*q)
     if things.P:
         show_progress(0.35, "trees and houses")
-        P, N = np.vstack(things.P), np.vstack(things.N)
-        w, s = np.concatenate(things.w), np.concatenate(things.s)
+        X, N = np.vstack(things.P), np.vstack(things.N)
+        kind = np.concatenate(things.w)
+        s = np.concatenate(things.s)
         c = np.vstack(things.c)
-        v.see_points(*v.leaves(P, N, w, s, c, rng))
+        v.see_points(*v.leaves(X, N, kind, s, c, rng))
     v.trim()
     if not (v.what > 0).any():
         warn("The camera does not see the terrain. Turn the "
              "viewport or set 'eye' and 'look'.")
     show_progress(0.45, "light and shadow")
+    cover = line_cover(v, g, (W1, H1), unit)
     snow = get_opt("snow", None, float)
     seed = int(rng.integers(1 << 30))
 
@@ -652,12 +832,29 @@ def main():
         pic, lit = light_scene(v, g, p, sun, haze, own, snow, cl,
                                r, max(g.z.shape))
         return paint(v, pic, lit, p, sun, (W1, H1), brush, r,
-                     show_progress)
-    a = one(m)
-    if m2 is not None:
-        show_progress(0.7, "the second manner")
-        q = to_size(share_of(v, how, part, rng), (W1, H1))
-        a = mix(a, one(m2), np.clip(q, 0, 1)[..., None])
+                     show_progress), pic
+    Q = []
+    for k, p in enumerate(P):
+        if k:
+            show_progress(0.6, "manner {} of {}".format(
+                k + 1, len(P)))
+        Q.append(one(p))
+    names = [p["name"] for p in P]
+    if len(P) == 1:
+        a = Q[0][0]
+    elif how == 0:
+        a = overlay([(q[0], to_size(q[1], (W1, H1)), t,
+                      n == "pencil")
+                     for q, t, n in zip(Q, w, names)])
+    else:
+        z = zones_of(v, how, w, rng)
+        a = sum(q[0] * np.clip(to_size(t, (W1, H1)), 0, 1)[
+            ..., None] for q, t in zip(Q, z))
+    if cover is not None:
+        a = draw_lines(a, cover, m, any(
+            n.startswith("Turner") for n in names),
+            W1 / 1000.0 * brush, rng)
+    a = np.clip(a, 0, 255)
     show_progress(0.95, "saving")
     from PIL import Image
     name = str(globals().get("name") or "").strip() or \

@@ -178,7 +178,7 @@ panel/              Rhino 8 panel: the tools without
 |  | 63 | Export G-code: tiles straight to the printer |
 |  | 64 | Export PDF: plan at a true scale, rendered or as lines |
 |  | 65 | Export Video: films of the components as MP4, top or perspective |
-|  | 83 | Painted View: atmospheric picture, bird's-eye or first person, with sun, shadows and haze, in the manner of Segantini, Kirchner, Turner, Hodler or a woodblock |
+|  | 83 | Painted View: atmospheric picture, bird's-eye or first person, with sun, shadows and haze, in the manner of Segantini, Kirchner, Turner, Hodler, a woodblock or the pencil; mixes them; paints in flow lines and maps |
 
 Within a group Grasshopper sorts the components by name.
 
@@ -371,12 +371,21 @@ An atmospheric picture of the project as PNG, painted by MURMELI
 itself, without a render engine. `view` 0 takes the Rhino viewport, 1 a
 bird's-eye view, 2 a person standing at `eye` and looking at `look`.
 `manner`: 0 soft light, 1 Segantini (threads of colour), 2 Kirchner
-(angular planes, dark contours), 3 Turner, watercolour of a blue
-morning, 4 Hodler (calm planes, blue contour, long clouds), 5
-woodblock, 6 Turner, red evening. `manner2` mixes in a second one, as
-much as `blend` says; `blend_by` sets how: 0 patches, 1 distance (the
-first in front, the second far away), 2 the sky in the second, 3 only
-the colours. Water mirrors the land and the sky. Light and shadow come from the sun (`sun_dir`, `sun_alt`; low sun = long
+(planes of colour that follow the slopes, dark contours), 3 Turner,
+watercolour of a blue morning, 4 Hodler (calm planes, blue contour,
+long clouds), 5 woodblock, 6 Turner, red evening, 7 pencil. `manner2`
+takes a list of up to four more manners to mix in, `blend` their
+shares (empty = equal). `blend_by`: 0 lays the paintings over each
+other, 1 by distance, 2 by parts (land, trees and houses, sky), 3
+mixes only the colours, 4 patches.
+
+Results of the analyses can be painted in: a coloured mesh (Wetness
+Index, slope, flood depth) in `paint_map` becomes a wash in the
+pigment of the manner, or keeps its own colours with `map_colours`;
+curves in `lines` (Flow Lines, rivers, contours) are drawn with the
+brush. `relief` sets how strongly light and shade model the ground;
+2 helps on flat meadows. Water mirrors the land and the sky.
+Light and shadow come from the sun (`sun_dir`, `sun_alt`; low sun = long
 shadows). For mountains behind, connect a coarse terrain of the
 surroundings to `around`; without it the edge fades into mist. In a
 point cloud everything above the ground is painted as trees; houses as
