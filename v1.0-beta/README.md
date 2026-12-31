@@ -370,9 +370,13 @@ files still work (1 and 0). The same tool is in the Rhino panel.
 An atmospheric picture of the project as PNG, painted by MURMELI
 itself, without a render engine. `view` 0 takes the Rhino viewport, 1 a
 bird's-eye view, 2 a person standing at `eye` and looking at `look`.
-`manner`: 0 soft light, 1 Segantini, 2 Kirchner, 3 Turner, 4 Hodler,
-5 woodblock. The strokes follow the form of the ground, light and
-shadow come from the sun (`sun_dir`, `sun_alt`; low sun = long
+`manner`: 0 soft light, 1 Segantini (threads of colour), 2 Kirchner
+(angular planes, dark contours), 3 Turner, watercolour of a blue
+morning, 4 Hodler (calm planes, blue contour, long clouds), 5
+woodblock, 6 Turner, red evening. `manner2` mixes in a second one, as
+much as `blend` says; `blend_by` sets how: 0 patches, 1 distance (the
+first in front, the second far away), 2 the sky in the second, 3 only
+the colours. Water mirrors the land and the sky. Light and shadow come from the sun (`sun_dir`, `sun_alt`; low sun = long
 shadows). For mountains behind, connect a coarse terrain of the
 surroundings to `around`; without it the edge fades into mist. In a
 point cloud everything above the ground is painted as trees; houses as

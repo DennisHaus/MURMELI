@@ -417,7 +417,7 @@ window.MURMELI = {
       text: "Renders the 'film' outputs of MURMELI components as a video from one fixed camera: from the top (true scale, like Export PDF) or in perspective (a Named View, the Perspective viewport, or a default view from the south-west)." },
     { num: "83", tab: 7, section: "", name: "Painted View",
       icon: "83_painted_view.png", file: "v1.0-beta/UserObjects/MURMELI 83 Painted View.ghuser",
-      text: "An atmospheric picture of the project: bird's-eye view, first person or the Rhino viewport, with sun, cast shadows, haze and clouds, painted in strokes that follow the form of the ground. Six manners: soft light, after Segantini, Kirchner, Turner and Hodler, and the Japanese woodblock. Takes terrain, trees, houses, water and the mountains around; writes a PNG." }
+      text: "An atmospheric picture of the project: bird's-eye view, first person or the Rhino viewport, with sun, cast shadows, haze and clouds, painted by MURMELI itself. Seven manners: soft light, after Segantini (threads of colour), Kirchner (angular planes), Turner (watercolour, blue or red) and Hodler (calm planes, blue contour), and the Japanese woodblock; two of them can be mixed. Lakes mirror the land. Takes terrain, trees, houses, water and the mountains around; writes a PNG." }
     ]
   },
 

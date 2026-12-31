@@ -46,14 +46,29 @@ DESCRIPTIONS = {
     "manner": (
         "0 light: soft, unpainted\n"
         "1 Segantini: threads of pure colour (default)\n"
-        "2 Kirchner: strong colours, dark contours\n"
-        "3 Turner: everything dissolves in the light\n"
-        "4 Hodler: calm planes, blue contour\n"
-        "5 woodblock: flat colours, thin lines"),
+        "2 Kirchner: angular planes, dark contours\n"
+        "3 Turner: watercolour, blue morning\n"
+        "4 Hodler: calm planes, blue contour, long clouds\n"
+        "5 woodblock: flat colours, thin lines\n"
+        "6 Turner: watercolour, red evening"),
+    "manner2": (
+        "A second manner to mix with the first, 0 to 6 as\n"
+        "above. Empty = none (default)."),
+    "blend": (
+        "How much of the second manner, 0 to 1 (default 0.5)."),
+    "blend_by": (
+        "How the two are mixed:\n"
+        "0 = patches (default): the colours are mixed, and the\n"
+        "    two ways of painting change from place to place\n"
+        "1 = distance: the first in front, the second far away\n"
+        "2 = sky: the land in the first, the sky in the second\n"
+        "3 = colours only: painted like the first, with the\n"
+        "    colours of both"),
     "sun_dir": (
         "Direction of the sun in degrees from north, 90 = east,\n"
         "180 = south. Look towards it for glow, away from it\n"
-        "for clear colours. Empty = as the manner."),
+        "for clear colours. Empty = as the manner; Kirchner and\n"
+        "Hodler take it from the side."),
     "sun_alt": (
         "Height of the sun in degrees. 5 to 15 = long shadows,\n"
         "60 = noon in summer. Empty = as the manner."),
@@ -92,8 +107,8 @@ DESCRIPTIONS = {
     "picture": "Path of the picture (PNG).",
 }
 OUTPUT_NAMES = ["picture", "info"]
-NAMES = ["Light", "Segantini", "Kirchner", "Turner", "Hodler",
-         "Woodblock"]
+NAMES = ["Light", "Segantini", "Kirchner", "Turner blue",
+         "Hodler", "Woodblock", "Turner red"]
 RASTER_CELLS = 1500000
 MAX_POINTS = 1500000
 
@@ -191,7 +206,7 @@ class Things(object):
     def __init__(self):
         self.P, self.N, self.w, self.s = [], [], [], []
         self.c, self.count = [], {}
-        self.meshes = []
+        self.meshes, self.lakes = [], []
 
     def add(self, P, N, what, size, col):
         if P is None or not len(P):
@@ -284,6 +299,19 @@ def water_in(crv, what, g, things):
     xy = np.column_stack([X.ravel(), Y.ravel()])
     xy = xy[in_poly(xy, poly)]
     if not len(xy):
+        return
+    shore = g.at(g.full, poly[:, 0], poly[:, 1])
+    a, b = np.percentile(shore, (10, 90))
+    if b - a < 0.12 * float(np.ptp(poly[:, :2], axis=0).max()):
+        # a lake: level, the ground below it goes down
+        h = float(np.percentile(shore, 30))
+        k, _ = g.index(xy[:, 0], xy[:, 1])
+        for q in (g.z, g.top, g.full):
+            f = q.ravel()
+            f[k] = np.minimum(f[k], h - 0.3 * g.cell)
+            q[...] = f.reshape(q.shape)
+        things.lakes.append((poly, h))
+        things.count[WATER] = things.count.get(WATER, 0) + 1
         return
     z = g.at(g.full, xy[:, 0], xy[:, 1]) + 0.35 * g.cell
     N = np.zeros((len(xy), 3))
@@ -472,6 +500,54 @@ def scene(unit, rng):
     return g, things
 
 
+def between(a, b, t):
+    """Palette between two manners; painted like the first."""
+    m = dict(a)
+
+    def colour(p, q):
+        return "{:02x}{:02x}{:02x}".format(*[int(round(c)) for c in
+                                             mix(hexa(p)[0],
+                                                 hexa(q)[0], t)])
+    for k, p in a.items():
+        q = b[k]
+        if k == "name":
+            continue
+        if isinstance(p, str):
+            m[k] = colour(p, q)
+        elif isinstance(p, tuple) and isinstance(p[0], str):
+            m[k] = tuple(colour(x, y) for x, y in zip(p, q))
+        elif k != "sun":
+            m[k] = mix(p, q, t)
+    # the short way round for the sun
+    d = (b["sun"][0] - a["sun"][0] + 180) % 360 - 180
+    m["sun"] = (a["sun"][0] + t * d,
+                mix(a["sun"][1], b["sun"][1], t))
+    return m
+
+
+def share_of(v, how, t, rng):
+    """0-1 per pixel: where the second manner paints."""
+    H, W = v.H, v.W
+    sky = (v.what == 0).reshape(H, W)
+    if how == 2:
+        return ndimage.gaussian_filter(sky.astype(float),
+                                       W / 700.0)
+    n = (soft_noise((H, W), W / 22.0, rng)
+         + 0.45 * soft_noise((H, W), W / 90.0, rng))
+    if how == 1:
+        z = np.log(np.where(sky, np.nan, np.maximum(
+            v.depth.reshape(H, W), 1e-6)))
+        if np.isnan(z).all():
+            return np.ones((H, W))
+        a, b = np.nanpercentile(z, (3, 97))
+        q = np.where(sky, 1.0, (z - a) / max(b - a, 1e-6))
+        q = np.nan_to_num(q, nan=1.0) + 0.05 * n
+        return smooth01(q, 1 - t - 0.16, 1 - t + 0.16)
+    cut = np.quantile(n, 1 - t) if 0 < t < 1 else (
+        -99.0 if t >= 1 else 99.0)
+    return smooth01(n, cut - 0.35, cut + 0.35)
+
+
 def main():
     out = dict.fromkeys(OUTPUT_NAMES)
     if not resolve(raw_items("terrain")):
@@ -498,18 +574,39 @@ def main():
     if r is None:
         return out
     g, things = r
-    i = min(5, max(0, get_opt("manner", 1, int)))
+    last = len(MANNERS) - 1
+    i = min(last, max(0, get_opt("manner", 1, int)))
     m = dict(MANNERS[i])
+    title = NAMES[i]
+    j = get_opt("manner2", -1, int)
+    part = min(1.0, max(0.0, get_opt("blend", 0.5, float)))
+    how = min(3, max(0, get_opt("blend_by", 0, int)))
+    m2 = None
+    if 0 <= j <= last and j != i and part > 0:
+        b = MANNERS[j]
+        title += " + " + NAMES[j]
+        if how in (0, 3):
+            c = dict(m)
+            m = between(c, b, part)
+            if how == 0:
+                m2 = dict(m, name=b["name"])
+        else:
+            m2 = dict(b)
     W1 = min(6000, max(400, get_opt("width", 2400, int)))
     ratio = min(6.0, max(0.25, get_opt("ratio", 1.6, float)))
     H1 = int(round(W1 / ratio))
     # the scene is seen smaller; the strokes are drawn in full
-    area = 700000.0 if i else 1600000.0
+    area = 1600000.0 if i == 0 and m2 is None else 700000.0
     W = int(min(W1, math.sqrt(area * ratio)))
     H = max(8, int(round(W / ratio)))
     view = min(2, max(0, get_opt("view", 0, int)))
     eye, look, lens, words = choose_camera(view, g, unit, ratio)
-    az = get_opt("sun_dir", m["sun"][0], float)
+    az = m["sun"][0]
+    if i in (2, 4):
+        # light from the side models the planes
+        f = look - eye
+        az = math.degrees(math.atan2(f[0], f[1])) + 105.0
+    az = get_opt("sun_dir", az, float)
     alt = min(89.0, max(1.5, get_opt("sun_alt", m["sun"][1],
                                      float)))
     sun = sun_vector(az, alt)
@@ -527,6 +624,8 @@ def main():
         v.see_ground(g.around, True)
     for q in things.meshes:
         v.see_mesh(*q)
+    for q in things.lakes:
+        v.see_lake(*q)
     if things.P:
         show_progress(0.35, "trees and houses")
         P, N = np.vstack(things.P), np.vstack(things.N)
@@ -537,15 +636,25 @@ def main():
         warn("The camera does not see the terrain. Turn the "
              "viewport or set 'eye' and 'look'.")
     show_progress(0.45, "light and shadow")
-    pic, lit = light_scene(v, g, m, sun, haze, own,
-                           get_opt("snow", None, float), cl, rng,
-                           max(g.z.shape))
-    a = paint(v, pic, lit, m, sun, (W1, H1), brush, rng,
-              show_progress)
+    snow = get_opt("snow", None, float)
+    seed = int(rng.integers(1 << 30))
+
+    def one(p):
+        # the same clouds and patches for both
+        r = np.random.default_rng(seed)
+        pic, lit = light_scene(v, g, p, sun, haze, own, snow, cl,
+                               r, max(g.z.shape))
+        return paint(v, pic, lit, p, sun, (W1, H1), brush, r,
+                     show_progress)
+    a = one(m)
+    if m2 is not None:
+        show_progress(0.7, "the second manner")
+        q = to_size(share_of(v, how, part, rng), (W1, H1))
+        a = mix(a, one(m2), np.clip(q, 0, 1)[..., None])
     show_progress(0.95, "saving")
     from PIL import Image
     name = str(globals().get("name") or "").strip() or \
-        "MURMELI " + NAMES[i]
+        "MURMELI " + title
     path = os.path.join(folder, name + ".png")
     n = 2
     while os.path.exists(path):
@@ -556,11 +665,11 @@ def main():
     q = things.count
     out["picture"] = path
     out["info"] = "\n".join([
-        "{}, {} x {} px, {}".format(NAMES[i], W1, H1, words),
+        "{}, {} x {} px, {}".format(title, W1, H1, words),
         "sun {:.0f} deg from north, {:.0f} deg high".format(
             az % 360, alt),
         "ground raster {:.3g}; points or faces: trees {:,}, "
-        "houses {:,}, water {:,}".format(g.cell, q.get(TREE, 0),
+        "houses {:,}, waters {:,}".format(g.cell, q.get(TREE, 0),
                             q.get(HOUSE, 0), q.get(WATER, 0)),
         "time: {:.1f} s".format(time.time() - T0),
         path])

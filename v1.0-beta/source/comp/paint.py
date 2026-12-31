@@ -29,31 +29,44 @@ MANNERS = [
          patch="b3b866", steep=("d9c4ae", "5f6c9a"),
          tree=("7d8d4a", "24464f"), house=("cf9a70", "57496c"),
          water=("9fccd8", "33628f"), cloud=("fff3d2", "a9b5cf")),
-    dict(name="Kirchner", sun=(290, 34), haze=0.15, clouds=0.5,
-         sky=hexa("e9c3cf", "a9a6d6", "4d5fa8"), mist="b6a3cc",
-         glow="ffd766", ground=("bcc258", "2f7a78"),
-         patch="e59fae", steep=("dd8fb0", "42499c"),
-         tree=("2f8c78", "1c2a62"), house=("e8a048", "7f2a4c"),
-         water=("62abd0", "2f3a8c"), cloud=("f4cfc8", "8a72b8")),
-    dict(name="Turner", sun=(262, 12), haze=1.0, clouds=0.75,
-         sky=hexa("ffefb4", "f0cf90", "8fa6b8"), mist="f3dfae",
-         glow="fffcea", ground=("dcb566", "77727a"),
-         patch="e8cb8e", steep=("e6c79c", "717a92"),
-         tree=("a98d4c", "4f5560"), house=("f6e2b8", "857480"),
-         water=("fbe9bc", "8496a6"), cloud=("fff3d0", "8f97a8")),
-    dict(name="Hodler", sun=(215, 40), haze=0.25, clouds=0.5,
-         sky=hexa("f3edcc", "b3d3da", "5b98c4"), mist="c6dade",
-         glow="fff7d0", ground=("bcc678", "528a80"),
-         patch="d3cf8c", steep=("d9d2c4", "5f84b4"),
-         tree=("6b9264", "2a566e"), house=("ecd2a6", "6f6a98"),
-         water=("a5d0dc", "3f7fb0"), cloud=("fffdf0", "b4c8dc")),
+    dict(name="Kirchner", sun=(290, 34), haze=0.12, clouds=0.5,
+         sky=hexa("eda9b8", "9c97d0", "3f58a8"), mist="a898cc",
+         glow="ffd766", ground=("b9c44a", "1f7f80"),
+         patch="ea8fa6", steep=("d877a8", "36429a"),
+         tree=("1f8f7c", "17245c"), house=("ee9a3a", "8a2348"),
+         water=("58a8d4", "2a358c"), cloud=("f8cfc4", "7f66b4")),
+    dict(name="Turner blue", sun=(100, 9), haze=0.8, clouds=0.3,
+         sky=hexa("f7e6b4", "d5dcd6", "9bb6cc"), mist="d5dbd8",
+         glow="fff3c4", ground=("c3c9b4", "56749c"),
+         patch="d9d0ae", steep=("bccad0", "4d6f9e"),
+         tree=("8c9c88", "3a5272"), house=("e9dcc0", "6c7890"),
+         water=("d3dcdc", "7f9cb8"), cloud=("fbf3dc", "a9bccb")),
+    dict(name="Hodler", sun=(215, 30), haze=0.55, clouds=0.5,
+         sky=hexa("f7ebbc", "b4d3dc", "5597c8"), mist="8db4de",
+         glow="fff4c8", ground=("c0c866", "4a8f7c"),
+         patch="e2cc6c", steep=("c9cfe4", "4672ae"),
+         tree=("5f8f5c", "24506e"), house=("edd3a4", "6f6a98"),
+         water=("9ccfe0", "3778b4"), cloud=("fffcf0", "c3cfe2")),
     dict(name="woodblock", sun=(120, 30), haze=0.45, clouds=0.3,
          sky=hexa("f2d6b8", "dfe0cc", "2f5d8c"), mist="e6dec8",
          glow="ea7a5c", ground=("c3c48c", "7f9a7c"),
          patch="d8cc9a", steep=("d9cdb4", "7c90a0"),
          tree=("5f7f62", "2c4c50"), house=("d98c62", "6a5a64"),
          water=("8fb4c4", "2f5d8c"), cloud=("f6eedc", "d8d6c8")),
+    dict(name="Turner red", sun=(268, 7), haze=0.8, clouds=0.35,
+         sky=hexa("f9e0a8", "efd0b4", "a9b8cc"), mist="edd3c4",
+         glow="fff0b8", ground=("dc9c84", "9484a4"),
+         patch="e4b494", steep=("d87e70", "8f78a4"),
+         tree=("a8805c", "5a5268"), house=("f2d6a8", "80687c"),
+         water=("f0d0a4", "8f92ac"), cloud=("fdeccc", "b09aa8")),
 ]
+
+
+for _m in MANNERS:
+    # up to which steepness the ground is green
+    _m["slope"] = np.array(
+        [0.84, 0.97] if _m["name"] in ("Kirchner", "Hodler")
+        else [0.62, 0.86])
 
 
 def mix(a, b, t):
@@ -375,6 +388,26 @@ class View(object):
         self.N[k] = n[i]
         self.own[k] = np.nan if c is None else c[i]
 
+    def see_lake(self, poly, h):
+        """Level water inside a closed line, with a sharp shore."""
+        with np.errstate(divide="ignore", invalid="ignore"):
+            t = (h - self.o[2]) / self.D[:, 2]
+        k = np.flatnonzero((t > 1e-6) & (t < self.depth))
+        if not k.size:
+            return
+        p = self.o + self.D[k] * t[k][:, None]
+        lo, hi = poly.min(0), poly.max(0)
+        q = ((p[:, 0] > lo[0]) & (p[:, 0] < hi[0])
+             & (p[:, 1] > lo[1]) & (p[:, 1] < hi[1]))
+        k, p = k[q], p[q]
+        if not k.size:
+            return
+        k = k[in_poly(p[:, :2], poly)]
+        self.depth[k] = t[k]
+        self.what[k] = WATER
+        self.N[k] = [0.0, 0.0, 1.0]
+        self.own[k] = np.nan
+
     def leaves(self, P, N, what, size, own, rng):
         """Near points of trees become many small ones."""
         x, y, z = self.project(P)
@@ -460,9 +493,46 @@ def sun_vector(az, alt):
                      math.cos(a) * math.cos(e), math.sin(e)])
 
 
-def paint_sky(v, m, sun, clouds, rng):
-    """Colour of the sky for every pixel, and the clouds."""
-    D = v.D / np.linalg.norm(v.D, axis=1)[:, None]
+def long_clouds(D, clouds, rng):
+    """Hodler: long flat clouds, parallel, one above another."""
+    az = np.arctan2(D[:, 0], D[:, 1])
+    el = np.arcsin(np.clip(D[:, 2], -1, 1))
+    a, lit = np.zeros(len(D)), np.ones(len(D))
+    n = int(3 + 13 * clouds)
+    for r in np.linspace(0.10, 0.62, n)[::-1]:
+        for _ in range(6):
+            c = rng.uniform(-math.pi, math.pi)
+            w = rng.uniform(0.09, 0.26) * (1.15 - r)
+            e = r + rng.uniform(-0.02, 0.02)
+            d = np.mod(az - c + math.pi, 2 * math.pi) - math.pi
+            k = np.flatnonzero((np.abs(d) < 1.2 * w)
+                               & (np.abs(el - e) < 0.5 * w))
+            if not k.size:
+                continue
+            x, y = d[k] / w, (el[k] - e) / w
+            # round heads side by side on a level base
+            top = np.zeros(k.size)
+            for b in np.linspace(-0.8, 0.8, 6):
+                b += rng.uniform(-0.1, 0.1)
+                s = rng.uniform(0.18, 0.34)
+                t = 1 - ((x - b) / s) ** 2
+                top = np.maximum(top, s * 0.75 * (
+                    1.1 - b * b) * np.sqrt(np.maximum(t, 0)))
+            low = -0.035 * np.sqrt(np.maximum(
+                1 - (x / 1.0) ** 2, 0))
+            q = np.minimum(top - y, y - low)
+            q = np.where(top > 0, q, -1.0)
+            q = smooth01(q, 0.0, 0.03)
+            a[k] = np.maximum(a[k], q)
+            f = smooth01(y / np.maximum(top, 0.05), 0.05, 0.6)
+            lit[k] = mix(lit[k], f, q)
+    return a, lit
+
+
+def paint_sky(D, m, sun, clouds, rng):
+    """Colour of the sky in the directions D, and how near the
+    sun they are."""
+    D = D / np.linalg.norm(D, axis=1)[:, None]
     up = D[:, 2]
     t = np.clip(up, 0, 1) ** 0.6
     s = m["sky"]
@@ -483,6 +553,9 @@ def paint_sky(v, m, sun, clouds, rng):
     lit = np.clip(0.62 - 0.35 * (e - d) - 0.18 * d, 0, 1)
     cc = hexa(*m["cloud"])
     cover *= smooth01(up, -0.02, 0.10) * 0.9
+    if m["name"] == "Hodler":
+        cover, lit = long_clouds(D, clouds, rng)
+        cover = 0.94 * cover
     c = mix(c, mix(cc[1], cc[0], lit[:, None]), cover[:, None])
     near = np.clip(D @ sun, 0, 1)
     k = 0.75 * near ** 40 + 0.45 * near ** 6
@@ -493,7 +566,9 @@ def paint_sky(v, m, sun, clouds, rng):
 def light_scene(v, g, m, sun, haze, keep, snow, clouds, rng,
                 size):
     """The lit picture (h, w, 3), before the painting."""
-    pic, near = paint_sky(v, m, sun, clouds, rng)
+    sk = int(rng.integers(1 << 30))
+    pic, near = paint_sky(v.D, m, sun, clouds,
+                          np.random.default_rng(sk))
     sky = pic.copy()
     k = np.flatnonzero(v.what > 0)
     lit = np.ones(v.what.size)
@@ -526,7 +601,9 @@ def light_scene(v, g, m, sun, haze, keep, snow, clouds, rng,
                                                   ao, 1.0)
         L = np.zeros((k.size, 3))
         A = np.zeros((k.size, 3))
-        flat = smooth01(n[:, 2], 0.62, 0.86)
+        q = v.form[k, 2] if m["name"] in (
+            "Kirchner", "Hodler") else n[:, 2]
+        flat = smooth01(q, *m["slope"])
         for i, key in ((GROUND, "ground"), (TREE, "tree"),
                        (HOUSE, "house"), (WATER, "water")):
             q = w == i
@@ -563,14 +640,6 @@ def light_scene(v, g, m, sun, haze, keep, snow, clouds, rng,
             L[has] = mix(L[has], o, keep)
             A[has] = mix(A[has], 0.42 * o + 0.3 * A[has], keep)
         c = mix(A * amb[:, None], L, s[:, None])
-        # water shows the sky
-        q = np.flatnonzero(w == WATER)
-        if q.size:
-            up = np.clip(-v.D[k[q], 2] / np.linalg.norm(
-                v.D[k[q]], axis=1), 0, 1)
-            f = (0.15 + 0.75 * (1 - up) ** 3)[:, None]
-            c[q] = mix(c[q], m["sky"][0] * 0.6
-                       + m["sky"][1] * 0.4, f)
         # the air between; the edge of the terrain in the mist
         z = v.depth[k]
         ext = 1.1 * size * g.cell
@@ -581,6 +650,13 @@ def light_scene(v, g, m, sun, haze, keep, snow, clouds, rng,
             g.high - g.low))
         far = np.clip(far * (1.2 - 0.45 * ground), 0, 1)
         e = g.at(g.edge, p[:, 0], p[:, 1])
+        if m["name"].startswith("Turner") and haze > 0:
+            # mist lies at the foot of the mountains
+            f = np.exp(-(p[:, 2] - g.low) / (0.16 * max(
+                g.high - g.low, 1e-9)))
+            f *= smooth01(z / ext, 0.05, 0.35) * (w != WATER)
+            far = np.maximum(far, 0.75 * np.clip(f, 0, 1)
+                             * min(1.0, haze))
         if haze > 0:
             e = np.where(v.far[k], 1.0, e)
             if g.around is None:
@@ -596,6 +672,32 @@ def light_scene(v, g, m, sun, haze, keep, snow, clouds, rng,
                    0.7 * near[k][:, None] ** 5)
         back = mix(mist, sky[k], 0.25)
         pic[k] = mix(c, back, far[:, None])
+    # water is a mirror, more so when seen flat
+    q = np.flatnonzero(v.what == WATER)
+    if q.size:
+        d = v.D[q] * [1.0, 1.0, -1.0]
+        up = np.clip(d[:, 2] / np.linalg.norm(d, axis=1), 0, 1)
+        r, _ = paint_sky(d, m, sun, clouds,
+                         np.random.default_rng(sk))
+        o = v.places(q)
+        o[:, 2] += 0.3 * g.cell
+        for a in (g, g.around):
+            if a is None:
+                continue
+            t = march(a, a.top, o, d, 2 * a.cell, 60.0 * size
+                      * g.cell, a.high, 0.004, 1.0)
+            j = np.flatnonzero(np.isfinite(t))
+            if not j.size:
+                continue
+            x, y, z = v.project(o[j] + d[j] * t[j][:, None])
+            i0 = np.clip(x, 0, v.W - 1).astype(int)
+            j0 = np.clip(y, 0, v.H - 1).astype(int)
+            i1 = j0 * v.W + i0
+            see = (z > 0) & (v.what[i1] > 0) & (
+                v.what[i1] != WATER)
+            r[j[see]] = pic[i1[see]]
+        f = (0.30 + 0.62 * (1 - up) ** 4)[:, None]
+        pic[q] = mix(pic[q], r * 0.94, f)
     # below the horizon, beside the terrain: mist
     q = np.flatnonzero((v.what == 0) & (v.D[:, 2] < 0.02))
     if q.size:
@@ -722,6 +824,8 @@ class Canvas(object):
 
     def strokes(self, P, col, width, rng, order=None):
         n = P.shape[0]
+        if n == 0:
+            return
         w = np.maximum(1, np.rint(np.broadcast_to(
             width, (n,)) * self.k)).astype(int).tolist()
         c = np.clip(np.rint(col), 0, 255).astype(int).tolist()
@@ -830,6 +934,236 @@ def to_size(a, size):
     return np.dstack(f)
 
 
+def quiet(pic, v, r, times=2):
+    """Smooths inside the forms, keeps their edges."""
+    z = zones(v)
+    a = pic
+    for _ in range(times):
+        n = np.zeros(z.shape)
+        s = np.zeros(pic.shape)
+        # shares of soft layers of depth and material
+        lo, hi = float(z.min()), float(z.max())
+        t = np.arange(lo, hi + 0.35, 0.35)
+        for q in t:
+            w = np.clip(1 - np.abs(z - q) / 0.35, 0, 1)
+            if w.max() <= 0:
+                continue
+            g = ndimage.gaussian_filter(w, r)
+            c = ndimage.gaussian_filter(a * w[..., None],
+                                        (r, r, 0))
+            s += c / np.maximum(g, 1e-4)[..., None] * w[
+                ..., None]
+            n += w
+        a = s / np.maximum(n, 1e-6)[..., None]
+    return a
+
+
+def grey(a):
+    return a @ np.array([0.299, 0.587, 0.114])
+
+
+def steps(y, lev, soft):
+    """Steps of tone with short soft passages."""
+    q = y / lev
+    f = np.floor(q)
+    return (f + smooth01(q - f, 0.5 - soft, 0.5 + soft)) * lev
+
+
+def wobble(a, amount, sigma, rng):
+    """Edges as a hand draws them, not as a ruler."""
+    H, W = a.shape[:2]
+    yy, xx = np.mgrid[0:H, 0:W].astype(float)
+    yy += amount * soft_noise((H, W), sigma, rng)
+    xx += amount * soft_noise((H, W), sigma, rng)
+    if a.ndim == 2:
+        return ndimage.map_coordinates(a, [yy, xx], order=1,
+                                       mode="nearest")
+    return np.dstack([ndimage.map_coordinates(
+        a[..., k], [yy, xx], order=1, mode="nearest")
+        for k in range(a.shape[2])])
+
+
+def watercolour(v, pic, F, size, u, rng):
+    """Transparent washes on paper: few tones, wet passages,
+    pigment that gathers at the edges and in the paper."""
+    paper = np.array([250.0, 246.0, 234.0])
+    sky = (v.what == 0).reshape(v.H, v.W)
+    a = quiet(pic, v, 2.6 * u)
+    a = mix(a, ndimage.gaussian_filter(a, (5 * u, 5 * u, 0)),
+            np.where(sky, 0.9, 0.25)[..., None])
+    # washes laid over each other, each with its own edge
+    y = grey(a)
+    H, W = y.shape
+    t = np.zeros((H, W))
+    rim = np.zeros((H, W))
+    tones = np.percentile(y[~sky], (82, 60, 38, 18)) \
+        if (~sky).any() else [180, 150, 120, 90]
+    ys = ndimage.gaussian_filter(y, 1.5 * u)
+    ys = wobble(ys, 1.6 * u, 6 * u, rng)
+    for i, q in enumerate(tones):
+        q = q + 5 * soft_noise((H, W), 30 * u, rng)
+        w = smooth01(q - ys, -3.0, 5.0)
+        # wet places: the edge runs out
+        wet = smooth01(soft_noise((H, W), 26 * u, rng), 0.1, 1.0)
+        w = mix(w, ndimage.gaussian_filter(w, 7 * u), wet)
+        w = np.where(sky, 0.0, w)
+        t += w
+        e = w - ndimage.gaussian_filter(w, 2.2 * u)
+        rim += np.clip(e, 0, 1) * (1 - wet)
+    a = to_size(a, size)
+    t, rim = to_size(t, size), to_size(rim, size)
+    s = to_size(sky.astype(float), size)
+    k = size[0] / float(W)
+    sh = (size[1], size[0])
+    dens = -np.log(np.clip(a / paper, 0.03, 0.995))
+    # even tone inside the washes
+    mean = 0.42 + 0.17 * t
+    g = mean / 0.95
+    dens = dens * mix(g, 1.0, np.clip(s, 0, 1))[..., None]
+    # pigment: clouds of it, grains in the hollows of the paper
+    bloom = soft_noise(sh, 38 * u * k, rng)
+    tooth = 0.6 * soft_noise(sh, 1.3 * k, rng) \
+        + 0.4 * soft_noise(sh, 2.9 * k, rng)
+    d = grey(dens)
+    dens *= (1 + 0.13 * bloom + 0.75 * rim
+             + 0.13 * tooth * np.clip(d / 0.5, 0.25, 1.2))[
+                 ..., None]
+    # a few dry strokes in front, with the point of the brush
+    c = Canvas(np.full(pic.shape, 255.0), k * 1.5)
+    P, col, z, at = stroke_layer(
+        pic, F, zones(v), 1.5 * lying(v).ravel(), 9 * u, 16 * u,
+        rng)
+    dist = v.depth[at]
+    ok = np.isfinite(dist)
+    if ok.any():
+        near = np.percentile(dist[ok], 45)
+        ok &= (dist < near) & (rng.random(len(P)) < 0.5)
+        ok &= v.what[at] != WATER
+        c.strokes(P[ok], np.repeat(
+            205 + 40 * rng.random((int(ok.sum()), 1)), 3, 1),
+            (0.7 + 0.9 * rng.random(int(ok.sum()))) * u, rng)
+    m = np.clip(grey(c.picture(size, 0)) / 255.0, 0.2, 1)
+    dens += (-np.log(m) * (0.7 + 0.5 * tooth))[..., None] \
+        * np.array([1.0, 0.9, 0.75])
+    a = paper * np.exp(-np.maximum(dens, 0))
+    # light on the rough paper
+    gy, gx = np.gradient(ndimage.gaussian_filter(tooth, 0.7 * k))
+    return a * (1 - 0.013 * np.clip((gx + gy) * k * 2, -1.5, 1.5)
+                )[..., None]
+
+
+def planes(v, pic, size, u, rng):
+    """Hodler: large calm planes, rhythm of parallel bands, a
+    clear contour; no strokes."""
+    H, W = v.H, v.W
+    sky = (v.what == 0).reshape(H, W)
+    a = quiet(strong(pic, 1.14), v, 1.8 * u)
+    y = grey(a)
+    # tones in broad steps with soft passages
+    q = wobble(ndimage.gaussian_filter(y, 1.6 * u), 1.0 * u,
+               9 * u, rng)
+    t = steps(q, 24.0, 0.09) + 3.0
+    f = np.where(sky, 1.0, t / np.maximum(y, 1.0))
+    a = a * np.clip(f, 0.6, 1.5)[..., None]
+    # shadows blue, lights warm
+    d = smooth01(150 - grey(a), 0, 70)[..., None] * ~sky[
+        ..., None]
+    a = mix(a, a * np.array([0.90, 0.98, 1.06]), d)
+    # bands across the meadows, as wide as they are far
+    g = ((v.what == GROUND) & (v.form[:, 2] > 0.93)).reshape(H, W)
+    z = np.log(np.maximum(np.where(np.isfinite(v.depth),
+                                   v.depth, 1.0), 1e-6)
+               ).reshape(H, W)
+    b = np.sin(z * 11.0 + 0.9 * soft_noise((H, W), 60 * u, rng))
+    b = smooth01(b, -0.25, 0.25) - 0.5
+    g = ndimage.gaussian_filter(g.astype(float), 3 * u)
+    a = a * (1 + (0.09 * b * g)[..., None]
+             * np.array([1.0, 0.7, -0.6]))
+    a = ndimage.gaussian_filter(a, (0.5 * u, 0.5 * u, 0))
+    a = to_size(a, size)
+    e = to_size(outlines(v, max(1.0, 2.8 * u)), size)
+    a = put_lines(a, np.clip(e, 0, 1), "1a3f80", 0.85)
+    # thin paint on canvas
+    k = size[0] / float(W)
+    sh = (size[1], size[0])
+    n = soft_noise(sh, 0.8 * k, rng)
+    return a * (1 + 0.010 * n + 0.012 * soft_noise(
+        sh, 14 * k, rng))[..., None]
+
+
+KIRCHNER = hexa(
+    "14163c", "232a72", "2f4fb0", "4f86cc", "8fc0dc", "1a5f5c",
+    "1f8f7c", "5cb890", "7fae3c", "bccb48", "ecdf6a", "f2a640",
+    "dc5f3c", "8a2348", "c8437c", "e884a8", "f4bcc4", "8f6cb8",
+    "b9a4d6", "f4e6cc")
+
+
+def facets(v, pic, Z, lit, size, u, rng):
+    """Kirchner: angular planes of flat strong colour, heavy
+    dark contours."""
+    from scipy.spatial import cKDTree
+    H, W = v.H, v.W
+    sky = v.what == 0
+    a = quiet(strong(pic, 1.3), v, 2.0 * u, 1)
+    yy, xx = np.mgrid[0:H, 0:W].astype(float)
+    # slanting planes: distances are longer along the slant
+    s = 1.0 / (15.0 * u)
+    p = (0.80 * xx - 0.60 * yy) * s * 0.55
+    q = (0.60 * xx + 0.80 * yy) * s
+    calm = sky | (v.what == WATER)
+    big = np.where(calm, 0.42, 1.0).reshape(H, W)
+    f = np.dstack([p * big, q * big, 3.0 * Z, a[..., 0] / 46.0,
+                   a[..., 1] / 46.0, a[..., 2] / 46.0])
+    f = f.reshape(-1, 6)
+    n = int(np.clip(W * H / (520.0 * u * u), 200, 9000))
+    seed = rng.choice(W * H, n, replace=False)
+    cent = f[seed]
+    for _ in range(2):
+        _, own = cKDTree(cent).query(f, workers=-1)
+        cnt = np.maximum(np.bincount(own, minlength=n), 1)
+        cent = np.column_stack([np.bincount(
+            own, f[:, k], n) / cnt for k in range(6)])
+    col = np.column_stack([np.bincount(
+        own, a.reshape(-1, 3)[:, k], n) / cnt for k in range(3)])
+    # every plane takes a colour of the palette, not always the
+    # nearest one
+    w = np.array([0.75, 1.0, 0.65])
+    # neighbours lean the same way, so the planes join
+    px = np.clip(np.bincount(own, xx.ravel(), n) / cnt, 0,
+                 W - 1).astype(int)
+    py = np.clip(np.bincount(own, yy.ravel(), n) / cnt, 0,
+                 H - 1).astype(int)
+    lean = np.column_stack([soft_noise((H, W), 34 * u, rng)[
+        py, px] for _ in range(3)])
+    sk = np.bincount(own, calm, n) / cnt > 0.5
+    c2 = col + np.where(sk, 9.0, 21.0)[:, None] * lean
+    _, near = cKDTree(KIRCHNER * w).query(c2 * w, k=1)
+    flat = mix(KIRCHNER[near], col, 0.30)
+    flat = np.where(sk[:, None], mix(KIRCHNER[near], col, 0.6),
+                    flat)
+    ids = own.reshape(H, W)
+    b = flat[ids]
+    # dark lines also between planes of very different tone
+    y = grey(b)
+    e2 = (ndimage.maximum_filter(y, 3)
+          - ndimage.minimum_filter(y, 3))
+    e2 = smooth01(e2, 62, 110) * ~sky.reshape(H, W)
+    e2 = ndimage.gaussian_filter(e2, 0.5 * u)
+    e = outlines(v, max(2.0, 4.6 * u))
+    b = ndimage.median_filter(b, (3, 3, 1))
+    a = to_size(b, size)
+    # the ground of the canvas shows through dry paint
+    k = size[0] / float(W)
+    sh = (size[1], size[0])
+    dry = 0.5 * soft_noise(sh, 1.6 * k, rng) + ndimage.\
+        gaussian_filter(rng.standard_normal(sh),
+                        (1.0 * k, 9 * k)) * 9 * k * 0.5
+    a = a * (1 + 0.035 * np.clip(dry, -2, 2))[..., None]
+    e = np.clip(to_size(wobble(np.maximum(e, 0.55 * e2), 0.8 * u,
+                               5 * u, rng), size), 0, 1)
+    return put_lines(a, e, "10122e", 0.95)
+
+
 def paint(v, pic, lit, m, sun, size, stroke, rng, say=None):
     """The picture in the manner m, as (h, w, 3) 0-255."""
     say = say or (lambda f, t: None)
@@ -894,95 +1228,12 @@ def paint(v, pic, lit, m, sun, size, stroke, rng, say=None):
         layer(base, c, 3.0, 20, thread)
         a = c.picture(size, 0.55)
     elif style == "Kirchner":
-        # few strong colours, angular strokes, dark contours
-        b = strong(pic, 1.0)
-        q = ndimage.gaussian_filter(b, (1.5 * u, 1.5 * u, 0))
-        lev = 44.0
-        y = q @ np.array([0.299, 0.587, 0.114])
-        t = np.floor(y / lev + 0.5) * lev * 0.95 + 8
-        q = strong(q * (t / np.maximum(y, 1.0))[..., None], 1.04)
-        c = Canvas(q, k)
-
-        def slab(col, at, n):
-            j = hue_turn(col, 0.35 * (rng.random(n) - 0.5))
-            return j * (0.88 + 0.22 * rng.random((n, 1))), \
-                5.0 + 5.0 * rng.random(n)
-
-        def hatch(col, at, n):
-            r = rng.random(n)
-            j = hue_turn(strong(col, 1.0), np.where(
-                r < 0.25, 0.8, np.where(r < 0.45, -0.7, 0.0)))
-            d = (dim[at] > 0.5) & (r > 0.72)
-            j = np.where(d[:, None], hexa("1b1c50")[0], j)
-            j = np.where((r > 0.95)[:, None] & ~d[:, None]
-                         & ~sky[at][:, None],
-                         hexa("ffe45c")[0], j)
-            return j, 1.6 + 2.6 * rng.random(n)
-        layer(q, c, 7.5, 44, slab, 2)
-        say(0.76, "painting")
-        layer(q, c, 7.0, 30, hatch, 2)
-        a = c.picture(size, 0.35)
-        e = to_size(outlines(v, max(2.0, 3.2 * u)), size)
-        a = put_lines(a, np.clip(e, 0, 1), "14163c", 0.92)
-    elif style == "Turner":
-        # everything dissolves in the light
-        far = np.where(np.isinf(v.depth), 1.0, np.clip(
-            v.depth / np.percentile(v.depth[~sky], 80)
-            if (~sky).any() else 1.0, 0, 1)).reshape(pic.shape[:2])
-        b1 = ndimage.gaussian_filter(pic, (3 * u, 3 * u, 0))
-        b2 = ndimage.gaussian_filter(pic, (12 * u, 12 * u, 0))
-        f = far[..., None]
-        b = mix(mix(pic, b1, 0.6), mix(b1, b2, 0.6), f)
-        c = Canvas(b, k)
-
-        def wash(col, at, n):
-            j = hue_turn(col, 0.3 * (rng.random(n) - 0.5))
-            return j * (0.95 + 0.1 * rng.random((n, 1))), \
-                5.0 + 9.0 * rng.random(n)
-
-        def touch(col, at, n):
-            r = rng.random((n, 1))
-            y = (dim[at] < 0.5)[:, None]
-            j = np.where((r > 0.8) & y, mix(col, hexa(
-                "fff6d0")[0], 0.5), np.where(r < 0.12, mix(
-                    col, hexa("a8604a")[0], 0.25), np.where(
-                        r > 0.8, mix(col, hexa("6f86a8")[0],
-                                     0.35), col)))
-            return j * (0.94 + 0.12 * rng.random((n, 1))), \
-                1.6 + 2.6 * rng.random(n)
-        layer(b, c, 8.0, 70, wash)
-        w = c.picture((W, v.H), 0)
-        w = mix(ndimage.gaussian_filter(w, (3 * u, 3 * u, 0)), b,
-                0.35)
-        say(0.78, "painting")
-        c = Canvas(w, k)
-        layer(w, c, 6.0, 30, touch)
-        a = c.picture(size, 0.30)
-        g = to_size(w, size)
-        t = to_size(far, size)[..., None]
-        a = mix(a, g, np.clip(0.25 + 0.4 * t, 0, 1))
+        a = facets(v, pic, Z, lit, size, u, rng)
+    elif style.startswith("Turner"):
+        a = watercolour(v, pic, F, size, u, rng)
+        return np.clip(a, 0, 255)
     elif style == "Hodler":
-        # calm planes, parallel strokes, a blue contour
-        b = strong(ndimage.gaussian_filter(
-            pic, (1.6 * u, 1.6 * u, 0)), 1.2)
-        c = Canvas(b, k)
-
-        def plane(col, at, n):
-            return col * (0.95 + 0.1 * rng.random((n, 1))), \
-                3.0 + 3.0 * rng.random(n)
-
-        def line(col, at, n):
-            r = rng.random((n, 1))
-            j = np.where((r > 0.75) & (dim[at] > 0.5)[:, None],
-                         mix(col, hexa("2f62a8")[0], 0.45), col)
-            return j * (0.93 + 0.14 * rng.random((n, 1))), \
-                1.2 + 1.2 * rng.random(n)
-        layer(b, c, 5.0, 60, plane)
-        say(0.78, "painting")
-        layer(b, c, 5.0, 52, line)
-        a = c.picture(size, 0.25)
-        e = to_size(outlines(v, max(1.0, 2.4 * u)), size)
-        a = put_lines(a, np.clip(e, 0, 1), "27508c", 0.75)
+        a = planes(v, pic, size, u, rng)
     else:
         # flat colours, thin lines, sky printed in a gradient
         b = ndimage.gaussian_filter(pic, (1.2 * u, 1.2 * u, 0))

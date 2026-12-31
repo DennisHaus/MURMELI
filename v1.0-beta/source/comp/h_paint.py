@@ -5,11 +5,12 @@ Rhino 8 Grasshopper Script component (Python 3)
 An atmospheric picture of the project: bird's-eye view, first
 person or the Rhino viewport, with sun, cast shadows, haze and
 clouds, painted in strokes that follow the form of the ground.
-Six manners: soft light, after Segantini (threads of pure
-colour), Kirchner (strong colours, dark contours), Turner
-(everything dissolves in the light), Hodler (calm planes, blue
-contour) and the Japanese woodblock. Each has its own sun and
-sky, all of it can be changed. Writes a PNG.
+The manners: soft light, after Segantini (threads of pure
+colour), Kirchner (angular planes, dark contours), Turner
+(watercolour, a blue and a red one), Hodler (calm planes, blue
+contour) and the Japanese woodblock. Two of them can be mixed.
+Each has its own sun and sky, all of it can be changed. Writes
+a PNG.
 
 INPUTS
   terrain   List Access, GeometryBase   mesh, Brep or cloud
@@ -26,7 +27,12 @@ INPUTS
   look      Point3d   where you look (view 1, 2)
   lens      float  lens in mm (0 = 35, first person 24)
   manner    int    0 light, 1 Segantini (default), 2 Kirchner,
-                   3 Turner, 4 Hodler, 5 woodblock
+                   3 Turner blue, 4 Hodler, 5 woodblock,
+                   6 Turner red
+  manner2   int    second manner to mix in (empty = none)
+  blend     float  share of the second, 0 to 1 (default 0.5)
+  blend_by  int    0 patches (default), 1 distance, 2 sky,
+                   3 colours only
   sun_dir   float  sun, degrees from north (empty = manner)
   sun_alt   float  sun above the horizon (empty = manner)
   haze      float  1 = as the manner (default), 0 none, 3 thick
