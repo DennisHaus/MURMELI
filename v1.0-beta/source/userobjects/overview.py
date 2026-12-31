@@ -8,7 +8,8 @@ T = [
  ("0 Installer", [("", ["00 MURMELI Installer"])]),
  ("1 Import", [
   ("swisstopo", ["01 swisstopo Download", "59 Site Plan",
-                 "71 Orthophoto", "79 River Network"]),
+                 "71 Orthophoto", "79 River Network",
+                 "87 Time Travel"]),
   ("Files", ["03 Import LAS LAZ COPC", "04 Import XYZ",
              "05 Import DXF"]),
   ("Scan", ["06 Astra 2 Scan", "67 Astra 2 Rig",
@@ -16,7 +17,8 @@ T = [
  ("2 Tools", [
   ("Colour, points", ["02 swisstopo SWISSIMAGE", "08 Point Combiner", "09 Point Thinner",
               "10 Ground Filter", "11 Point Cloud Clipper",
-              "12 Point z-Value Max", "13 Point z-Value Min"]),
+              "12 Point z-Value Max", "13 Point z-Value Min",
+              "85 Tree Finder"]),
   ("Meshes", ["14 Cloud to Mesh", "15 Mesh to Cloud",
               "16 Mesh Clipper", "17 Mesh Flipper",
               "18 Mesh to Brep", "19 Mesh to df"]),
@@ -40,7 +42,8 @@ T = [
   ("Water", ["39 Flood", "73 Currents", "56 Bands",
              "80 Web Simulation"]),
   ("Traces", ["55 Traces"]),
-  ("Change", ["57 Space-Time Stack", "58 Displacement"])]),
+  ("Change", ["57 Space-Time Stack", "58 Displacement"]),
+  ("Sun", ["84 Sun and Shade"]), ("Hazard", ["86 Run-Out"])]),
  ("4a Spatial Design", [
   ("Relative", ["41 Relative Point", "42 Relative Path",
                 "43 Relative Area"]),
@@ -56,7 +59,8 @@ T = [
   ("Feedback", ["78 Adjust"])]),
  ("5 Export", [("", ["61 Export STL", "62 Export Cloud",
                      "63 Export G-code", "64 Export PDF",
-                     "65 Export Video", "83 Painted View"])]),
+                     "65 Export Video", "83 Painted View",
+                     "88 Painted Film"])]),
  ("Legacy (Rhino 7, not in the plug-in)", [
   ("", ["L1 DXF R7", "L2 STL R7"])]),
 ]

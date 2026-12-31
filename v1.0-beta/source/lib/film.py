@@ -14,6 +14,8 @@
 #   lines   pts (list of (k, 3)), tv (list of (k,)) appearance
 #           time per vertex, style 'grow' or 'flow', rgb, width
 #           (model units), period (flow: dash length)
+#   images  x0, y0, x1, y1, times, rgb (list of (ny, nx, 3),
+#           first row in the south), fading into each other
 #   strokes pts (list of (k, 3)), width (list, model units),
 #           t_on, t_off (lists), rgb, taper
 

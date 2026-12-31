@@ -635,7 +635,55 @@ class CloudLayer(object):
                 img[y[ok], x[ok]] = rgb[ok]
 
 
-LAYERS = {"grid": GridLayer, "tracks": TrackLayer,
+class ImageLayer(object):
+    """Pictures from above that fade into each other: rgb = list
+    of (ny, nx, 3), first row in the south, over the rectangle
+    x0, y0, x1, y1."""
+
+    def __init__(self, L, cam, gb):
+        self.L = L
+        P = gb["P"]
+        m = gb["mask"]
+        ny, nx = L["rgb"][0].shape[:2]
+        x = (P[..., 0][m] - L["x0"]) / (L["x1"] - L["x0"])
+        y = (P[..., 1][m] - L["y0"]) / (L["y1"] - L["y0"])
+        ok = (x >= 0) & (x <= 1) & (y >= 0) & (y <= 1)
+        self.at = np.flatnonzero(m.ravel())[ok]
+        self.rc = [y[ok] * ny - 0.5, x[ok] * nx - 0.5]
+        # shade of the ground, so that it does not look flat
+        n = np.array([-0.5, 0.5, 0.707])
+        n /= np.linalg.norm(n)
+        sh = np.clip(gb["N"][m][ok] @ n, 0, 1) / n[2]
+        self.sh = (0.68 + 0.32 * np.clip(sh, 0, 1.25))[:, None]
+        self.keep = {}
+
+    def one(self, k):
+        if k not in self.keep:
+            if len(self.keep) > 2:
+                self.keep.clear()
+            c = self.L["rgb"][k]
+            self.keep[k] = np.stack([ndimage.map_coordinates(
+                c[..., j].astype(float), self.rc, order=1,
+                mode="nearest") for j in range(3)], -1)
+        return self.keep[k]
+
+    def draw(self, img, t):
+        ts = self.L["times"]
+        k = min(max(int(np.searchsorted(ts, t, "right")) - 1, 0),
+                len(ts) - 1)
+        c = self.one(k)
+        if k < len(ts) - 1:
+            f = (t - ts[k]) / float(ts[k + 1] - ts[k])
+            # each year stands for a while, then fades
+            f = min(max((f - 0.35) / 0.65, 0.0), 1.0)
+            f = f * f * (3 - 2 * f)
+            if f > 0:
+                c = c * (1 - f) + self.one(k + 1) * f
+        img.reshape(-1, 3)[self.at] = np.clip(c * self.sh, 0, 255)
+
+
+LAYERS = {"images": ImageLayer, "grid": GridLayer,
+          "tracks": TrackLayer,
           "lines": LineLayer, "strokes": LineLayer,
           "profiles": ProfileLayer, "clouds": CloudLayer}
 
@@ -727,6 +775,8 @@ def fmt_time(t, unit):
                                           int(round(t % 60)))
     if unit == "years":
         return "{:.0f} years".format(t)
+    if unit == "year":
+        return "{:.0f}".format(t)
     if unit in ("", "rel"):
         return "{:.0f} %".format(100 * t)
     return "{:.1f} {}".format(t, unit)
@@ -781,6 +831,10 @@ def film_bounds(films):
                     hi[2] = max(hi[2], float(np.nanmax(z)))
                 else:
                     lo[2], hi[2] = min(lo[2], 0.0), max(hi[2], 0.0)
+            elif L["type"] == "images":
+                lo[:2] = np.minimum(lo[:2], [L["x0"], L["y0"]])
+                hi[:2] = np.maximum(hi[:2], [L["x1"], L["y1"]])
+                lo[2], hi[2] = min(lo[2], 0.0), max(hi[2], 0.0)
             elif L["type"] == "clouds":
                 for P in L["xyz"]:
                     P = np.asarray(P, float)

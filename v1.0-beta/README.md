@@ -99,6 +99,7 @@ panel/              Rhino 8 panel: the tools without
 | 1 Import: swisstopo | 01 | swisstopo Download, area drawn in the model or on the swisstopo map |
 |  | 59 | Site Plan: layers for a Situationsplan from the swisstopo base map or OpenStreetMap, with bake |
 |  | 71 | Orthophoto: SWISSIMAGE or the swisstopo map as image files with world files, a coloured preview mesh and picture frames |
+|  | 87 | Time Travel: historical maps from 1844 or aerial photographs from 1926 over the terrain, one image per year, fading with a slider |
 |  | 79 | River Network: the rivers of swisstopo in flow direction, with names, stream order and mean flow |
 | 1 Import: files | 03 | LAS / LAZ / COPC (swissSURFACE3D, also the new .copc.laz) |
 |  | 04 | XYZ (swissALTI3D) |
@@ -113,6 +114,7 @@ panel/              Rhino 8 panel: the tools without
 |  | 11 | Point Cloud Clipper |
 |  | 12 | Point z-Value Max |
 |  | 13 | Point z-Value Min |
+|  | 85 | Tree Finder: single trees from a scanned cloud, position, height, crown, simple volumes |
 | 2 Tools: meshes | 14 | Cloud to Mesh (grid or TIN) |
 |  | 15 | Mesh to Cloud |
 |  | 16 | Mesh Clipper |
@@ -153,6 +155,8 @@ panel/              Rhino 8 panel: the tools without
 | 3b Temporal Analysis: traces | 55 | Traces: water particles leaving a point every few minutes |
 | 3b Temporal Analysis: change | 57 | Space-Time Stack: states layered with time as height |
 |  | 58 | Displacement: movement vectors between two scans |
+| 3b Temporal Analysis: sun | 84 | Sun and Shade: hours of sun and shadows over a day or a year, with trees, houses and the mountains around |
+| 3b Temporal Analysis: hazard | 86 | Run-Out: paths of a debris flow or of falling rocks, reach, speed, deposit, houses touched |
 | 4a Spatial Design: relative | 41 | Relative Point (Docofossor 'form') |
 |  | 42 | Relative Path (Docofossor 'form') |
 |  | 43 | Relative Area (Docofossor 'form') |
@@ -179,6 +183,7 @@ panel/              Rhino 8 panel: the tools without
 |  | 64 | Export PDF: plan at a true scale, rendered or as lines |
 |  | 65 | Export Video: films of the components as MP4, top or perspective |
 |  | 83 | Painted View: atmospheric picture, bird's-eye or first person, with sun, shadows and haze, in the manner of Segantini, Kirchner, Turner, Hodler, a woodblock or the pencil; mixes them; paints in flow lines and maps |
+|  | 88 | Painted Film: Painted View as a film, camera path, course of the sun, states of terrain, map or water |
 
 Within a group Grasshopper sorts the components by name.
 
@@ -408,6 +413,63 @@ painted crown by crown, and houses from meshes (e.g.
 swissBUILDINGS3D) get roofs, walls and fine edges; the classes 3 and
 6 of swissSURFACE3D go to `trees` and `houses`. Try with `width` 1000,
 then paint large; the strokes keep their size in the picture.
+
+`palette` takes the path of an image (JPG, PNG): the picture gets its
+colours, `palette_share` sets how far (default 0.75). Strokes and light
+stay those of the manner.
+
+### Painted Film
+
+Connect `setup` of Painted View: manner, trees, houses, lines and
+weather come from there. The film moves in three ways, which can be
+combined:
+
+- camera: along the curve `path` (with `above` metres over the
+  ground), looking ahead or at `target`; without a path `move` 1 turns
+  around the place, 2 moves towards it
+- sun: with `day`, e.g. 21.6., it runs from `hours_from` to `hours_to`
+- change: `states` (terrain), `map_states` (coloured meshes, e.g.
+  `states` of Time Travel) or `water_states`, spread over the length
+
+`preview` paints one moment (`frame` 0 to 1). `run` needs a Boolean
+Toggle: it paints picture after picture and writes an MP4 at the end.
+Rhino is blocked while a picture is painted (about 5 to 25 seconds)
+and free for half a second in between; toggle off or Esc pauses. A film
+of 8 seconds has 64 pictures. This component runs in Grasshopper only,
+not in the Rhino panel.
+
+### Sun and Shade
+
+Hours of sun per place for each date in `days`, and the shadows at
+`moment`. `around` takes a coarse terrain of the surroundings: in
+valleys the mountains decide. Trees let a part of the light `through`.
+The position of the sun was compared with the astral library (largest
+difference 0.002 degrees), the shadows with a direct calculation.
+
+### Tree Finder
+
+Finds the tops in the height above the ground and grows the crowns
+from there. Best with 10 points per m2 or more (swissSURFACE3D has 15
+to 25). In dense stands neighbouring crowns can merge: `split` parts
+more or less. `bases` goes to `trees` of Painted View and Sun and
+Shade.
+
+### Run-Out
+
+`start` takes points or closed curves around the release area. `kind`
+0 is a debris flow after Perla (`friction`, `drag`), 1 rockfall with a
+sliding friction. `houses` stand in the way, `forest` brakes rocks.
+`show` colours the terrain by reach, speed or deposit. The model is
+simple and not calibrated to an event: a study for designing, no
+hazard map.
+
+### Time Travel
+
+Choose an area like in Orthophoto, set `years` (empty = six of them)
+and press `run`. The nearest year that exists is taken. `year` fades
+`mesh` between the years, `states` gives one mesh per year for Painted
+Film, `film` goes to Export Video. The early aerial photographs do not
+cover every place.
 
 ### Web Simulation
 

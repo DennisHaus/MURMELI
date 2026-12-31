@@ -65,16 +65,23 @@ NAMES = {
  "63": ("Export G-code", "Gcode"), "64": ("Export PDF", "PDF"),
  "65": ("Export Video", "Video"),
  "83": ("Painted View", "Painted"),
+ "84": ("Sun and Shade", "Sun"),
+ "85": ("Tree Finder", "Trees"),
+ "86": ("Run-Out", "RunOut"),
+ "87": ("Time Travel", "Past"),
+ "88": ("Painted Film", "PFilm"),
 }
 # subcategory and exposure group (2 primary ... 32)
 GROUPS = [
  (0, 0, "0 Installer", 2),
  (1, 1, "1 Import", 2), (59, 59, "1 Import", 2),
  (71, 71, "1 Import", 2), (79, 79, "1 Import", 2),
+ (87, 87, "1 Import", 2),
  (3, 4, "1 Import", 4), (5, 5, "1 Import", 8),
  (6, 6, "1 Import", 16), (67, 67, "1 Import", 16),
  (82, 82, "1 Import", 16),
  (2, 2, "2 Tools", 2), (8, 13, "2 Tools", 2),
+ (85, 85, "2 Tools", 2),
  (14, 15, "2 Tools", 4), (16, 19, "2 Tools", 8),
  (7, 7, "2 Tools", 16), (20, 21, "2 Tools", 16),
  (22, 23, "2 Tools", 32),
@@ -92,6 +99,8 @@ GROUPS = [
  (80, 80, "3b Temporal Analysis", 4),
  (55, 56, "3b Temporal Analysis", 8),
  (57, 58, "3b Temporal Analysis", 16),
+ (84, 84, "3b Temporal Analysis", 32),
+ (86, 86, "3b Temporal Analysis", 64),
  (41, 43, "4a Spatial Design", 2),
  (44, 46, "4a Spatial Design", 4),
  (47, 52, "4a Spatial Design", 8),
@@ -103,6 +112,7 @@ GROUPS = [
  (75, 76, "4b Temporal Design", 8),
  (78, 78, "4b Temporal Design", 16),
  (61, 65, "5 Export", 2), (83, 83, "5 Export", 4),
+ (88, 88, "5 Export", 4),
 ]
 FORM_POINT = [("cls", 1), ("ground", 0), ("refine", 0), ("res", 0)]
 OBJ = "1c282eeb-dd16-439f-94e4-7d92b542fe8b"

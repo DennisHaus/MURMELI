@@ -65,6 +65,8 @@ INPUTS
   own       float  share of the terrain's own colours (0 to 1,
                    default 0.4)
   brush     float  size of the strokes (default 1)
+  palette   str    path of an image whose colours are taken
+  palette_share  float  how far (0 to 1, default 0.75)
   seed      int    other strokes and clouds (default 1)
   width     int    width of the picture in pixels (default 2400)
   ratio     float  width : height (default 1.6)
@@ -73,5 +75,5 @@ INPUTS
   show      bool   open the picture when it is done (default True)
   render    bool   Button: paint the picture
 OUTPUTS
-  picture, info
+  picture, setup, info
 """

@@ -66,8 +66,9 @@ TEMPORAL = {"55": "3b Temporal Analysis",
             "57": "3b Temporal Analysis",
             "58": "3b Temporal Analysis",
             "54": "4b Temporal Design"}
-# hardware (Astra 2 camera) and the installer: not in the panel
-SKIP = ("00", "06", "67", "82")
+# hardware (Astra 2 camera), the installer and Painted Film (it
+# needs Grasshopper's schedule): not in the panel
+SKIP = ("00", "06", "67", "82", "88")
 COMMANDS = [("Murmeli", "Murmeli.py"),
             ("MurmeliWindow", "MurmeliWindow.py")]
 # outputs that are not added to the model unless switched on
@@ -79,7 +80,8 @@ NO_GEOMETRY = {"info", "values", "slope", "slope_pct", "aspect",
                "zmin", "zmax", "times", "state_times", "balance",
                "depth_max", "speed_max", "legend",
                "gauge", "names", "colors", "classes", "weights",
-               "tiles", "files", "images", "film"}
+               "tiles", "files", "images", "film", "setup", "years_out",
+               "speeds", "hit", "field", "picture"}
 # Python module -> pip name, for the packages check
 IMPORTS = {"laspy": "laspy", "lazrs": "lazrs", "PIL": "pillow",
            "imageio_ffmpeg": "imageio-ffmpeg", "scipy": "scipy",

@@ -2189,3 +2189,114 @@ def paint(v, pic, lit, m, sun, size, stroke, rng, say=None):
                u * size[0] / W, rng)
     return np.clip(a + 1.6 * paper[..., None], 0, 255)
 
+
+# ------------------------------------------- colours of an image
+
+def to_lab(c):
+    """0-255 sRGB -> L a b, by Ottosson's Oklab times 100."""
+    q = np.asarray(c, float) / 255.0
+    q = np.where(q > 0.04045, ((q + 0.055) / 1.055) ** 2.4,
+                 q / 12.92)
+    m = q @ np.array([[0.4122214708, 0.2119034982, 0.0883024619],
+                      [0.5363325363, 0.6806995451, 0.2817188376],
+                      [0.0514459929, 0.1073969566, 0.6299787005]])
+    return 100.0 * np.cbrt(m) @ np.array([
+        [0.2104542553, 1.9779984951, 0.0259040371],
+        [0.7936177850, -2.4285922050, 0.7827717662],
+        [-0.0040720468, 0.4505937099, -0.8086757660]])
+
+
+def from_lab(c):
+    q = np.asarray(c, float) / 100.0
+    q = (q @ np.array([[1.0, 1.0, 1.0],
+                       [0.3963377774, -0.1055613458, -0.0894841775],
+                       [0.2158037573, -0.0638541728,
+                        -1.2914855480]])) ** 3
+    q = q @ np.array([[4.0767416621, -1.2684380046, -0.0041960863],
+                      [-3.3077115913, 2.6097574011, -0.7034186147],
+                      [0.2309699292, -0.3413193965, 1.7076147010]])
+    q = np.clip(q, 0, 1)
+    return 255.0 * np.where(q > 0.0031308, 1.055 * q ** (1 / 2.4)
+                            - 0.055, 12.92 * q)
+
+
+def picture_colours(name):
+    """Colours of the image on an input (n, 3), or None."""
+    path = str(globals().get(name) or "").strip().strip('"')
+    if not path:
+        return None
+    if not os.path.isfile(path):
+        warn("'{}': there is no file {}.".format(name, path))
+        return None
+    try:
+        from PIL import Image
+        Image.MAX_IMAGE_PIXELS = None
+        im = Image.open(path)
+        if im.mode in ("RGBA", "LA", "P"):
+            im = im.convert("RGBA")
+            paper = Image.new("RGBA", im.size, (255, 255, 255, 255))
+            im = Image.alpha_composite(paper, im)
+        im = im.convert("RGB")
+        im.thumbnail((400, 400))
+        return np.asarray(im, float).reshape(-1, 3)
+    except Exception as e:
+        warn("'{}': the image could not be read ({}).".format(
+            name, e))
+        return None
+
+
+TABLE = 25                       # steps of the colour table
+
+
+def colour_table(pic, target):
+    """Where every colour goes, so that the picture gets the
+    colours of 'target' as often as they are there: transport
+    along many directions. -> shift of L a b on a raster of RGB"""
+    rng = np.random.default_rng(7)
+    A = pic.reshape(-1, 3)
+    A = to_lab(A[rng.integers(0, len(A), 24000)])
+    B = to_lab(target[rng.integers(0, len(target), 24000)])
+    X = A.copy()
+    for k in range(40):
+        q, _ = np.linalg.qr(rng.normal(size=(3, 3)))
+        a, b = X @ q, B @ q
+        d = np.zeros_like(a)
+        for i in range(3):
+            o = np.argsort(a[:, i], kind="stable")
+            d[o, i] = np.sort(b[:, i]) - a[o, i]
+        X += 0.5 * d @ q.T
+    move = X - A
+    # light and dark carry the form: they follow only by half
+    move[:, 0] *= 0.55
+    n = TABLE
+    v = np.linspace(0, 255, n)
+    R, G, C = np.meshgrid(v, v, v, indexing="ij")
+    at = to_lab(np.column_stack([R.ravel(), G.ravel(), C.ravel()]))
+    # the shift of a colour is the mean of its neighbours, so no
+    # edges appear; colours that are not there follow the nearest
+    use = rng.integers(0, len(A), 5000)
+    P, M = A[use], move[use]
+    out = np.empty_like(at)
+    for s in range(0, len(at), 1500):
+        d = ((at[s:s + 1500, None] - P[None]) ** 2).sum(2)
+        near = np.partition(d, 40, axis=1)[:, 40:41]
+        w = np.exp(-d / (2 * np.maximum(near, 9.0)))
+        out[s:s + 1500] = (w @ M) / np.maximum(
+            w.sum(1), 1e-30)[:, None]
+    return out.reshape(n, n, n, 3)
+
+
+def recolour(pic, table, much):
+    """The colours of the picture moved by the table."""
+    if much <= 0:
+        return pic
+    out = np.empty(pic.shape)
+    f = (TABLE - 1) / 255.0
+    for s in range(0, len(pic), 200):
+        c = pic[s:s + 200].reshape(-1, 3)
+        q = (np.clip(c, 0, 255) * f).T
+        d = np.column_stack([ndimage.map_coordinates(
+            table[..., k], q, order=1) for k in range(3)])
+        out[s:s + 200] = from_lab(to_lab(c) + much * d).reshape(
+            -1, pic.shape[1], 3)
+    return out
