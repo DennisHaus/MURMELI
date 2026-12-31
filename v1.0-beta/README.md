@@ -622,7 +622,7 @@ The documentation PDF is built from the scripts and icons with
 
 ## Source code archive
 
-[`MURMELI_1.0_beta_Source.pdf`](MURMELI_1.0_beta_Source.pdf): the source code of all components on 114 A3 pages (6 pt, two columns), every file once, with a SHA-256 fingerprint of every built script. Made with `source/userobjects/source_pdf.py`.
+[`MURMELI_1.0_beta_Source.pdf`](MURMELI_1.0_beta_Source.pdf): the source code of all components on 125 A3 pages (6 pt, two columns), every file once, with a SHA-256 fingerprint of every built script. Made with `source/userobjects/source_pdf.py`.
 
 ## Credits
 
