@@ -6,12 +6,23 @@ DESCRIPTIONS = {
         "Which point goes to 0/0/0:\n"
         "0 = centre of the bounding box (default)\n"
         "1 = mean of all points / vertices\n"
-        "2 = lower left corner of the bounding box"),
-    "z": "True = also move in z (default). False = only x, y.",
+        "2 = lower left corner of the bounding box\n"
+        "3 = every object on its own, straight down or up,\n"
+        "    until its lowest point lies at 'height'"),
+    "z": (
+        "Mode 0 to 2: True = also move in z (default), False =\n"
+        "only in x and y."),
+    "height": (
+        "Mode 3: height of the lowest point of every object\n"
+        "(default 0)."),
+    "split": (
+        "Mode 3: True = split every mesh into its separate\n"
+        "parts first, each is moved on its own (default\n"
+        "False)."),
     "moved": "Moved geometry.",
     "vector": (
-        "Vector that was applied. Use it with Move for\n"
-        "other geometry."),
+        "Vector that was applied, in mode 3 one for each\n"
+        "object. Use it with Move for other geometry."),
 }
 OUTPUT_NAMES = ["moved", "vector", "info"]
 
@@ -29,6 +40,30 @@ def points_of(g):
                      [bb.Max.X, bb.Max.Y, bb.Max.Z]])
 
 
+def each_down(geos):
+    """Every object to the same height -> moved, vectors"""
+    target = get_opt("height", 0.0, float)
+    items = []
+    for g in geos:
+        parts = None
+        if get_opt("split", False, bool) and isinstance(g, rg.Mesh):
+            parts = g.SplitDisjointPieces()
+        items += list(parts) if parts else [g]
+    moved, vectors = [], []
+    for g in items:
+        p = to_point(g)
+        low = p.Z if p is not None else g.GetBoundingBox(True).Min.Z
+        v = rg.Vector3d(0, 0, target - low)
+        vectors.append(v)
+        if p is not None:
+            moved.append(rg.Point3d(p.X, p.Y, target))
+            continue
+        d = g.Duplicate()
+        d.Translate(v)
+        moved.append(d)
+    return moved, vectors, target
+
+
 def main():
     out = dict.fromkeys(OUTPUT_NAMES)
     geos = resolve(raw_items("geo"))
@@ -36,8 +71,13 @@ def main():
         remark("Connect geometry to 'geo'.")
         out["info"] = "Connect geometry."
         return out
-    pts = np.vstack([points_of(g) for g in geos])
     mode = get_opt("mode", 0, int)
+    if mode == 3:
+        out["moved"], out["vector"], h = each_down(geos)
+        out["info"] = "{} object(s) moved to z = {:g}".format(
+            len(out["moved"]), h)
+        return out
+    pts = np.vstack([points_of(g) for g in geos])
     if mode == 1:
         c = pts.mean(0)
     elif mode == 2:

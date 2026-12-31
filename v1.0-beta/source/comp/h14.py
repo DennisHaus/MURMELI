@@ -1,13 +1,17 @@
 """
-MURMELI 2 Tools - SWITCH MESH > DF
+MURMELI 2 Tools - MESH TO DF
 Rhino 8 Grasshopper Script component (Python 3)
 
-Converts a terrain (mesh, Brep, point cloud) into Docofossor's
-distance field list (df), to keep modelling in Docofossor.
+The bridge to Docofossor, both ways: a terrain (mesh, Brep or
+ground points) becomes Docofossor's distance field list (df),
+and a df from Docofossor ('df_in') becomes a mesh again. The
+coordinates stay the same.
 
 INPUTS
   terrain  List Access, GeometryBase   mesh, Brep or cloud
   res      float  cell size in model units (0 = auto)
+  df_in    List Access, float   a df of Docofossor, back into a
+                  mesh (optional)
 OUTPUTS
-  df, nc, nr, mesh, info
+  df, nc, nr, mesh, mesh_back, info
 """

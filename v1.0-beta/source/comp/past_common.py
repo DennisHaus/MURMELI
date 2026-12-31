@@ -1,71 +1,9 @@
 
 
-DESCRIPTIONS = {
-    "area": (
-        "Outline of the area in the model (List Access).\n"
-        "'area_out' of swisstopo Download or Site Plan works\n"
-        "on its own. Empty = the area chosen with 'browse'."),
-    "browse": (
-        "Connect a Button: choose the area on the swisstopo\n"
-        "map in your default web browser."),
-    "origin": (
-        "LV95 coordinates of the model origin, e.g. 'shift'\n"
-        "of an import. Not needed with 'area_out', 'browse'\n"
-        "or a model in LV95 (empty = no shift)."),
-    "terrain": (
-        "Terrain the images are laid over: meshes, Breps or a\n"
-        "cloud (List Access). Empty = a flat image."),
-    "source": (
-        "0 = historical national maps, from 1844 (default):\n"
-        "Dufour, Siegfried and the national map\n"
-        "1 = aerial photographs (SWISSIMAGE), from 1926; the\n"
-        "early years do not cover every place."),
-    "years": (
-        "The years, e.g. 1880, 1930, 1980, 2020 (List\n"
-        "Access). The nearest year that exists is taken. Empty\n"
-        "= six years spread over the whole time."),
-    "year": (
-        "The year that 'mesh' shows, for a slider. Between two\n"
-        "of the 'years' the images fade. 0 = the first."),
-    "pixel": (
-        "Pixel size in m. 0 = automatic: about 2000 pixels\n"
-        "along the longer side, not finer than 1 m for maps and\n"
-        "0.5 m for photographs. The steps are 0.1, 0.25, 0.5,\n"
-        "1, 2, 2.5, 5, 10, 20, 50 m."),
-    "folder": (
-        "Folder for the images (default: a MURMELI folder in\n"
-        "the temp folder). Images already there are not\n"
-        "downloaded again."),
-    "run": (
-        "Connect a Button: downloads the missing images in the\n"
-        "background; 'info' shows the progress."),
-    "bake": (
-        "Connect a Button: adds every year as a picture frame\n"
-        "on its own layer below 'Time Travel'."),
-    "images": (
-        "Paths of the images, one per year (JPG with world\n"
-        "file .jgw)."),
-    "years_out": "The years of 'images', after snapping.",
-    "mesh": "The terrain with the image of 'year'.",
-    "states": (
-        "One coloured terrain per year, coarser than 'mesh',\n"
-        "e.g. for 'map_states' of Painted Film."),
-    "frame": "Outline of the images in the model.",
-    "film": (
-        "The years fading into each other, for Export Video."),
-    "area_out": "The area as a rectangle in the model.",
-    "shift": (
-        "Suggested model origin in LV95: the lower left\n"
-        "kilometre corner of the area (or 'origin', when it\n"
-        "is given). Nothing is moved by default. Connect it to\n"
-        "'origin' here and of the imports to work near 0/0:\n"
-        "steadier display and more reliable Rhino commands\n"
-        "than at 2'600'000 / 1'200'000."),
-}
+# ================================================ other years
+
 import re
 
-OUTPUT_NAMES = ["images", "years_out", "mesh", "states", "frame",
-                "film", "area_out", "shift", "info"]
 WMTS = "https://wmts.geo.admin.ch/"
 CAPS = WMTS + "EPSG/2056/1.0.0/WMTSCapabilities.xml"
 AGENT = {"User-Agent": "MURMELI Grasshopper plug-in"}
@@ -220,7 +158,7 @@ def fetch_year(kind, year, box, z, path, prog=None):
     return gaps / n, coarse / n
 
 
-def start_job(key, todo, kind, box, z):
+def start_past(key, todo, kind, box, z):
     import threading
     import scriptcontext as sc
     comp = ghenv.Component
@@ -321,52 +259,12 @@ def bake_years(done, years, lo, hi):
     return n
 
 
-def main():
-    out = dict.fromkeys(OUTPUT_NAMES)
+def past_main(out, box, crvs, ox, oy, s, layer):
+    """The images of other years; 'out' already holds the area."""
     import scriptcontext as sc
-    s = m_per_unit()
-    crvs = load_curves("area")
-    org = load_points("origin")
-    ext = sc.sticky.get(map_key())
-    if not isinstance(ext, tuple):
-        ext = None
-    if get_opt("browse", False, bool):
-        try:
-            open_map(ext, map_key())
-            remark("The map opened in your web browser. Choose the "
-                   "area and press 'Use this area'.")
-        except Exception as e:
-            error("The map could not be opened: {}".format(e))
-    if crvs:
-        bbs = [c.GetBoundingBox(True) for c in crvs]
-        lo = (min(b.Min.X for b in bbs), min(b.Min.Y for b in bbs))
-        hi = (max(b.Max.X for b in bbs), max(b.Max.Y for b in bbs))
-        tag = lv95_tag(crvs)
-        if org:
-            ox, oy = org[0].X, org[0].Y
-        elif tag:
-            ox, oy = tag
-        else:
-            ox = oy = 0.0
-        e0, n0 = ox + lo[0] * s, oy + lo[1] * s
-        e1, n1 = ox + hi[0] * s, oy + hi[1] * s
-    elif ext:
-        e0, n0, e1, n1 = ext
-        ox, oy = (org[0].X, org[0].Y) if org else (0.0, 0.0)
-    else:
-        remark("Draw an area, connect 'area_out', or press 'browse'.")
-        out["info"] = "Choose an area."
-        return out
-    if not (2.4e6 < e0 < 2.9e6 and 1.0e6 < n0 < 1.4e6):
-        error("The area is not in Switzerland in LV95. Connect "
-              "'origin' (e.g. 'shift' of an import).")
-        return out
-    out["shift"] = suggested_shift(org, ox, oy, e0, n0)
-    out["area_out"] = tag_lv95(rg.PolylineCurve([
-        rg.Point3d((e - ox) / s, (n - oy) / s, 0.0) for e, n in
-        ((e0, n0), (e1, n0), (e1, n1), (e0, n1), (e0, n0))]), ox, oy)
-    kind = 1 if get_opt("source", 0, int) == 1 else 0
-    layer, _, _, first, last = SOURCES[kind]
+    e0, n0, e1, n1 = box
+    kind = 0 if layer else 1
+    _, _, _, first, last = SOURCES[kind]
     span = max(e1 - e0, n1 - n0)
     px = get_opt("pixel", 0.0, float)
     if px <= 0:
@@ -392,12 +290,12 @@ def main():
     # the images in the model
     lo = ((E00 + c0 * px - ox) / s, (N00 - (r0 + h) * px - oy) / s)
     hi = ((E00 + (c0 + w) * px - ox) / s, (N00 - r0 * px - oy) / s)
-    out["frame"] = rg.PolylineCurve([rg.Point3d(x, y, 0.0) for x, y
+    out["frames"] = [rg.PolylineCurve([rg.Point3d(x, y, 0.0) for x, y
                                      in ((lo[0], lo[1]),
                                          (hi[0], lo[1]),
                                          (hi[0], hi[1]),
                                          (lo[0], hi[1]),
-                                         (lo[0], lo[1]))])
+                                         (lo[0], lo[1]))])]
     want = []
     for v in get_list("years"):
         try:
@@ -405,10 +303,13 @@ def main():
         except (TypeError, ValueError):
             warn("'years' takes numbers such as 1930.")
             continue
+        if v == 0:
+            continue
         if not 1500 < v < 2200:
             warn("'{:g}' is no year.".format(v))
             continue
         want.append(v)
+    # 0 = six years over the whole time
     there = []
     try:
         there = years_there(kind)
@@ -455,7 +356,7 @@ def main():
     todo = [(y, p) for y, p in zip(ys, paths)
             if not os.path.exists(p)]
     if todo and get_opt("run", False, bool):
-        start_job(key, todo, kind, (c0, r0, w, h), z)
+        start_past(key, todo, kind, (c0, r0, w, h), z)
         lines.append("download started: {} image(s)".format(
             len(todo)))
         out["info"] = "\n".join(lines)
@@ -553,6 +454,3 @@ def main():
     lines.append("time: {:.1f} s".format(time.time() - T0))
     out["info"] = "\n".join(lines)
     return out
-
-
-safe_run(main, "Time Travel", DESCRIPTIONS)

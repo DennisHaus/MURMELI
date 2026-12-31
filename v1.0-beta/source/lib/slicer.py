@@ -84,6 +84,21 @@ def _scan_lines(mask, r, x0, y0, spacing, angle, phase=0.0):
     return segs
 
 
+def around(R, r, x0, y0, sp_, p):
+    """Lines around the tile on the bed: a brim that holds the
+    corners down, or one loop at a distance to start the flow."""
+    n = int(round(p.get("brim", 0.0) / sp_))
+    far = [i * sp_ + sp_ * 0.5 for i in range(n - 1, -1, -1)] or [
+        p.get("skirt", 4.0)]
+    pad = int(math.ceil((max(far) + 1.0) / r)) + 2
+    D = ndimage.distance_transform_edt(~np.pad(R, pad)) * r - r / 2.0
+    out = []
+    for q in far:
+        for L in _iso_loops(D, q, r, x0 - pad * r, y0 - pad * r):
+            out.append(("brim", _simplify_loop(L, r / 4.0), True))
+    return out
+
+
 def slice_tile(top, r, x0, y0, p):
     """Height field 'top' (mm, NaN = outside) on a grid with cell
     r and origin x0, y0 -> list of layers; each layer is a list
@@ -107,15 +122,19 @@ def slice_tile(top, r, x0, y0, p):
         bottom = k < p["bottom"]
         key = (hash(np.packbits(R).tobytes()),
                hash(np.packbits(solid_top).tobytes())
-               if not bottom else 1, k % 2, bottom)
+               if not bottom else 1, k % 2, bottom, k == 0)
         if key in cache:
             layers.append((z, cache[key]))
             continue
         Rp = np.pad(R, 1)
         D = ndimage.distance_transform_edt(Rp) * r - r / 2.0
         hk = h1 if k == 0 else h
+        # the first layer has wider lines: they lie further apart
+        w = p["width_first"] if k == 0 else p["width"]
         sp_ = w - hk * (1.0 - math.pi / 4.0)     # line spacing
         paths = []
+        if k == 0:
+            paths += around(R, r, x0, y0, sp_, p)
         for i in range(p["perimeters"] - 1, -1, -1):
             for L in _iso_loops(D, w / 2.0 + i * sp_, r,
                                 x0 - r, y0 - r):
@@ -162,17 +181,27 @@ class GcodeWriter(object):
                 self.add("G1 E-{:.3f} F{:.0f}".format(
                     p["retract"], p["retract_speed"] * 60))
                 self.retracted = True
+                self.time += 2 * p["retract"] / p["retract_speed"]
+            if long_:
                 self.add("G1 Z{:.3f} F{:.0f}".format(
                     self.z + p["hop"], 600 * 12))
+                self.time += 2 * p["hop"] / 120.0
             self.add("G0 X{:.3f} Y{:.3f} F{:.0f}".format(
                 x, y, p["travel"] * 60))
             if long_:
                 self.add("G1 Z{:.3f} F{:.0f}".format(self.z, 7200))
-            self.time += d / p["travel"]
+            self.time += self.takes(d, p["travel"])
         else:
             self.add("G0 X{:.3f} Y{:.3f} F{:.0f}".format(
                 x, y, p["travel"] * 60))
         self.x, self.y = x, y
+
+    def takes(self, d, speed):
+        """Seconds for a way of d mm from stop to stop."""
+        a = self.p.get("accel", 2000.0)
+        if d < speed * speed / a:
+            return 2.0 * math.sqrt(d / a)
+        return d / speed + speed / a
 
     def extrude(self, P, speed, e_mm):
         if self.retracted:
@@ -188,7 +217,8 @@ class GcodeWriter(object):
             self.add("G1 X{:.3f} Y{:.3f} E{:.5f}".format(
                 q[0], q[1], e))
             self.e_total += e
-            self.time += d / speed
+            # corners slow the head down a little
+            self.time += d / speed + 0.004
             self.x, self.y = q[0], q[1]
 
     def layer(self, k, z, paths, first):
@@ -200,14 +230,22 @@ class GcodeWriter(object):
             self.add(p["fan_on"])
         h = p["first"] if first else p["layer"]
         w = p["width_first"] if first else p["width"]
-        e_mm = line_area(w, h) / FIL_AREA
+        e_mm = line_area(w, h) / FIL_AREA * p.get("flow", 1.0)
+        # a small layer needs time to cool
+        way = sum(float(np.hypot(*np.diff(P, axis=0).T).sum())
+                  / (p["speed_first"] if first else p["speed_" + kd])
+                  for kd, P, _ in paths)
+        slow = 1.0
+        if not first and 0 < way < p.get("layer_time", 0.0):
+            slow = max(way / p["layer_time"], 0.2)
         for kind, P, closed in paths:
             if closed:
                 # seam at the point nearest the back left corner
                 j = int(np.argmin((P[:, 0] - p["seam"][0]) ** 2
                                   + (P[:, 1] - p["seam"][1]) ** 2))
                 P = np.vstack([P[j:-1], P[:j + 1]])
-            sp = p["speed_first"] if first else p["speed_" + kind]
+            sp = p["speed_first"] if first else \
+                max(10.0, slow * p["speed_" + kind])
             self.travel(float(P[0, 0]), float(P[0, 1]))
             self.extrude(P, sp, e_mm)
 
@@ -227,5 +265,5 @@ def gcode_for(layers, p, dx, dy, name):
         g.layer(k, z, moved, k == 0)
     for s in p["end"].strip().splitlines():
         g.add(s.strip())
-    grams = g.e_total * FIL_AREA / 1000.0 * 1.24
+    grams = g.e_total * FIL_AREA / 1000.0 * p.get("density", 1.24)
     return "\n".join(g.lines) + "\n", g.time / 60.0, grams

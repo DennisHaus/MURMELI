@@ -1,3 +1,3 @@
 
 
-safe_run(lambda: z_extreme(True), "z max", DESCRIPTIONS)
+safe_run(main, "z range", DESCRIPTIONS)

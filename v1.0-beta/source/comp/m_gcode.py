@@ -12,9 +12,19 @@ DESCRIPTIONS = {
         "2 = Bambu Lab X1 / P1 (print from SD card)\n"
         "3 = Bambu Lab A1 (print from SD card)"),
     "layer": "Layer height in mm (default 0.2, 0.1-0.3).",
+    "material": (
+        "0 = PLA, 215 / 60 degrees (default)\n"
+        "1 = PETG, 240 / 80 degrees, less fan, slower"),
+    "walls": (
+        "Lines around every layer, 1 to 6 (default 2). 3 for\n"
+        "formworks that sand or clay is pressed into."),
     "infill": "Sparse infill in percent (default 15).",
-    "temp": "Nozzle temperature for PLA (default 215).",
-    "bed": "Bed temperature (default 60).",
+    "brim": (
+        "Width of a brim in mm that holds the corners of large\n"
+        "tiles on the bed, e.g. 5. Default 0 = only one loop\n"
+        "around the tile, to start the flow."),
+    "temp": "Nozzle temperature. 0 = by 'material' (default).",
+    "bed": "Bed temperature. 0 = by 'material' (default).",
     "folder": "Folder for the .gcode files.",
     "prefix": "File name prefix (default 'tile').",
     "export": "Connect a Button: slices and writes the files.",
@@ -25,8 +35,10 @@ DESCRIPTIONS = {
     "end": "Own end G-code; replaces the preset.",
     "files": "Written G-code files.",
     "preview": "Tool paths of layer 'show' (outer, inner, infill).",
-    "minutes": "Estimated print time per tile in minutes.",
-    "grams": "Estimated PLA per tile in grams.",
+    "minutes": (
+        "Estimated print time per tile in minutes, without\n"
+        "heating up."),
+    "grams": "Estimated filament per tile in grams.",
 }
 OUTPUT_NAMES = ["files", "preview", "minutes", "grams", "info"]
 
@@ -119,10 +131,29 @@ G1 Z0.6 F600""", "end": BAMBU_END},
 ]
 
 
+# nozzle and bed in degrees, fan 0-255, density, speed
+MATERIALS = [
+    {"name": "PLA", "temp": 215.0, "bed": 60.0, "fan": 255,
+     "density": 1.24, "speed": 1.0},
+    {"name": "PETG", "temp": 240.0, "bed": 80.0, "fan": 110,
+     "density": 1.27, "speed": 0.8}]
+# strips of the bed the purge line needs: y below this
+PURGE = [0.0, 0.0, 4.0, 4.0]
+
+
 def params(pr):
     lay = min(0.3, max(0.08, get_opt("layer", 0.2, float)))
-    temp = get_opt("temp", 215.0, float)
-    bed = get_opt("bed", 60.0, float)
+    mt = MATERIALS[min(max(get_opt("material", 0, int), 0), 1)]
+    temp = get_opt("temp", 0.0, float)
+    bed = get_opt("bed", 0.0, float)
+    temp = mt["temp"] if temp <= 0 else temp
+    bed = mt["bed"] if bed <= 0 else bed
+    if not 170 <= temp <= 290 or not 0 <= bed <= 110:
+        warn("Nozzle 170 to 290 and bed 0 to 110 degrees are "
+             "possible; the values are limited.")
+        temp = min(290.0, max(170.0, temp))
+        bed = min(110.0, max(0.0, bed))
+    fast = mt["speed"]
     st = str(globals().get("start") or "").strip() or pr["start"]
     en = str(globals().get("end") or "").strip() or pr["end"]
     fmt = {"temp": "{:.0f}".format(temp),
@@ -132,14 +163,36 @@ def params(pr):
         en = en.replace("{" + k + "}", v)
     return dict(
         name=pr["name"], layer=lay, first=0.2, width=0.45,
-        width_first=0.5, perimeters=2,
+        width_first=0.5, material=mt["name"], temp=temp, bed=bed,
+        perimeters=min(6, max(1, get_opt("walls", 2, int))),
+        brim=min(20.0, max(0.0, get_opt("brim", 0.0, float))),
+        skirt=4.0, layer_time=8.0, density=mt["density"],
+        accel=2000.0, speed_brim=25.0,
         infill=min(1.0, max(0.0, get_opt("infill", 15.0, float)
                             / 100.0)),
         top=max(0.8, 5 * lay), bottom=max(3, int(round(0.8 / lay))),
         retract=pr["retract"], retract_speed=35.0, retract_min=2.0,
-        hop=0.2, travel=150.0, speed_first=25.0, speed_outer=35.0,
-        speed_inner=50.0, speed_solid=60.0, speed_infill=80.0,
-        seam=(0.0, 1000.0), fan_on=pr["fan_on"], start=st, end=en)
+        hop=0.2, travel=150.0, speed_first=25.0,
+        speed_outer=35.0 * fast, speed_inner=50.0 * fast,
+        speed_solid=60.0 * fast, speed_infill=80.0 * fast,
+        seam=(0.0, 1000.0), start=st, end=en,
+        fan_on=pr["fan_on"].replace("S255", "S{}".format(
+            mt["fan"])))
+
+
+def solid_share(m, top, r):
+    """Volume of the mesh against the block below its surface:
+    1 = no hollow and no overhang; None when it is not closed"""
+    try:
+        if not m.IsClosed:
+            return None
+    except Exception:
+        return None
+    V, T = mesh_tris(m)
+    V = V - [V[:, 0].mean(), V[:, 1].mean(), V[:, 2].min()]
+    a, b, c = V[T[:, 0]], V[T[:, 1]], V[T[:, 2]]
+    v = abs(float((a * np.cross(b, c)).sum()) / 6.0)
+    return v / max(float(np.nansum(top)) * r * r, 1e-9)
 
 
 def tile_field(m, r):
@@ -186,10 +239,29 @@ def main():
         w, d = hi - lo
         hmax = float(np.nanmax(top))
         name = names[i] if i < len(names) else "{:02d}".format(i + 1)
-        if w > bw or d > bd or hmax > bh:
-            warn("Tile {} is {:.0f} x {:.0f} x {:.0f} mm, the {} "
-                 "takes {:.0f} x {:.0f} x {:.0f} mm.".format(
-                     name, w, d, hmax, pr["name"], bw, bd, bh))
+        # what lies around the tile needs room too, and the end
+        # code lifts the head by 10 mm
+        e = (p["brim"] or p["skirt"]) + 1.0
+        free = bd - 2 * PURGE[k]
+        fits = w + 2 * e <= bw and d + 2 * e <= free and \
+            hmax + 10 <= bh
+        if not fits:
+            error("Tile {} is {:.0f} x {:.0f} x {:.0f} mm: with the "
+                  "loop or brim around it the {} takes {:.0f} x "
+                  "{:.0f} x {:.0f} mm. It is not written; make "
+                  "smaller tiles in Print Tiles (px, py).".format(
+                      name, w, d, hmax, pr["name"], bw - 2 * e,
+                      free - 2 * e, bh - 10))
+            if do_export:
+                continue
+        q = solid_share(m, top, r)
+        if q is None:
+            warn("Tile {} is not closed: check it with Print "
+                 "Check.".format(name))
+        elif q < 0.97:
+            warn("Tile {} has hollows or overhangs: they are "
+                 "printed solid, {:.0f} % more material.".format(
+                     name, 100 / max(q, 0.01) - 100))
         layers = slice_tile(top, r, x0, y0, p)
         dx = (bw - w) / 2.0 - lo[0]
         dy = (bd - d) / 2.0 - lo[1]
@@ -220,10 +292,10 @@ def main():
     out["files"] = files
     out["minutes"] = mins
     out["grams"] = grams
-    head = "{}, layer {:.2f} mm, infill {:.0f} %, {:.0f} / {:.0f} C"\
-        .format(pr["name"], p["layer"], p["infill"] * 100,
-                get_opt("temp", 215.0, float),
-                get_opt("bed", 60.0, float))
+    head = "{}, {}, layer {:.2f} mm, {} walls, infill {:.0f} %, " \
+        "{:.0f} / {:.0f} C".format(
+            pr["name"], p["material"], p["layer"], p["perimeters"],
+            p["infill"] * 100, p["temp"], p["bed"])
     if not do_export:
         lines.append("press 'export' to slice and write the files")
     lines.append("time: {:.1f} s".format(time.time() - T0))

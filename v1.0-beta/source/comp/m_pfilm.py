@@ -41,7 +41,7 @@ DESCRIPTIONS = {
     "map_states": (
         "Coloured meshes over time, one for each state, painted\n"
         "into the ground like 'paint_map': wetness, flood, or\n"
-        "the years of Time Travel ('states'; then set\n"
+        "the years of Orthophoto ('states'; then set\n"
         "'map_colours' of Painted View to True). List Access."),
     "water_states": (
         "Water over time, one mesh or closed curve for each\n"

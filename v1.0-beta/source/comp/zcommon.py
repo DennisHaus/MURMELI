@@ -5,14 +5,18 @@ DESCRIPTIONS = {
     "crv": (
         "Closed curve(s) in plan. Points inside or on the\n"
         "curve count (List Access). Empty = all points."),
-    "z": "The z-value found.",
-    "pt": "The point with this z-value.",
+    "z_max": "Highest z-value.",
+    "z_min": "Lowest z-value.",
+    "pt_max": "The highest point.",
+    "pt_min": "The lowest point.",
+    "difference": "Height between the two, z_max - z_min.",
     "count": "Number of points inside the curve(s).",
 }
-OUTPUT_NAMES = ["z", "pt", "count", "info"]
+OUTPUT_NAMES = ["z_max", "z_min", "pt_max", "pt_min",
+                "difference", "count", "info"]
 
 
-def z_extreme(take_max):
+def main():
     out = dict.fromkeys(OUTPUT_NAMES)
     xyz, _ = load_cloud("pts")
     if xyz is None:
@@ -34,11 +38,15 @@ def z_extreme(take_max):
         out["info"] = "No points inside."
         out["count"] = 0
         return out
-    k = idx[np.argmax(xyz[idx, 2]) if take_max
-            else np.argmin(xyz[idx, 2])]
-    out["z"] = float(xyz[k, 2])
-    out["pt"] = rg.Point3d(*xyz[k].tolist())
+    hi = idx[np.argmax(xyz[idx, 2])]
+    lo = idx[np.argmin(xyz[idx, 2])]
+    out["z_max"], out["z_min"] = float(xyz[hi, 2]), \
+        float(xyz[lo, 2])
+    out["pt_max"] = rg.Point3d(*xyz[hi].tolist())
+    out["pt_min"] = rg.Point3d(*xyz[lo].tolist())
+    out["difference"] = out["z_max"] - out["z_min"]
     out["count"] = int(idx.size)
-    out["info"] = "{} z = {:.3f} from {:,} points".format(
-        "max" if take_max else "min", out["z"], idx.size)
+    out["info"] = "z = {:.3f} to {:.3f}, {:.3f} apart, {:,} points" \
+        .format(out["z_min"], out["z_max"], out["difference"],
+                idx.size)
     return out

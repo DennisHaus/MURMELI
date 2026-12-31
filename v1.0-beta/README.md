@@ -98,8 +98,7 @@ panel/              Rhino 8 panel: the tools without
 | 0 Installer | 00 | MURMELI Installer |
 | 1 Import: swisstopo | 01 | swisstopo Download, area drawn in the model or on the swisstopo map |
 |  | 59 | Site Plan: layers for a Situationsplan from the swisstopo base map or OpenStreetMap, with bake |
-|  | 71 | Orthophoto: SWISSIMAGE or the swisstopo map as image files with world files, a coloured preview mesh and picture frames |
-|  | 87 | Time Travel: historical maps from 1844 or aerial photographs from 1926 over the terrain, one image per year, fading with a slider |
+|  | 71 | Orthophoto: SWISSIMAGE or the swisstopo map as image files and over the terrain; with `years` historical maps from 1844 and aerial photos from 1926 |
 |  | 79 | River Network: the rivers of swisstopo in flow direction, with names, stream order and mean flow |
 | 1 Import: files | 03 | LAS / LAZ / COPC (swissSURFACE3D, also the new .copc.laz) |
 |  | 04 | XYZ (swissALTI3D) |
@@ -112,18 +111,16 @@ panel/              Rhino 8 panel: the tools without
 |  | 09 | Point Thinner |
 |  | 10 | Ground Filter: ground, objects, noise, and water with outlines of lakes and rivers |
 |  | 11 | Point Cloud Clipper |
-|  | 12 | Point z-Value Max |
-|  | 13 | Point z-Value Min |
+|  | 12 | Point z Range: highest and lowest point inside curves |
 |  | 85 | Tree Finder: single trees from a scanned cloud, position, height, crown, simple volumes |
 | 2 Tools: meshes | 14 | Cloud to Mesh (grid or TIN) |
 |  | 15 | Mesh to Cloud |
 |  | 16 | Mesh Clipper |
 |  | 17 | Mesh Flipper |
 |  | 18 | Mesh to Brep |
-|  | 19 | Mesh to df |
+|  | 19 | Mesh to df: terrain to Docofossor's distance field and back |
 | 2 Tools: position | 07 | Scan Alignment: places a scan on the terrain or on another scan, scale given or fitted |
-|  | 20 | Shift to Zero |
-|  | 21 | Shift Z to Zero |
+|  | 20 | Shift to Zero: all together, or every object down to a height |
 | 2 Tools: print | 22 | Print Tiles: positives and moulds that fit the printer |
 |  | 23 | Print Check: watertight, manifold, normals; quick fix or ShrinkWrap |
 | 2 Tools: 2D drawing | 69 | Pattern Fill: your own pattern in areas such as the forest of Site Plan |
@@ -136,7 +133,7 @@ panel/              Rhino 8 panel: the tools without
 |  | 25 | Hachures: flowline strokes after Lehmann, Imhof and Samsonov |
 |  | 26 | Section |
 |  | 27 | Section Series, with a thin sectional cloud |
-| 3a Spatial Analysis: surface | 28 | Slope Analysis (aspect, sun at a chosen place, arrows, contours) |
+| 3a Spatial Analysis: surface | 28 | Slope Analysis (slope, aspect, hillshade, relief shading, arrows, contours) |
 |  | 29 | Terrain Classes |
 |  | 30 | Viewshed |
 |  | 31 | Cut and Fill |
@@ -429,7 +426,7 @@ combined:
   around the place, 2 moves towards it
 - sun: with `day`, e.g. 21.6., it runs from `hours_from` to `hours_to`
 - change: `states` (terrain), `map_states` (coloured meshes, e.g.
-  `states` of Time Travel) or `water_states`, spread over the length
+  `states` of Orthophoto) or `water_states`, spread over the length
 
 `preview` paints one moment (`frame` 0 to 1). `run` needs a Boolean
 Toggle: it paints picture after picture and writes an MP4 at the end.
@@ -463,13 +460,15 @@ sliding friction. `houses` stand in the way, `forest` brakes rocks.
 simple and not calibrated to an event: a study for designing, no
 hazard map.
 
-### Time Travel
+### Orthophoto in other years
 
-Choose an area like in Orthophoto, set `years` (empty = six of them)
-and press `run`. The nearest year that exists is taken. `year` fades
-`mesh` between the years, `states` gives one mesh per year for Painted
-Film, `film` goes to Export Video. The early aerial photographs do not
-cover every place.
+Orthophoto (71) shows today by default. With `years`, e.g. 1880, 1930,
+1980, 2020, it loads the same place in these years: `layer` 0 aerial
+photos from 1926, 1 or 2 historical maps from 1844. The nearest year
+that exists is taken, 0 means six years over the whole time. `year`
+fades `mesh` between them, `states` gives one mesh per year for Painted
+Film, `film` goes to Export Video. The early aerial photos do not cover
+every place.
 
 ### Web Simulation
 
@@ -649,13 +648,28 @@ the sheet in the model before exporting.
 Print Check tests meshes before printing and can repair them
 (quick fix or Rhino 8 ShrinkWrap).
 
-Export G-code slices the tiles and writes one .gcode file per
-tile, centred on the bed: 2 perimeters, solid bottom and top,
-15 % infill, PLA 215 / 60 C, 0.4 mm nozzle, 0.2 mm layers.
-Presets: Prusa MK4, Prusa MK3S, Bambu Lab X1/P1, Bambu Lab A1
-(print from the SD card). Tiles have no overhangs, so no
-supports are needed. Check the first layer of the first print;
-`start` and `end` take your own G-code if needed.
+Export G-code slices the tiles and writes one .gcode file per tile,
+centred on the bed: 2 walls (`walls`), solid bottom and top, 15 %
+infill, 0.4 mm nozzle, 0.2 mm layers. `material` 0 is PLA (215 / 60 C),
+1 PETG (240 / 80 C). `brim` holds the corners of large tiles down,
+without it one loop around the tile starts the flow. Presets: Prusa
+MK4, Prusa MK3S, Bambu Lab X1/P1, Bambu Lab A1 (print from the SD
+card). A tile that does not fit is not written: set `px` and `py` of
+Print Tiles about 10 mm smaller than the bed. Tiles have no overhangs,
+so no supports are needed. Stay at the printer for the first layer of
+the first print; `start` and `end` take your own G-code.
+
+Mesh to df hands a terrain to Docofossor and takes its result back
+(`df_in`). A df is always a full rectangle: cut the terrain to one with
+Mesh Clipper first, else the cells outside take the height of the
+edge.
+
+### Changes to earlier 1.0 beta files
+
+Point z-Value Max and Min are now Point z Range, Shift Z to Zero is
+`mode` 3 of Shift to Zero, the sun of Slope Analysis is in Sun and
+Shade, Time Travel is in Orthophoto. Files with the old components
+keep working, the code is saved in them.
 
 ## Changing the code
 

@@ -29,7 +29,8 @@ DESCRIPTIONS = {
     "crowns": "Crown outline of every tree in plan, per year.",
     "trees": (
         "Simple tree volumes (crown and trunk) as one mesh\n"
-        "per year: 'obstacles' for sun hours and views."),
+        "per year, for 'trees' of Sun and Shade and\n"
+        "'obstacles' of Viewshed."),
     "heights": "Height of every tree in m, per year.",
     "diameters": "Crown diameter of every tree in m, per year.",
     "cover": "Share of the area under the canopy in %, per year.",

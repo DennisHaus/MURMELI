@@ -13,14 +13,28 @@ DESCRIPTIONS = {
         "of an import. Not needed with 'area_out', 'browse'\n"
         "or a model in LV95 (empty = no shift)."),
     "pixel": (
-        "Pixel size in metres (default 0.5). SWISSIMAGE is\n"
-        "sharp down to 0.1. Half the pixel = four times the\n"
-        "data: 10 x 10 km at 0.5 m are 400 million pixels\n"
-        "(about 150 MB of JPG)."),
+        "Pixel size in metres. Empty = 0.5 for today; for other\n"
+        "years fitted to the area. SWISSIMAGE is sharp down to\n"
+        "0.1. Half the pixel = four times the data: 10 x 10 km\n"
+        "at 0.5 m are 400 million pixels (about 150 MB)."),
     "layer": (
-        "0 = SWISSIMAGE orthophoto (default)\n"
+        "0 = SWISSIMAGE aerial photo (default)\n"
         "1 = swisstopo map in colour\n"
-        "2 = swisstopo map in grey"),
+        "2 = swisstopo map in grey\n"
+        "With 'years': 0 = aerial photos from 1926, 1 or 2 =\n"
+        "historical maps from 1844 (Dufour, Siegfried,\n"
+        "national map)."),
+    "years": (
+        "Empty = today (default). Years such as 1880, 1930,\n"
+        "1980, 2020 = the images of these years; the nearest\n"
+        "year that exists is taken. 0 = six years over the\n"
+        "whole time. List Access."),
+    "year": (
+        "The year that 'mesh' shows, for a slider. Between two\n"
+        "of the 'years' the images fade. 0 = the first."),
+    "terrain": (
+        "Terrain the image is laid over in 'mesh': meshes, Breps\n"
+        "or a cloud (List Access). Empty = a flat image."),
     "folder": (
         "Folder for the images (default: a MURMELI folder in\n"
         "the temp folder). Sheets already there are not\n"
@@ -34,10 +48,21 @@ DESCRIPTIONS = {
         "Default True."),
     "bake": (
         "Connect a Button: adds every sheet as a picture frame\n"
-        "on the layer 'Orthophoto' (full resolution)."),
-    "images": "Paths of the image sheets (JPG with world file .jgw).",
-    "frames": "Rectangle of every sheet in the model.",
-    "mesh": "Coloured preview mesh of the whole area.",
+        "on the layer 'Orthophoto', or every year on its own\n"
+        "layer below 'Time Travel'."),
+    "images": (
+        "Paths of the images (JPG with world file .jgw), one per\n"
+        "sheet or one per year."),
+    "frames": "Rectangle of every image in the model.",
+    "years_out": "The years of 'images', after snapping.",
+    "states": (
+        "One coloured terrain per year, coarser than 'mesh',\n"
+        "e.g. for 'map_states' of Painted Film."),
+    "film": (
+        "The years fading into each other, for Export Video."),
+    "mesh": (
+        "Coloured mesh of the whole area, on 'terrain' if there\n"
+        "is one; with 'years' the image of 'year'."),
     "area_out": "The area as a rectangle in the model.",
     "shift": (
         "Suggested model origin in LV95: the lower left\n"
@@ -47,8 +72,8 @@ DESCRIPTIONS = {
         "steadier display and more reliable Rhino commands\n"
         "than at 2'600'000 / 1'200'000."),
 }
-OUTPUT_NAMES = ["images", "frames", "mesh", "area_out", "shift",
-                "info"]
+OUTPUT_NAMES = ["images", "years_out", "frames", "mesh", "states",
+                "film", "area_out", "shift", "info"]
 SHEET = 8000          # pixels per sheet side
 REQ = 2000            # pixels per WMS request side
 
@@ -155,7 +180,7 @@ def start_job(key, todo, layer, px):
     threading.Thread(target=ticker, daemon=True).start()
 
 
-def preview_mesh(done, e0, n0, e1, n1, px, ox, oy, s):
+def preview_mesh(done, e0, n0, e1, n1, px, ox, oy, s, ground=None):
     """Downsampled mosaic of the sheets as a coloured mesh."""
     from PIL import Image
     W = int(math.ceil((e1 - e0) / px))
@@ -182,6 +207,23 @@ def preview_mesh(done, e0, n0, e1, n1, px, ox, oy, s):
     idx = np.arange(mh * mw).reshape(mh, mw)
     F = np.column_stack([idx[:-1, :-1].ravel(), idx[1:, :-1].ravel(),
                          idx[1:, 1:].ravel(), idx[:-1, 1:].ravel()])
+    if ground is not None:
+        # laid over the terrain; outside of it no mesh
+        P, T = mesh_tris(ground)
+        z = raster_heights(P, T, xs[0], ys[-1], cell / s, mw, mh)
+        z = z[::-1].ravel()
+        ok = ~np.isnan(z)
+        if ok.any():
+            V[:, 2] = np.where(ok, z, 0.0)
+            F = F[ok[F].all(1)]
+            used = np.zeros(len(V), bool)
+            used[F] = True
+            new = np.cumsum(used) - 1
+            V, F = V[used], new[F]
+            mos = mos.reshape(-1, 3)[used]
+        else:
+            warn("The terrain does not lie in the area: check "
+                 "'origin'.")
     c = mos.reshape(-1, 3).astype(np.int64)
     argb = 0xFF000000 | (c[:, 0] << 16) | (c[:, 1] << 8) | c[:, 2]
     return build_mesh(V, F, argb)
@@ -260,7 +302,12 @@ def main():
     out["area_out"] = tag_lv95(rg.PolylineCurve([
         rg.Point3d((e - ox) / s, (n - oy) / s, 0.0) for e, n in
         ((e0, n0), (e1, n0), (e1, n1), (e0, n1), (e0, n0))]), ox, oy)
-    px = max(0.1, get_opt("pixel", 0.5, float))
+    if get_list("years"):
+        lay = min(max(get_opt("layer", 0, int), 0), 2)
+        return past_main(out, (e0, n0, e1, n1), crvs, ox, oy, s,
+                         lay)
+    px = get_opt("pixel", 0.5, float)
+    px = max(0.1, px) if px > 0 else 0.5
     npx = (e1 - e0) / px * (n1 - n0) / px
     if npx > 2.0e9:
         px = math.sqrt((e1 - e0) * (n1 - n0) / 2.0e9)
@@ -318,7 +365,9 @@ def main():
     if get_opt("preview", True, bool):
         try:
             out["mesh"] = preview_mesh(done, e0, n0, e1, n1, px, ox,
-                                       oy, s)
+                                       oy, s, load_surface("terrain")
+                                       if raw_items("terrain")
+                                       else None)
         except Exception as e:
             warn("No preview: {}".format(e))
     if get_opt("bake", False, bool):

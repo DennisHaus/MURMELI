@@ -32,12 +32,17 @@ DESCRIPTIONS = {
         "in leaf (default), 0.6 = bare branches in winter."),
     "tree_h": "Height of trees given as points, in m (default 12).",
     "place": (
-        "Latitude, longitude, e.g. 46.8, 9.4. Empty = taken from\n"
-        "the LV95 coordinates of the terrain; Zurich when it\n"
-        "does not lie in Switzerland."),
+        "A city (Zuerich, Bern, Chur, Sion, Muenchen, Wien,\n"
+        "Tokyo, Kyoto ...) or latitude, longitude, e.g. 46.8,\n"
+        "9.4. Empty = taken from the LV95 coordinates of the\n"
+        "terrain; Zurich when it does not lie in Switzerland."),
     "zone": (
         "Clock time minus UTC in hours. Empty = Central Europe,\n"
-        "1 in winter and 2 in summer."),
+        "1 in winter and 2 in summer; for a city elsewhere its\n"
+        "standard time (Tokyo 9)."),
+    "north": (
+        "Direction of north in degrees, counterclockwise from\n"
+        "+Y (default 0 = +Y is north). In LV95 leave it at 0."),
     "measure": (
         "0 = hours of sun (default). 1 = energy of a clear day\n"
         "in kWh/m2, which also depends on the slope."),
@@ -76,6 +81,121 @@ def clear_day(alt):
     return 1361.0 * 0.7 ** (am ** 0.678)
 
 
+# name: (latitude, longitude, UTC offset of standard time)
+import re
+
+CITY = {"zone": None}
+PLACES = {
+    "Zuerich": (47.377, 8.540, 1),
+    "Bern": (46.948, 7.447, 1),
+    "Basel": (47.560, 7.588, 1),
+    "Geneve": (46.204, 6.143, 1),
+    "Lausanne": (46.520, 6.633, 1),
+    "Luzern": (47.050, 8.309, 1),
+    "Lugano": (46.004, 8.951, 1),
+    "Locarno": (46.171, 8.799, 1),
+    "St. Gallen": (47.424, 9.377, 1),
+    "Chur": (46.850, 9.532, 1),
+    "Sion": (46.233, 7.360, 1),
+    "Davos": (46.802, 9.836, 1),
+    "Zermatt": (46.020, 7.749, 1),
+    "Andermatt": (46.636, 8.594, 1),
+    "Neuchatel": (46.990, 6.930, 1),
+    "Fribourg": (46.806, 7.162, 1),
+    "Winterthur": (47.500, 8.724, 1),
+    "Thun": (46.758, 7.628, 1),
+    "Interlaken": (46.686, 7.863, 1),
+    "Glarus": (47.040, 9.068, 1),
+    "Schaffhausen": (47.697, 8.635, 1),
+    "Aarau": (47.392, 8.044, 1),
+    "Kandersteg": (46.495, 7.674, 1),
+    "Thusis": (46.697, 9.440, 1),
+    "Blatten": (46.420, 7.820, 1),
+    "Schaenis": (47.159, 9.046, 1),
+    "Samedan": (46.534, 9.872, 1),
+    "Brig": (46.316, 7.988, 1),
+    "Muenchen": (48.137, 11.576, 1),
+    "Wien": (48.208, 16.373, 1),
+    "Innsbruck": (47.269, 11.404, 1),
+    "Bregenz": (47.503, 9.747, 1),
+    "Salzburg": (47.809, 13.055, 1),
+    "Stuttgart": (48.776, 9.183, 1),
+    "Freiburg": (47.999, 7.842, 1),
+    "Berlin": (52.520, 13.405, 1),
+    "Hamburg": (53.551, 9.994, 1),
+    "Milano": (45.464, 9.190, 1),
+    "Como": (45.808, 9.085, 1),
+    "Torino": (45.070, 7.687, 1),
+    "Roma": (41.903, 12.496, 1),
+    "Venezia": (45.441, 12.316, 1),
+    "Paris": (48.857, 2.352, 1),
+    "Lyon": (45.764, 4.836, 1),
+    "Strasbourg": (48.573, 7.752, 1),
+    "Amsterdam": (52.370, 4.895, 1),
+    "Kopenhagen": (55.676, 12.568, 1),
+    "Oslo": (59.914, 10.752, 1),
+    "Stockholm": (59.329, 18.069, 1),
+    "Barcelona": (41.385, 2.173, 1),
+    "Madrid": (40.417, -3.704, 1),
+    "London": (51.507, -0.128, 0),
+    "Lisboa": (38.722, -9.139, 0),
+    "Athina": (37.984, 23.728, 2),
+    "Tokyo": (35.676, 139.650, 9),
+    "Kyoto": (35.012, 135.768, 9),
+    "Osaka": (34.694, 135.502, 9),
+    "Sapporo": (43.062, 141.354, 9),
+    "Kanazawa": (36.561, 136.656, 9),
+    "Fukuoka": (33.590, 130.402, 9),
+    "Naoshima": (34.460, 133.996, 9),
+    "Seoul": (37.567, 126.978, 9),
+    "Shanghai": (31.230, 121.474, 8),
+    "Hong Kong": (22.319, 114.169, 8),
+    "Singapore": (1.352, 103.820, 8),
+    "Sydney": (-33.869, 151.209, 10),
+    "New York": (40.713, -74.006, -5),
+    "Los Angeles": (34.052, -118.244, -8),
+    "Mexico City": (19.433, -99.133, -6),
+    "Sao Paulo": (-23.551, -46.633, -3),
+}
+
+
+def plain(t):
+    t = str(t).strip().lower()
+    for a, b in (("ü", "ue"), ("ö", "oe"), ("ä", "ae"), ("é", "e"),
+                 ("è", "e"), ("â", "a"), ("ã", "a"), ("ç", "c"),
+                 ("ß", "ss")):
+        t = t.replace(a, b)
+    return re.sub(r"[^a-z0-9]", "", t)
+
+
+def find_place(txt):
+    """-> (name, lat, lon, tz) or None."""
+    txt = str(txt or "").strip() or "Zuerich"
+    m = re.match(r"^\s*(-?\d+(?:\.\d+)?)\s*[,; ]\s*"
+                 r"(-?\d+(?:\.\d+)?)\s*$", txt)
+    if m:
+        la, lo = float(m.group(1)), float(m.group(2))
+        return ("{:.3f}, {:.3f}".format(la, lo), la, lo,
+                round(lo / 15.0))
+    key = plain(txt)
+    alias = {"zurich": "zuerich", "geneva": "geneve",
+             "genf": "geneve", "munich": "muenchen",
+             "munchen": "muenchen", "vienna": "wien",
+             "lucerne": "luzern", "milan": "milano",
+             "rome": "roma", "copenhagen": "kopenhagen",
+             "lisbon": "lisboa", "athens": "athina",
+             "venice": "venezia", "turin": "torino",
+             "sion": "sion", "sitten": "sion"}
+    key = alias.get(key, key)
+    for name, (la, lo, tz) in PLACES.items():
+        if plain(name) == key:
+            return (name, la, lo, tz)
+    for name, (la, lo, tz) in PLACES.items():
+        if plain(name).startswith(key) and key:
+            return (name, la, lo, tz)
+    return None
+
+
 def where_on_earth(bb):
     """-> latitude, longitude, how it is known, turn of the grid
     north against true north (degrees)"""
@@ -89,8 +209,13 @@ def where_on_earth(bb):
     if len(q) == 2 and abs(q[0]) <= 90 and abs(q[1]) <= 180:
         return q[0], q[1], "as given", 0.0
     if s.strip():
-        warn("'place' must be latitude, longitude, e.g. "
-             "46.8, 9.4.")
+        c = find_place(s)
+        if c is not None:
+            CITY["zone"] = None if c[3] == 1 else float(c[3])
+            return c[1], c[2], c[0], 0.0
+        warn("'place' {} is not known. Write latitude, longitude, "
+             "e.g. 46.8, 9.4, or one of: {}.".format(
+                 s.strip(), ", ".join(PLACES)))
     u = m_per_unit()
     e = 0.5 * (bb.Min.X + bb.Max.X) * u
     n = 0.5 * (bb.Min.Y + bb.Max.Y) * u
@@ -146,6 +271,7 @@ def main():
     A = around_raster("around", g)
     H = Horizon(g, zz, solid, trees, A, u)
     lat, lon, how, turn = where_on_earth(bb)
+    north = get_opt("north", 0.0, float)
 
     days = []
     for t in get_list("days"):
@@ -164,7 +290,7 @@ def main():
         warn("'hours_to' must be later than 'hours_from'.")
         return out
     dt = min(120.0, max(2.0, get_opt("step", 20.0, float))) / 60.0
-    zone = get_opt("zone", None, float)
+    zone = get_opt("zone", CITY["zone"], float)
     leaf = min(1.0, max(0.0, get_opt("through", 0.2, float)))
     energy = get_opt("measure", 0, int) == 1
     if energy:
@@ -176,7 +302,7 @@ def main():
     def sun(d, h):
         z = zone_hours(d) if zone is None else zone
         alt, az = sun_at(d, h - z, lat, lon)
-        return alt, (az - turn) % 360
+        return alt, (az - turn - north) % 360
 
     times = np.arange(a0 + dt / 2, a1, dt)
     jobs = [[(h,) + sun(d, h) for h in times] for d in days]
@@ -240,7 +366,8 @@ def main():
                                       None, True)
         said += "sun {:.1f} deg high, {:.0f} deg from north, " \
             "{:.0f} % of the site in shade".format(
-                alt, az, 100.0 * q.sum() / ok.sum())
+                alt, (az + north) % 360,
+                100.0 * q.sum() / ok.sum())
     out["suns"] = [rg.Vector3d(
         math.cos(math.radians(a)) * math.sin(math.radians(b)),
         math.cos(math.radians(a)) * math.cos(math.radians(b)),

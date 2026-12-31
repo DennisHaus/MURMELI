@@ -7,8 +7,7 @@ shade comes from the terrain, from houses, from the mountains
 around ('around') and from trees, which let some of the light
 through. Gives the hours of sun for every day you name, the
 outlines of the shadows at one time of the day, and a film of
-the shade wandering over the site. (Slope Analysis has a quick
-sun mode for a whole period; this one is for days and hours.)
+the shade wandering over the site.
 
 INPUTS
   terrain  List Access, GeometryBase   mesh, Brep or cloud
@@ -27,10 +26,13 @@ INPUTS
                    0.2; bare trees in winter about 0.6)
   tree_h   float   height of trees given as points, in m
                    (default 12)
-  place    str     latitude, longitude, e.g. 46.8, 9.4 (empty =
-                   from the LV95 coordinates, else Zurich)
+  place    str     a city (Zuerich, Chur, Tokyo ...) or latitude,
+                   longitude, e.g. 46.8, 9.4 (empty = from the
+                   LV95 coordinates, else Zurich)
   zone     float   clock minus UTC in hours (empty = Central
                    Europe with summer time)
+  north    float   direction of north in degrees, against the
+                   clock from +Y (default 0)
   measure  int     0 hours of sun (default), 1 energy in kWh/m2
   cell     float   raster size (0 = auto)
 OUTPUTS

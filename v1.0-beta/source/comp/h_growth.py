@@ -6,7 +6,7 @@ Planting as a design in time: trees placed today grow over the
 years, slowly at first, fastest in their youth, then levelling
 off (Chapman-Richards curve). For every year in 'at': crowns
 in plan, simple tree volumes (for the shade and sun hours of
-Slope Analysis 'obstacles', or Viewshed), heights, and how much
+'trees' of Sun and Shade, or Viewshed), heights, and how much
 of an area the canopy covers. The film shows the canopy
 closing over the years. Places come from Site Plan
 'tree_points', Symbols 'centres' or your own points.
