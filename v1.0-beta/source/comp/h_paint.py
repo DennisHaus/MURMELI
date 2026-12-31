@@ -8,8 +8,9 @@ clouds, painted in strokes that follow the form of the ground.
 The manners: soft light, after Segantini (threads of pure
 colour), Kirchner (angular planes, dark contours), Turner
 (watercolour, a blue and a red one), Hodler (calm planes, blue
-contour), the Japanese woodblock and the pencil. Several can be
-mixed. Flow lines and maps of the analyses are painted in.
+contour), the Japanese woodblock, the pencil and the point
+cloud on black or white. Several can be mixed. Flow lines and
+maps of the analyses are painted in.
 Each has its own sun and sky, all of it can be changed. Writes
 a PNG.
 
@@ -29,7 +30,8 @@ INPUTS
   lens      float  lens in mm (0 = 35, first person 24)
   manner    int    0 light, 1 Segantini (default), 2 Kirchner,
                    3 Turner blue, 4 Hodler, 5 woodblock,
-                   6 Turner red, 7 pencil
+                   6 Turner red, 7 pencil, 8 points on
+                   black, 9 points on white
   manner2   List Access, int   other manners to mix in
   blend     List Access, float   their shares, 0 to 1 (empty =
                    equal)

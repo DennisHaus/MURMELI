@@ -51,9 +51,11 @@ DESCRIPTIONS = {
         "4 Hodler: calm planes, blue contour, long clouds\n"
         "5 woodblock: flat colours, thin lines\n"
         "6 Turner: watercolour, red evening\n"
-        "7 pencil: hatching and contours on paper"),
+        "7 pencil: hatching and contours on paper\n"
+        "8 points: a point cloud on black\n"
+        "9 points, white: a point cloud on white paper"),
     "manner2": (
-        "Other manners to mix with the first, 0 to 7 as above:\n"
+        "Other manners to mix with the first, 0 to 9 as above:\n"
         "one, or a list of up to four. Empty = none (default)."),
     "blend": (
         "Share of the other manners, 0 to 1. One number = all\n"
@@ -165,7 +167,8 @@ DESCRIPTIONS = {
 }
 OUTPUT_NAMES = ["picture", "info"]
 NAMES = ["Light", "Segantini", "Kirchner", "Turner blue",
-         "Hodler", "Woodblock", "Turner red", "Pencil"]
+         "Hodler", "Woodblock", "Turner red", "Pencil",
+         "Points", "Points white"]
 RASTER_CELLS = 1500000
 MAX_POINTS = 1500000
 
@@ -916,6 +919,9 @@ def main():
     said += [DRAWN[q] for q in want if q > 2]
     if want:
         add_maps(g, want)
+    if any(p["name"].startswith("points") for p in P):
+        show_progress(0.55, "points")
+        v.cloud = gather(v, g, things, rng)
     snow = get_opt("snow", None, float)
     seed = int(rng.integers(1 << 30))
 
@@ -936,18 +942,30 @@ def main():
     if len(P) == 1:
         a = Q[0][0]
     elif how == 0:
+        sheet = {"pencil": PAPER, "points": hexa("0b0f16")[0],
+                 "points, white": hexa("f8f7f3")[0]}
         a = overlay([(q[0], to_size(q[1], (W1, H1)), t,
-                      n == "pencil")
+                      sheet.get(n))
                      for q, t, n in zip(Q, w, names)])
     else:
         z = zones_of(v, how, w, rng)
         a = sum(q[0] * np.clip(to_size(t, (W1, H1)), 0, 1)[
             ..., None] for q, t in zip(Q, z))
     wet = any(n.startswith("Turner") for n in names)
+    night = names == ["points"]
     for c, t in drawn:
+        if night:
+            a = mix(a, dark_ink(m), (0.75 * t * c)[..., None])
+            continue
         a = draw_lines(a, t * c, dark_ink(m), wet,
                        W1 / 1000.0 * brush, rng, 0.35)
-    if cover is not None:
+    if cover is not None and night:
+        # lines of light on the black ground
+        c = cover + 0.6 * ndimage.gaussian_filter(
+            cover, 0.0022 * W1)
+        a = mix(a, hexa(m["ink"])[0], np.clip(c, 0, 1)[
+            ..., None])
+    elif cover is not None:
         a = draw_lines(a, cover, hexa(m["ink"])[0], wet,
                        W1 / 1000.0 * brush, rng)
     a = np.clip(a, 0, 255)

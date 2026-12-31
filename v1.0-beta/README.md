@@ -373,7 +373,10 @@ bird's-eye view, 2 a person standing at `eye` and looking at `look`.
 `manner`: 0 soft light, 1 Segantini (threads of colour), 2 Kirchner
 (planes of colour that follow the slopes, dark contours), 3 Turner,
 watercolour of a blue morning, 4 Hodler (calm planes, blue contour,
-long clouds), 5 woodblock, 6 Turner, red evening, 7 pencil. `manner2`
+long clouds), 5 woodblock, 6 Turner, red evening, 7 pencil, 8 point
+cloud on black, 9 point cloud on white. The point clouds show the
+scanned points of `trees` and `houses`, partly transparent, with edges
+darkened by depth; `brush` sets the size of the points. `manner2`
 takes a list of up to four more manners to mix in, `blend` their
 shares (empty = equal). `blend_by`: 0 lays the paintings over each
 other, 1 by distance, 2 by parts (land, trees and houses, sky), 3

@@ -65,19 +65,33 @@ MANNERS = [
          patch="e6e2d6", steep=("e4e0d6", "7e7b76"),
          tree=("b4b1a8", "4c4a47"), house=("f4f1e8", "8c8882"),
          water=("e9eaea", "a4a6a8"), cloud=("fbf9f2", "b9b8b4")),
+    dict(name="points", sun=(235, 30), haze=0.25, clouds=0.0,
+         sky=hexa("0b0f16", "0b0f16", "0b0f16"), mist="38506a",
+         glow="5a7088", ground=("d9d2b4", "35506c"),
+         patch="c4d0a8", steep=("e4d4c4", "4c5878"),
+         tree=("9ccc74", "1f6458"), house=("ffb877", "8a5470"),
+         water=("4fa4d8", "2a5c94"), cloud=("0b0f16", "0b0f16")),
+    dict(name="points, white", sun=(235, 32), haze=0.35,
+         clouds=0.0,
+         sky=hexa("f8f7f3", "f8f7f3", "f8f7f3"), mist="d3dade",
+         glow="e6e6e0", ground=("a89c80", "4a5866"),
+         patch="98a07c", steep=("a8968c", "4c5266"),
+         tree=("5c8a50", "1c4840"), house=("c8683c", "5c3044"),
+         water=("5c94b8", "2c5c84"), cloud=("f8f7f3", "f8f7f3")),
 ]
 # roofs: light and shade
 ROOFS = dict(zip([m["name"] for m in MANNERS], (
     ("c48a72", "644c52"), ("c06a48", "52345c"),
     ("dc4a34", "6a1746"), ("bf9c84", "566080"),
     ("cc8464", "6c4a70"), ("6c7880", "3c4854"),
-    ("c46c54", "684460"), ("cbc6ba", "66625c"))))
+    ("c46c54", "684460"), ("cbc6ba", "66625c"),
+    ("ff8a5c", "8c4060"), ("b04c34", "54283c"))))
 for _m in MANNERS:
     _m["roof"] = ROOFS[_m["name"]]
 # the pigment for maps and lines of water
 INKS = dict(zip([m["name"] for m in MANNERS], (
     "4f88b4", "2a6cac", "2846b0", "2460c4", "2f78c4", "2a5a8c",
-    "5c4f9a", "2f5fa0")))
+    "5c4f9a", "2f5fa0", "56c8ff", "1f6fc8")))
 for _m in MANNERS:
     _m["ink"] = INKS[_m["name"]]
 
@@ -341,6 +355,7 @@ class View(object):
         self.gone = np.zeros(n)
         self.cell, self.unit = 1.0, 1.0
         self.map = self.wash = self.crowns = self.houses = None
+        self.cloud = None
         self.cast, self.air = np.ones(n), np.zeros(n)
         self.relief = 1.0
         self.tint = np.array([90.0, 110.0, 150.0])
@@ -1858,7 +1873,168 @@ def dark_ink(m):
     """For hachures and contours."""
     if m["name"] == "pencil":
         return hexa("35332f")[0]
+    if m["name"] == "points":
+        return hexa("dfe6ea")[0]
     return 0.6 * hexa(m["tree"][1])[0]
+
+
+def gather(v, g, things, rng):
+    """Points for the point cloud: the scanned ones of trees and
+    houses, others spread on the ground, on walls and roofs.
+    -> places (n, 3), kind, distance between them"""
+    P, w, s = [], [], []
+
+    def add(p, what, gap):
+        if len(p):
+            P.append(p)
+            w.append(np.full(len(p), what, np.int8))
+            s.append(np.full(len(p), gap) if np.isscalar(gap)
+                     else gap)
+    for p, k, c in zip(things.P, things.w, things.s):
+        j = max(1, int(np.ceil(len(p) / 3.0e6)))
+        add(p[::j], k[0], c[::j] / 1.5 * np.sqrt(j))
+    for V, F, what, _ in things.meshes:
+        A, B, C = (np.asarray(V, float)[np.asarray(F)[:, i]]
+                   for i in range(3))
+        a = 0.5 * np.linalg.norm(np.cross(B - A, C - A), axis=1)
+        if not a.sum() > 0:
+            continue
+        gap = max(0.35 / v.unit, np.sqrt(a.sum() / 9.0e5))
+        n = rng.poisson(a / gap ** 2)
+        k = np.repeat(np.arange(len(a)), n)
+        r = rng.random((len(k), 2))
+        r = np.where(r.sum(1)[:, None] > 1, 1 - r, r)
+        add(A[k] + r[:, :1] * (B - A)[k] + r[:, 1:] * (
+            C - A)[k], what, gap)
+        # edges a little closer, so that houses stay sharp
+        for a0, b0 in ((A, B), (B, C), (C, A)):
+            d = np.linalg.norm(b0 - a0, axis=1)
+            k = np.repeat(np.arange(len(d)), np.minimum(
+                rng.poisson(0.5 * d / gap), 400))
+            add(a0[k] + rng.random((len(k), 1)) * (
+                b0 - a0)[k], what, gap)
+    j, i = np.nonzero(g.ok)
+    n = max(1, min(4, int(2.4e6 / max(1, len(j)))))
+    j, i = np.tile(j, n), np.tile(i, n)
+    k = np.flatnonzero(rng.random(len(j)) < min(
+        1.0, 2.4e6 / max(1, len(j))))
+    x = g.x0 + (i[k] + rng.random(len(k))) * g.cell
+    y = g.y0 + (j[k] + rng.random(len(k))) * g.cell
+    add(np.column_stack([x, y, g.at(g.full, x, y)]), GROUND,
+        g.cell / np.sqrt(n))
+    # near ground, the land around and water: as the eye sees it
+    z = np.where(np.isfinite(v.depth), v.depth, 0.0)
+    wide = g.cell / np.sqrt(n) * v.px / np.maximum(z, 1e-9)
+    q = np.where(v.what == GROUND, np.where(
+        v.far, 0.40, 0.30 * smooth01(wide, 1.5, 5.0)), 0.0)
+    q = np.where(v.what == WATER, 0.09, q)
+    # near trees and houses would fall apart into single points
+    wide = 0.5 / v.unit * v.px / np.maximum(z, 1e-9)
+    q = np.where((v.what == TREE) | (v.what == HOUSE),
+                 0.5 * smooth01(wide, 1.5, 6.0), q)
+    k = np.flatnonzero(rng.random(q.size) < q)
+    d = v.D[k] + (rng.random((len(k), 1)) - 0.5) * v.r / v.px \
+        + (rng.random((len(k), 1)) - 0.5) * v.u / v.px
+    add(v.o + d * z[k][:, None], 0, 1.4 * z[k] / v.px)
+    return np.concatenate(P), np.concatenate(w), \
+        np.concatenate(s)
+
+
+def as_points(v, pic, lit, m, size, stroke, rng):
+    """The scene as a point cloud, the points partly
+    transparent, with the edges darkened by depth (as the eye
+    dome lighting of point cloud viewers)."""
+    P, w, gap = v.cloud
+    W, H = size
+    x, y, z = v.project(P)
+    s = W / float(v.W)
+    ok = (z > 1e-6) & (x >= 0) & (y >= 0) & (x < v.W) & (y < v.H)
+    x, y, z, w, gap = x[ok], y[ok], z[ok], w[ok], gap[ok]
+    at = y.astype(int) * v.W + x.astype(int)
+    white = m["name"].endswith("white")
+    ground = hexa("f8f7f3" if white else "0b0f16")[0]
+    # what lies behind shines through a little
+    front = v.depth[at]
+    back = z - front
+    t = np.where(w == TREE, 6.0 / v.unit, 1.0 / v.unit) \
+        + 0.012 * z
+    see = np.where(back < t, 1.0, 0.10 * np.exp(
+        -back / (60.0 / v.unit + 0.05 * z)))
+    see = np.where(np.isfinite(front), see, 0.8)
+    same = (w == v.what[at]) | (w == 0)
+    c = pic.reshape(-1, 3)[at]
+    k = np.flatnonzero(~same)
+    if k.size:
+        q = np.full((k.size, 3), 0.0)
+        for i, name in ((GROUND, "ground"), (TREE, "tree"),
+                        (HOUSE, "house"), (WATER, "water")):
+            a, b = hexa(*m[name])
+            q[w[k] == i] = mix(b, a, 0.35)
+        c[k] = q
+    # leaves: darker inside, lighter on top; every point differs
+    i = w == TREE
+    deep = np.clip(back / np.maximum(t, 1e-9), 0, 1)
+    c = c * np.where(i, 1.12 - 0.5 * deep, 1.0)[:, None]
+    c = c * (1 + 0.10 * rng.standard_normal(len(c)))[:, None]
+    if not white:
+        c = 1.12 * c + 6
+    # size of the points, in pixels of the picture
+    r = 0.95 * gap * v.px * s / z * stroke
+    lo = 1.15 * W / 2400.0 * stroke
+    a = np.clip((r / lo) ** 2, 0.10, 1.0) * see
+    r = np.clip(r, lo, W / 2400.0 * stroke * np.where(
+        w == 0, 1.5, np.where(w == GROUND, 1.7, 2.6)))
+    a = a * (1 - 0.35 * v.air[at])
+    # the ground is a veil, trees and houses stand out of it
+    a = a * np.where(w == GROUND, 0.42 if white else 0.36, 1.0)
+    a = a * np.where(w == TREE, 0.75, 1.0)
+    a = a * np.where(w == 0, np.where(
+        v.what[at] == WATER, 0.8, np.where(
+            v.far[at] & (v.what[at] == GROUND), 0.38, 1.0)), 1.0)
+    # a scanner gets no answer from water
+    a = a * ~((w == GROUND) & (v.what[at] == WATER))
+    X = x * s
+    Y = y * s
+    col = np.zeros((H * W, 3))
+    den = np.zeros(H * W)
+    # discs, by size
+    kind = np.maximum(1, np.rint(2 * r)).astype(int)
+    for n in np.unique(kind):
+        k = np.flatnonzero(kind == n)
+        h = (n - 1) / 2.0
+        o = np.arange(n) - h
+        for dy in o:
+            for dx in o:
+                if dx * dx + dy * dy > (0.5 * n + 0.15) ** 2:
+                    continue
+                i = np.floor(X[k] + dx).astype(int)
+                j = np.floor(Y[k] + dy).astype(int)
+                q = (i >= 0) & (j >= 0) & (i < W) & (j < H)
+                i, b = j[q] * W + i[q], k[q]
+                den += np.bincount(i, a[b], H * W)
+                for e in range(3):
+                    col[:, e] += np.bincount(
+                        i, a[b] * c[b, e], H * W)
+    col /= np.maximum(den, 1e-9)[:, None]
+    cov = (1 - np.exp(-1.5 * den)).reshape(H, W)
+    col = col.reshape(H, W, 3)
+    # edges by depth
+    d = np.log2(np.where(np.isfinite(v.depth), v.depth,
+                         np.nanmax(np.where(np.isfinite(
+                             v.depth), v.depth, 0)) * 1.5)
+                ).reshape(v.H, v.W)
+    e = np.zeros(d.shape)
+    for q in (1, 2, 4):
+        for dy, dx in ((0, q), (0, -q), (q, 0), (-q, 0)):
+            e += np.clip(d - np.roll(d, (dy, dx), (0, 1)),
+                         0, 0.12) / q
+    e = np.exp(-5.5 * e)
+    col = col * to_size(e, size)[..., None]
+    b = np.linspace(0, 1, H)[:, None, None]
+    back = np.broadcast_to(ground * (1 - 0.03 * b) if white
+                           else ground * (0.8 + 0.7 * b),
+                           col.shape)
+    return np.clip(mix(back, col, cov[..., None]), 0, 255)
 
 
 def draw_lines(a, cover, ink, wet, u, rng, bleed=1.3):
@@ -1879,25 +2055,32 @@ def draw_lines(a, cover, ink, wet, u, rng, bleed=1.3):
 
 def overlay(L):
     """Paintings of one scene on top of each other. L: (painting,
-    the scene in its colours unpainted, share, is a drawing).
+    the scene in its colours unpainted, share, colour of the paper
+    if it is a drawing).
     Colours are mixed by share; strokes, washes and contours of
     all of them stay."""
     n = len(L)
     # a drawing gives lines, not colour
-    w = [q[2] * (0.0 if q[3] else 1.0) for q in L]
+    w = [q[2] * (1.0 if q[3] is None else 0.0) for q in L]
     if sum(w) <= 0:
         w = [q[2] for q in L]
     base = sum((c / sum(w)) * q[1] for c, q in zip(w, L))
     r = 0.0
     much = {1: 1.0, 2: 1.0, 3: 0.88}.get(n, 0.78)
-    for a, scene, share, drawing in L:
-        under = PAPER if drawing else np.maximum(scene, 6.0)
+    for a, scene, share, paper in L:
+        drawing = paper is not None and np.mean(paper) > 128
+        under = np.maximum(scene if paper is None else paper,
+                           6.0)
         q = np.log(np.maximum(a, 6.0)) - np.log(under)
         q = np.clip(q, -2.2, 1.0)
         if drawing and n > 1:
             # on dark paint the pencil presses less
             q = q * (0.3 + 0.7 * smooth01(grey(base), 60, 190))[
                 ..., None]
+        if paper is not None and not drawing:
+            # points of light: the painting glows in them
+            q = np.clip(grey(a) / 120.0, 0, 1)[..., None]
+            q = -1.15 * (1 - q) + 0.18 * q
         r = r + much * min(1.0, n * share) * q
     # lights do not burn out where several are bright
     r = np.where(r > 0, 0.75 * r, r)
@@ -1919,6 +2102,8 @@ def paint(v, pic, lit, m, sun, size, stroke, rng, say=None):
         a = settle(plant(a, v, m, u * size[0] / W, rng), v, m,
                    u * size[0] / W, rng)
         return np.clip(a + 2.2 * paper[..., None], 0, 255)
+    if style.startswith("points"):
+        return as_points(v, pic, lit, m, size, stroke, rng)
     F = flow_field(v, sun, style, rng)
     Z = zones(v)
     slack = 1.5 * lying(v).ravel()
