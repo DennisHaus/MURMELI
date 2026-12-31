@@ -475,6 +475,29 @@ class View(object):
         self.N[k] = N[e]
         self.own[k] = np.nan if own is None else own[e]
 
+    def trim(self):
+        """Crowns get a closed outline: no loose leaves, no pin
+        holes."""
+        m = (self.what == TREE).reshape(self.H, self.W)
+        if not m.any():
+            return
+        s = max(3, int(round(self.W / 170.0)))
+        f = ndimage.uniform_filter(m.astype(float), s) > 0.5
+        for a, b in ((m & ~f, ~m), (~m & f, m)):
+            # holes: only sky and ground right behind the crown
+            if not a.any() or not b.any():
+                continue
+            j, i = ndimage.distance_transform_edt(
+                ~b, return_distances=False, return_indices=True)
+            k = np.flatnonzero(a)
+            q = (j * self.W + i).ravel()[k]
+            ok = (self.what[k] == TREE) | (
+                self.depth[k] >= self.depth[q])
+            k, q = k[ok], q[ok]
+            for r in (self.depth, self.what, self.N, self.own,
+                      self.form, self.far):
+                r[k] = r[q]
+
     def places(self, k):
         return self.o + self.D[k] * self.depth[k][:, None]
 
@@ -578,22 +601,32 @@ def light_scene(v, g, m, sun, haze, keep, snow, clouds, rng,
         sh = sunlight(g, p, sun, np.where(
             w == TREE, 1.2, 0.35)[:, None] * g.cell,
             v.N[k] * (1.5 * g.cell * (w == HOUSE))[:, None])
+        # a cell of the raster is large when near: soft edges,
+        # each material for itself
+        e = v.W / 1000.0
+        q = smooth01(v.px * g.cell / v.depth[k], 2.0, 14.0)
+        for i in np.unique(w):
+            if i == TREE:
+                continue
+            m0 = np.zeros(v.what.size)
+            m0[k[w == i]] = 1.0
+            s0 = np.zeros(v.what.size)
+            s0[k] = sh
+            m0 = m0.reshape(v.H, v.W)
+            s0 = s0.reshape(v.H, v.W) * m0
+            wide = (3 * e, 8 * e) if i == GROUND else (
+                5 * e, 5 * e)
+            r = [(ndimage.gaussian_filter(s0, b)
+                  / np.maximum(ndimage.gaussian_filter(m0, b),
+                               1e-3)).ravel()[k]
+                 for b in (0.8 * e, wide)]
+            sh = np.where(w == i, mix(r[0], r[1], q), sh)
         n = v.N[k]
         lam = np.clip(n @ sun, 0, 1)
         lam = np.where(w == TREE, 0.35 + 0.65 * lam, lam)
         ref = max(sun[2], 0.18)
         s = np.clip(lam / (lam + 0.55 * ref) * 1.25, 0, 1) * sh
-        # soft edges: a cell of the raster is large when near
         S = np.ones(v.what.size)
-        S[k] = s
-        S = S.reshape(v.H, v.W)
-        q = np.where(w == GROUND, smooth01(
-            v.px * g.cell / v.depth[k], 2.0, 14.0), 0.0)
-        e = v.W / 1000.0
-        s = mix(ndimage.gaussian_filter(S, 0.8 * e).ravel()[k],
-                ndimage.gaussian_filter(S, (3 * e, 8 * e)
-                                        ).ravel()[k], q)
-        S = S.ravel()
         S[k] = s
         lit = S
         ao = g.at(g.ao, p[:, 0], p[:, 1])
@@ -696,6 +729,13 @@ def light_scene(v, g, m, sun, haze, keep, snow, clouds, rng,
             see = (z > 0) & (v.what[i1] > 0) & (
                 v.what[i1] != WATER)
             r[j[see]] = pic[i1[see]]
+            # what only the water sees: in its own shadow
+            u = o[j] + d[j] * t[j][:, None]
+            u = u[:, 2] > a.at(a.full, u[:, 0], u[:, 1]) + (
+                1.5 * a.cell)
+            r[j[~see]] = np.where(
+                u[:, None], hexa(m["tree"][1])[0],
+                hexa(m["ground"][1])[0])[~see]
         f = (0.30 + 0.62 * (1 - up) ** 4)[:, None]
         pic[q] = mix(pic[q], r * 0.94, f)
     # below the horizon, beside the terrain: mist

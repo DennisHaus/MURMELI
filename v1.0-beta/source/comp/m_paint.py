@@ -310,6 +310,12 @@ def water_in(crv, what, g, things):
             f = q.ravel()
             f[k] = np.minimum(f[k], h - 0.3 * g.cell)
             q[...] = f.reshape(q.shape)
+        # the shore right beside it is not higher than the water
+        m = np.zeros(g.z.shape, bool)
+        m.ravel()[k] = True
+        m = ndimage.binary_dilation(m, iterations=2) & ~m
+        for q in (g.z, g.full):
+            q[m] = np.minimum(q[m], h - 0.02 * g.cell)
         things.lakes.append((poly, h))
         things.count[WATER] = things.count.get(WATER, 0) + 1
         return
@@ -632,6 +638,7 @@ def main():
         w, s = np.concatenate(things.w), np.concatenate(things.s)
         c = np.vstack(things.c)
         v.see_points(*v.leaves(P, N, w, s, c, rng))
+    v.trim()
     if not (v.what > 0).any():
         warn("The camera does not see the terrain. Turn the "
              "viewport or set 'eye' and 'look'.")
