@@ -118,7 +118,7 @@ class Ground(object):
         self.n /= np.linalg.norm(self.n, axis=2)[..., None]
         self.rgb = rgb
         self.around = None
-        self.map = None
+        self.maps = []
         # the large forms lead the brush
         q = [ndimage.gaussian_filter(self.n[..., i], 5.0)
              for i in range(3)]
@@ -134,7 +134,8 @@ class Ground(object):
         e = ndimage.distance_transform_edt(np.pad(ok, 1))[
             1:-1, 1:-1]
         self.edge = np.clip(e / (0.10 * max(z.shape)), 0, 1)
-        self.high = float(np.nanmax(z))
+        self.high = max(float(np.nanmax(z)),
+                        self.low + 0.01 * cell)
 
     def index(self, x, y):
         ny, nx = self.z.shape
@@ -622,6 +623,13 @@ def paint_sky(D, m, sun, clouds, rng):
     return c, near
 
 
+def over(a, ca, b, cb):
+    """Pigment b (share, colour) over pigment a."""
+    t = 1 - (1 - a) * (1 - b)
+    f = (b / np.maximum(t, 1e-6))[:, None]
+    return t, np.where(t[:, None] > 0, mix(ca, cb, f), cb)
+
+
 def light_scene(v, g, m, sun, haze, keep, snow, clouds, rng,
                 size):
     """The lit picture (h, w, 3), before the painting."""
@@ -721,24 +729,43 @@ def light_scene(v, g, m, sun, haze, keep, snow, clouds, rng,
             L = mix(L, hexa("fffaf0")[0], f)
             A = mix(A, mix(m["sky"][2], hexa("ffffff")[0], 0.35),
                     f)
-        if g.map is not None:
-            # a map from an analysis, in the pigment of the manner
-            q = np.clip(g.at(g.map[0], p[:, 0], p[:, 1]), 0, 1)
-            q = q * (w == GROUND) * g.map[2]
+        v.map = v.wash = None
+        if g.maps:
+            # maps of analyses, in pigments
+            wet = m["name"].startswith("Turner")
+            vm, pig = np.zeros(k.size), np.zeros((k.size, 3))
+            wm, wp = vm, pig
+            here = (w == GROUND) & ~v.far[k]
+            for val, own, much, thin in g.maps:
+                q = np.clip(g.at(val, p[:, 0], p[:, 1]), 0, 1)
+                q = q * here * much
+                if own is None:
+                    o = np.tile(hexa(m["ink"])[0], (k.size, 1))
+                else:
+                    o = g.at(own, p[:, 0], p[:, 1])
+                f = q[:, None]
+                if not thin:
+                    # keeps its colours, all over
+                    f = (much * here)[:, None]
+                    L, A = mix(L, o, f), mix(A, 0.5 * o, f)
+                elif wet:
+                    # laid on later, as a wash of its own
+                    wm, wp = over(wm, wp, q, o)
+                else:
+                    if own is not None:
+                        f = f ** 0.6
+                    L = mix(L, mix(L, o, 0.86) + 10 * (1 - f), f)
+                    A = mix(A, 0.62 * o, 0.9 * f)
+                vm, pig = over(vm, pig, q, o)
             v.map = np.zeros(v.what.size)
-            v.map[k] = q
-            q = q[:, None]
-            if g.map[1] is None and m["name"].startswith("Turner"):
-                # the watercolour lays it on as a wash of its own
-                v.wash = hexa(m["ink"])[0]
-            elif g.map[1] is None:
-                ink = hexa(m["ink"])[0]
-                L = mix(L, mix(L, ink, 0.86) + 10 * (1 - q), q)
-                A = mix(A, 0.62 * ink, 0.9 * q)
-            else:
-                o = g.at(g.map[1], p[:, 0], p[:, 1])
-                q = g.map[2] * (w == GROUND)[:, None]
-                L, A = mix(L, o, q), mix(A, 0.5 * o, q)
+            v.pig = np.tile(hexa(m["ink"])[0], (v.what.size, 1))
+            v.map[k], v.pig[k] = vm, pig
+            if wet and wm.max() > 0:
+                a = np.zeros(v.what.size)
+                b = v.pig.copy()
+                a[k], b[k] = wm, wp
+                v.wash = (a.reshape(v.H, v.W),
+                          b.reshape(v.H, v.W, 3))
         own = v.own[k]
         has = ~np.isnan(own[:, 0])
         if has.any() and keep > 0:
@@ -778,7 +805,7 @@ def light_scene(v, g, m, sun, haze, keep, snow, clouds, rng,
                 v.gone[k] = f
         v.meadow = np.zeros(v.what.size)
         q = np.where(has, 1 - keep, 1.0) * (w == GROUND)
-        if g.map is not None:
+        if v.map is not None:
             q = q * (1 - v.map[k])
         v.meadow[k] = q * (1 - far) * (0.35 + 0.65 * flat)
         v.cast = np.ones(v.what.size)
@@ -1170,7 +1197,7 @@ def watercolour(v, pic, F, size, u, rng):
     dens = mix(dens, 0.9 * d[..., None] * h, q[..., None])
     if v.wash is not None:
         # the map: clear colour in steps, dark where it dried
-        q = ndimage.gaussian_filter(v.map.reshape(H, W), 1.2 * u)
+        q = ndimage.gaussian_filter(v.wash[0], 1.2 * u)
         q = wobble(q, 1.4 * u, 7 * u, rng)
         b = np.zeros((H, W))
         for i, x in enumerate((0.22, 0.42, 0.64)):
@@ -1179,8 +1206,13 @@ def watercolour(v, pic, F, size, u, rng):
             b += 0.5 * np.clip(w - ndimage.gaussian_filter(
                 w, 2.5 * u), 0, 1)
         b = to_size(b, size)[..., None]
+        # colours run into each other, not into dry paper
+        g = v.wash[0][..., None] + 1e-4
+        c = ndimage.gaussian_filter(v.wash[1] * g, (
+            1.6 * u, 1.6 * u, 0)) / ndimage.gaussian_filter(
+                g, (1.6 * u, 1.6 * u, 0))
         dens = dens * (1 - 0.45 * np.clip(b, 0, 1)) - b * np.log(
-            (v.wash + 8) / 258.0)
+            np.clip(to_size(c, size) + 8, 8, 258) / 258.0)
     # pigment: clouds of it, grains in the hollows of the paper
     bloom = soft_noise(sh, 38 * u * k, rng)
     tooth = 0.6 * soft_noise(sh, 1.3 * k, rng) \
@@ -1520,7 +1552,7 @@ def pencil(v, pic, F, Z, slack, size, u, rng, m):
         if v.map is not None:
             # a map is drawn with the coloured pencil
             q = v.map[at][:, None]
-            c0 = mix(c0, ink, smooth01(q, 0.05, 0.45))
+            c0 = mix(c0, v.pig[at], smooth01(q, 0.05, 0.45))
             d = np.maximum(d, 0.75 * v.map[at])
         c = Canvas(np.full(pic.shape, 255.0), k)
         c.strokes(P, mix(255.0, c0, d[:, None]), (
@@ -1533,8 +1565,8 @@ def pencil(v, pic, F, Z, slack, size, u, rng, m):
         q = v.map[at]
         ok = rng.random(len(P)) < 1.4 * q
         c = Canvas(np.full(pic.shape, 255.0), k)
-        c.strokes(P[ok], mix(255.0, ink, (0.25 + 0.5 * q[ok])[
-            :, None]), 0.95 * u, rng)
+        c.strokes(P[ok], mix(255.0, v.pig[at][ok], (
+            0.25 + 0.5 * q[ok])[:, None]), 0.95 * u, rng)
         out *= c.picture(size, 0) / 255.0
     # contours, searched for with two or three lines
     e = outlines(v, max(1.0, 1.0 * u))
@@ -1552,14 +1584,20 @@ def pencil(v, pic, F, Z, slack, size, u, rng, m):
     return PAPER * np.exp(-d) * (1 + 0.006 * tooth)[..., None]
 
 
-def draw_lines(a, cover, m, wet, u, rng):
+def dark_ink(m):
+    """For hachures and contours."""
+    if m["name"] == "pencil":
+        return hexa("35332f")[0]
+    return 0.6 * hexa(m["tree"][1])[0]
+
+
+def draw_lines(a, cover, ink, wet, u, rng, bleed=1.3):
     """Lines of an analysis with the brush: bleeding in the
     watercolour, with the texture of the paint in the others."""
-    ink = hexa(m["ink"])[0]
     if wet:
         run = ndimage.gaussian_filter(cover, 5.0 * u)
         grain = 1 + 0.25 * soft_noise(cover.shape, 1.6 * u, rng)
-        d = (0.85 * cover + 1.3 * run) * grain
+        d = (0.85 * cover + bleed * run) * grain
         return a * np.exp(-d[..., None] * -np.log(
             (ink + 12.0) / 267.0))
     y = grey(a)

@@ -88,6 +88,31 @@ DESCRIPTIONS = {
         "Lines on the ground, painted with the brush: 'lines'\n"
         "and 'streams' of Flow Lines, rivers, contours, paths.\n"
         "They get wider along their way. List Access."),
+    "line_share": (
+        "Strength of the lines: 0 = none, 0.5 = pale, 1 =\n"
+        "default, above 1 also wider, up to 3."),
+    "line_density": (
+        "Share of the lines that are drawn, 0 to 1 (default 1 =\n"
+        "all). The long ones stay, spread over the site, so 0.1\n"
+        "leaves the main ways of the water. For more lines\n"
+        "lower 'spacing' in Flow Lines."),
+    "draw": (
+        "Analyses MURMELI works out itself and draws into the\n"
+        "picture. 1 hachures, 2 contours, 3 slope angle, 4\n"
+        "aspect, 5 hollows and ridges, 6 heights. Several are\n"
+        "possible. Empty or 0 = none (default). List Access."),
+    "draw_share": (
+        "Strength of each analysis in 'draw', in the same\n"
+        "order: 0 to 1, for hachures and contours up to 2\n"
+        "(bolder). Empty = 1. The last one counts for the\n"
+        "rest. List Access."),
+    "draw_step": (
+        "Height between two contours, or two rows of hachures,\n"
+        "in model units. 0 = fitted to the view (default)."),
+    "slope_from": (
+        "Limits of the slope classes in degrees. Empty = 30,\n"
+        "35, 40, 45 (yellow, orange, red, violet). For gentle\n"
+        "ground e.g. 5, 10, 20. List Access."),
     "line_width": (
         "Width of the lines at their end in model units. 0 =\n"
         "fitted to the terrain (default)."),
@@ -661,28 +686,62 @@ def read_map(g):
             col[..., k] = np.where(ok, np.nan_to_num(col[..., k]),
                                    mid[k])
         own = col
-    g.map = (val, own, much)
+    g.maps.append((val, own, much, own is None))
+
+
+def thin_out(L, n):
+    """n of the lines, spread over the site: long ones first,
+    then those that fill the gaps between them."""
+    lo = np.min([P[:, :2].min(0) for P in L], axis=0)
+    hi = np.max([P[:, :2].max(0) for P in L], axis=0)
+    far = [np.hypot(*np.diff(P[:, :2], axis=0).T).sum()
+           for P in L]
+    rest = np.argsort(far)[::-1].tolist()
+    out = []
+    for k in (12, 24, 48, 96, 192, 384):
+        d = max(float((hi - lo).max()) / k, 1e-9)
+        taken, later = set(), []
+        for i in out:
+            taken.update(map(tuple, np.floor(
+                (L[i][:, :2] - lo) / d).astype(int).tolist()))
+        for i in rest:
+            c = set(map(tuple, np.floor(
+                (L[i][:, :2] - lo) / d).astype(int).tolist()))
+            if len(c - taken) >= 0.6 * len(c):
+                out.append(i)
+                taken |= c
+                if len(out) >= n:
+                    return [L[j] for j in out]
+            else:
+                later.append(i)
+        rest = later
+    return [L[j] for j in (out + rest)[:n]]
 
 
 def line_cover(v, g, size, unit):
     """0-1 in the size of the picture: lines on the ground."""
     from PIL import Image, ImageDraw
     crvs = load_curves("lines")
-    if not crvs:
+    part = min(1.0, max(0.0, get_opt("line_density", 1.0, float)))
+    share = min(3.0, max(0.0, get_opt("line_share", 1.0, float)))
+    if not crvs or part <= 0 or share <= 0:
         return None
+    L = [np.asarray(curve_polyline(c, 2.0 * g.cell), float)
+         for c in crvs]
+    L = [P for P in L if len(P) > 1]
+    if part < 1 and L:
+        L = thin_out(L, max(1, int(round(part * len(L)))))
     f = 2 if size[0] <= 3000 else 1
     im = Image.new("L", (size[0] * f, size[1] * f), 0)
     d = ImageDraw.Draw(im)
     wide = max(0.0, get_opt("line_width", 0.0, float))
     # many lines are drawn finer than a few
     wide = wide or 0.0022 * math.hypot(*g.z.shape) * g.cell * min(
-        1.0, (150.0 / len(crvs)) ** 0.4)
+        1.0, (150.0 / max(1, len(L))) ** 0.4)
+    wide *= max(1.0, share)
     s = size[0] * f / float(v.W)
     lo, hi = 0.0007 * size[0] * f, 0.012 * size[0] * f
-    for c in crvs:
-        P = np.asarray(curve_polyline(c, 2.0 * g.cell), float)
-        if len(P) < 2:
-            continue
+    for P in L:
         # on the ground as it is painted
         P = P.copy()
         P[:, 2] = g.at(g.full, P[:, 0], P[:, 1]) + 0.05 * g.cell
@@ -708,7 +767,8 @@ def line_cover(v, g, size, unit):
                                y[a] * s - r / 2.0,
                                x[a] * s + r / 2.0,
                                y[a] * s + r / 2.0], fill=255)
-    return np.asarray(im.resize(size, Image.LANCZOS), float) / 255
+    return min(1.0, share) * np.asarray(im.resize(
+        size, Image.LANCZOS), float) / 255
 
 
 def main():
@@ -823,6 +883,11 @@ def main():
              "viewport or set 'eye' and 'look'.")
     show_progress(0.45, "light and shadow")
     cover = line_cover(v, g, (W1, H1), unit)
+    want = wanted()
+    drawn, said = drawn_lines(v, g, (W1, H1), want, rng)
+    said += [DRAWN[q] for q in want if q > 2]
+    if want:
+        add_maps(g, want)
     snow = get_opt("snow", None, float)
     seed = int(rng.integers(1 << 30))
 
@@ -850,10 +915,13 @@ def main():
         z = zones_of(v, how, w, rng)
         a = sum(q[0] * np.clip(to_size(t, (W1, H1)), 0, 1)[
             ..., None] for q, t in zip(Q, z))
+    wet = any(n.startswith("Turner") for n in names)
+    for c, t in drawn:
+        a = draw_lines(a, t * c, dark_ink(m), wet,
+                       W1 / 1000.0 * brush, rng, 0.35)
     if cover is not None:
-        a = draw_lines(a, cover, m, any(
-            n.startswith("Turner") for n in names),
-            W1 / 1000.0 * brush, rng)
+        a = draw_lines(a, cover, hexa(m["ink"])[0], wet,
+                       W1 / 1000.0 * brush, rng)
     a = np.clip(a, 0, 255)
     show_progress(0.95, "saving")
     from PIL import Image
@@ -875,6 +943,7 @@ def main():
         "ground raster {:.3g}; points or faces: trees {:,}, "
         "houses {:,}, waters {:,}".format(g.cell, q.get(TREE, 0),
                             q.get(HOUSE, 0), q.get(WATER, 0)),
+        "drawn: " + (", ".join(said) or "no analyses"),
         "time: {:.1f} s".format(time.time() - T0),
         path])
     sc.sticky[key] = (path, out["info"])

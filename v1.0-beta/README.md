@@ -383,7 +383,16 @@ Results of the analyses can be painted in: a coloured mesh (Wetness
 Index, slope, flood depth) in `paint_map` becomes a wash in the
 pigment of the manner, or keeps its own colours with `map_colours`;
 curves in `lines` (Flow Lines, rivers, contours) are drawn with the
-brush. `relief` sets how strongly light and shade model the ground;
+brush. `line_share` makes them paler or bolder, `line_density` keeps
+only a share of them, the long ones first, spread over the site.
+
+`draw` adds analyses that the component works out itself; several are
+possible, `draw_share` sets the strength of each: 1 hachures, 2
+contours, 3 slope angle (classes from 30, 35, 40 and 45 degrees, or
+your own in `slope_from`), 4 aspect, 5 hollows and ridges, 6 heights.
+`draw_step` is the height between contours or rows of hachures.
+
+`relief` sets how strongly light and shade model the ground;
 2 helps on flat meadows. Water mirrors the land and the sky.
 Light and shadow come from the sun (`sun_dir`, `sun_alt`; low sun = long
 shadows). For mountains behind, connect a coarse terrain of the

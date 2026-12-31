@@ -42,6 +42,16 @@ INPUTS
   map_colours  bool   the map keeps its colours (default False)
   lines     List Access, Curve   flow lines, rivers, contours
   line_width  float  width of the lines (0 = automatic)
+  line_share  float  strength of the lines (0 to 3, default 1)
+  line_density  float  share of the lines drawn (0 to 1,
+                   default 1; the longest stay)
+  draw      List Access, int   1 hachures, 2 contours, 3 slope
+                   angle, 4 aspect, 5 hollows, 6 heights
+  draw_share  List Access, float   their strengths (empty = 1)
+  draw_step  float  height between contours or rows of
+                   hachures (0 = automatic)
+  slope_from  List Access, float   limits of the slope classes
+                   in degrees (empty = 30, 35, 40, 45)
   sun_dir   float  sun, degrees from north (empty = manner)
   sun_alt   float  sun above the horizon (empty = manner)
   haze      float  1 = as the manner (default), 0 none, 3 thick
