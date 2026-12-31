@@ -255,7 +255,7 @@ story.append(Spacer(1, 14))
 INTRO = (
     "The plug-in is structured in 0 Installer, 1 Import, 2 Tools, "
     "3a Spatial Analysis, 3b Temporal Analysis, 4a Spatial Design, "
-    "4b Temporal Design and 5 Export. Version 1.0 beta has 82 "
+    "4b Temporal Design and 5 Export. Version 1.0 beta has 83 "
     "components. All of them are Python 3 script components for "
     "Rhino 8; they do not run in Rhino 7 (the components of version 0.8 "
     "still do). The importers are made for swisstopo data "

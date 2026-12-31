@@ -34,7 +34,7 @@ Installer cannot undo a newer installation.
 Without Grasshopper, as a Rhino panel (Rhino 8)
 1. Drag `MURMELI_1.0_beta_Panel.yak` onto the Rhino window and
    restart Rhino.
-2. Type `Murmeli`. A docked panel opens with 79 tools: a form
+2. Type `Murmeli`. A docked panel opens with 80 tools: a form
    per tool, Pick buttons, Run; results on layers
    `MURMELI::<tool>::<output>`. `MurmeliWindow` opens it as a
    window. The Astra 2 components are in Grasshopper only.
@@ -178,6 +178,7 @@ panel/              Rhino 8 panel: the tools without
 |  | 63 | Export G-code: tiles straight to the printer |
 |  | 64 | Export PDF: plan at a true scale, rendered or as lines |
 |  | 65 | Export Video: films of the components as MP4, top or perspective |
+|  | 83 | Painted View: atmospheric picture, bird's-eye or first person, with sun, shadows and haze, in the manner of Segantini, Kirchner, Turner, Hodler or a woodblock |
 
 Within a group Grasshopper sorts the components by name.
 
@@ -357,11 +358,26 @@ work, the Grasshopper preview is off and the terrain in Rhino is
 hidden; both come back at the end.
 
 Point clouds work too: MURMELI makes a surface from the ground points
-(`refine` sets its cell), the tools change that surface, and every
-point moves up or down with the ground under it. Trees and houses go
-along (`objects` True, default; False for scans of models), and the
-cloud keeps its points, their order and their colours. The same tool
-is in the Rhino panel.
+(`refine` sets its cell), the tools change that surface, and the
+points move up or down with it. `objects` sets what trees and houses
+do: 1 they move with the ground under them (default), 2 they stay
+where they are, 3 they are removed where you dig or fill; 0 is for
+scans of models, where every point is ground. True and False of older
+files still work (1 and 0). The same tool is in the Rhino panel.
+
+### Painted View
+
+An atmospheric picture of the project as PNG, painted by MURMELI
+itself, without a render engine. `view` 0 takes the Rhino viewport, 1 a
+bird's-eye view, 2 a person standing at `eye` and looking at `look`.
+`manner`: 0 soft light, 1 Segantini, 2 Kirchner, 3 Turner, 4 Hodler,
+5 woodblock. The strokes follow the form of the ground, light and
+shadow come from the sun (`sun_dir`, `sun_alt`; low sun = long
+shadows). For mountains behind, connect a coarse terrain of the
+surroundings to `around`; without it the edge fades into mist. In a
+point cloud everything above the ground is painted as trees; houses as
+meshes have sharper edges than houses as points. Try with `width` 1000,
+then paint large; the strokes keep their size in the picture.
 
 ### Web Simulation
 

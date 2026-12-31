@@ -9,7 +9,7 @@ part = {k: R(C + k + ".py") for k in
         ("imp_common", "cont_common", "sec_common", "water_helpers",
          "zcommon", "gen_common", "tile_common", "ortho_common",
          "map_pick", "td_common", "vt_common", "web_link",
-         "earth_core", "earth_cloud", "earth_ui")}
+         "earth_core", "earth_cloud", "earth_ui", "paint")}
 part["web_link"] = part["web_link"].replace("@@JS@@", ",\n".join(
     '    "%s": r"""\n%s"""' % (k, R(C + "web/" + k + ".js"))
     for k in ("link", "pulse", "ground", "debris", "rivers_first",
@@ -135,6 +135,8 @@ comps = [
   ["tri", "edit", "map_pick"]),
  ("79_river_network", "", "h_rivers", "m_rivers",
   ["ana", "tri", "edit", "map_pick", "vt_common"]),
+ ("83_painted_view", "# r: pillow\n", "h_paint", "m_paint",
+  ["tri", "edit", "earth_cloud", "paint"]),
  ("65_export_video", "# r: imageio-ffmpeg\n# r: pillow\n", "h_video",
   "m_video", ["ana", "tri", "edit", "film"]),
 ]

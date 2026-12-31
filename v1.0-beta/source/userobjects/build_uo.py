@@ -64,6 +64,7 @@ NAMES = {
  "61": ("Export STL", "STL"), "62": ("Export Cloud", "ExpCld"),
  "63": ("Export G-code", "Gcode"), "64": ("Export PDF", "PDF"),
  "65": ("Export Video", "Video"),
+ "83": ("Painted View", "Painted"),
 }
 # subcategory and exposure group (2 primary ... 32)
 GROUPS = [
@@ -101,7 +102,7 @@ GROUPS = [
  (74, 74, "4b Temporal Design", 4),
  (75, 76, "4b Temporal Design", 8),
  (78, 78, "4b Temporal Design", 16),
- (61, 65, "5 Export", 2),
+ (61, 65, "5 Export", 2), (83, 83, "5 Export", 4),
 ]
 FORM_POINT = [("cls", 1), ("ground", 0), ("refine", 0), ("res", 0)]
 OBJ = "1c282eeb-dd16-439f-94e4-7d92b542fe8b"

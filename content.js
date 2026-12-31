@@ -414,7 +414,10 @@ window.MURMELI = {
       text: "A plan as a PDF, seen from above, at a true scale. Set a paper size, a scale, or an area drawn in the model; whatever is missing is worked out (the scale rounds to a standard one)." },
     { num: "65", tab: 7, section: "", name: "Export Video",
       icon: "65_export_video.png", file: "v1.0-beta/UserObjects/MURMELI 65 Export Video.ghuser",
-      text: "Renders the 'film' outputs of MURMELI components as a video from one fixed camera: from the top (true scale, like Export PDF) or in perspective (a Named View, the Perspective viewport, or a default view from the south-west)." }
+      text: "Renders the 'film' outputs of MURMELI components as a video from one fixed camera: from the top (true scale, like Export PDF) or in perspective (a Named View, the Perspective viewport, or a default view from the south-west)." },
+    { num: "83", tab: 7, section: "", name: "Painted View",
+      icon: "83_painted_view.png", file: "v1.0-beta/UserObjects/MURMELI 83 Painted View.ghuser",
+      text: "An atmospheric picture of the project: bird's-eye view, first person or the Rhino viewport, with sun, cast shadows, haze and clouds, painted in strokes that follow the form of the ground. Six manners: soft light, after Segantini, Kirchner, Turner and Hodler, and the Japanese woodblock. Takes terrain, trees, houses, water and the mountains around; writes a PNG." }
     ]
   },
 
@@ -438,7 +441,7 @@ window.MURMELI = {
                  caption: "Fig. 1: Method diagram, the digital-physical-digital workflow.",
                  credit: "Image credits: the authors." },
     "toolbar-1.0": { file: "murmeli-1.0-toolbar.png", natural: true, notInPaper: true,
-                 caption: "Toolbar of MURMELI 1.0 beta in Grasshopper for Rhino 8: 82 components in the panels 0 Installer, 1 Import, 2 Tools, 3a Spatial Analysis, 3b Temporal Analysis, 4a Spatial Design, 4b Temporal Design and 5 Export.",
+                 caption: "Toolbar of MURMELI 1.0 beta in Grasshopper for Rhino 8: 83 components in the panels 0 Installer, 1 Import, 2 Tools, 3a Spatial Analysis, 3b Temporal Analysis, 4a Spatial Design, 4b Temporal Design and 5 Export.",
                  credit: "Image: drawn from the MURMELI 1.0 beta icons and ribbon groups, December 2026." },
     "fig-2":   { file: "haeusler-2026-jodla11_fig2_murmeli-toolbar.png", natural: true,
                  caption: "Fig. 2: Toolbar of the Rhino Grasshopper plug-in (Murmeli 0.8, 2025).",

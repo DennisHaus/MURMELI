@@ -56,7 +56,7 @@ T = [
   ("Feedback", ["78 Adjust"])]),
  ("5 Export", [("", ["61 Export STL", "62 Export Cloud",
                      "63 Export G-code", "64 Export PDF",
-                     "65 Export Video"])]),
+                     "65 Export Video", "83 Painted View"])]),
  ("Legacy (Rhino 7, not in the plug-in)", [
   ("", ["L1 DXF R7", "L2 STL R7"])]),
 ]

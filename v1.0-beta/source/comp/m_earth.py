@@ -4,7 +4,8 @@
 DESCRIPTIONS = {
     "terrain": (
         "Terrain to model: point cloud, mesh, Brep or surface.\n"
-        "Every point of a cloud moves with the ground under it.\n"
+        "Clouds are shaped by their ground points; what trees\n"
+        "and houses do is set with 'objects'.\n"
         "When the terrain changes, the strokes are drawn again\n"
         "on the new one.\n"
         "Settings: List Access, Type Hint GeometryBase."),
@@ -51,9 +52,12 @@ DESCRIPTIONS = {
         "stays as it is. Point cloud: cell of the surface that\n"
         "is worked, 0 = 1.5 x the point spacing."),
     "objects": (
-        "Point clouds only. True (default) = trees and houses\n"
-        "stand on the ground and move with it. False = every\n"
-        "point is ground, for scans of models."),
+        "Point clouds only: what trees and houses do.\n"
+        "0 there are none, every point is ground: for scans of\n"
+        "  models\n"
+        "1 they move with the ground under them (default)\n"
+        "2 they stay where they are, only the ground moves\n"
+        "3 they are removed where you dig or fill"),
     "reset": (
         "True (a Button) removes all strokes made in this\n"
         "component. The ones from 'strokes' stay. Default\n"
@@ -194,7 +198,8 @@ def main():
         if len(t.xyz) < 50:
             warn("The cloud has too few points.")
             return out
-        objects = bool(get_opt("objects", True, bool))
+        # True and False of older files are 1 and 0
+        objects = min(3, max(0, get_opt("objects", WITH, int)))
         key = cloud_mark(t.xyz) + (ref, objects)
         ground = ses.get("ground")
         if ground is None or ground[0] != key:
@@ -268,10 +273,16 @@ def main():
         out["result"] = build_mesh(new, F, argb)
         what = "mesh: {:,} triangles{}".format(T.shape[0], note)
     else:
+        xyz, keep = (ground.move(t.xyz, dz) if todo
+                     else (t.xyz, None))
+        gone = 0 if keep is None else int((~keep).sum())
+        left = np.flatnonzero(keep) if gone else None
         out["result"] = make_cloud(
-            ground.move(t.xyz, dz) if todo else t.xyz, t.colors)
-        what = "cloud: {:,} points, surface cell {:.3g}".format(
-            len(t.xyz), ground.cell)
+            xyz if left is None else xyz[left], t.colors, left)
+        what = "cloud: {:,} points, surface cell {:.3g}\n{}".format(
+            len(t.xyz) - gone, ground.cell,
+            OBJECT_MODES[ground.mode]) + (
+                ", {:,} points removed".format(gone) if gone else "")
     s3 = s ** 3
     out["cut"] = round(abs(cut) * s3, 3)
     out["fill"] = round(abs(fill) * s3, 3)

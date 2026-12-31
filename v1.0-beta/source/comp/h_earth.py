@@ -28,8 +28,9 @@ INPUTS
   refine    float  mesh edge length under the tool, clouds:
                    cell of the surface (0 = automatic, -1 =
                    off)
-  objects   bool   clouds: trees and houses move with the
-                   ground (default True)
+  objects   int    clouds, trees and houses: 0 none, 1 move with
+                   the ground (default), 2 stay, 3 removed
+                   where you dig or fill
   reset     bool   True (Button) removes the strokes made here
 OUTPUTS
   result, cut, fill, net, strokes_out, info

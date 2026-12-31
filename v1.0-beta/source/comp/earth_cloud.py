@@ -3,11 +3,16 @@
 # A cloud is worked through a surface: a raster of its ground.
 # The tools change the surface, every point moves up or down with
 # the ground under it, so trees and houses go along and the cloud
-# keeps its points, their order and colours.
+# keeps its points, their order and colours. Instead, trees and
+# houses can stay where they are, or go where the ground changes.
 
 SURFACE_POINTS = 4000000         # enough for the surface
 SURFACE_CELLS = 1000000
 SHOWN_POINTS = 1500000           # while working
+ALL, WITH, STAY, GONE = 0, 1, 2, 3
+OBJECT_MODES = ["every point is ground", "trees and houses move "
+                "with the ground", "trees and houses stay",
+                "trees and houses go where the ground changes"]
 
 
 class CloudGround(object):
@@ -50,6 +55,9 @@ class CloudGround(object):
             3:-3, 3:-3] | ok
         z = _fill_holes(np.where(ok, z, 0.0), ok)
         self.cell, self.lo, self.nx, self.ny = cell, lo, nx, ny
+        self.mode = int(objects)
+        self.unit, self.above = unit, None
+        self.least = 0.05 / unit
         self.vid = np.full((ny, nx), -1, np.int64)
         self.vid[a] = np.arange(int(a.sum()))
         jj, ii = np.nonzero(a)
@@ -84,14 +92,30 @@ class CloudGround(object):
                 np.column_stack([(1 - u) * (1 - w), u * (1 - w),
                                  (1 - u) * w, u * w]))
 
+    def high(self, xyz, v, w):
+        """Points of trees and houses: above the ground."""
+        z = self.V[:, 2][v]
+        return xyz[:, 2] - (z * w).sum(1) > (
+            0.4 / self.unit + 0.5 * np.ptp(z, axis=1))
+
     def move(self, xyz, dz):
-        """The cloud after the ground changed by dz."""
+        """The cloud after the ground changed by dz, and which
+        points are left (None = all)."""
         out = xyz.copy()
+        keep = None
+        if self.mode == GONE:
+            keep = np.ones(len(xyz), bool)
         for s in range(0, len(xyz), 2000000):
             e = s + 2000000
             v, w = self.corners(xyz[s:e])
-            out[s:e, 2] += (dz[v] * w).sum(1)
-        return out
+            d = (dz[v] * w).sum(1)
+            if self.mode >= STAY:
+                h = self.high(xyz[s:e], v, w)
+                if self.mode == GONE:
+                    keep[s:e] = ~(h & (np.abs(d) > self.least))
+                d = np.where(h, 0.0, d)
+            out[s:e, 2] += d
+        return out, keep
 
 
 class CloudParts(object):
@@ -102,6 +126,9 @@ class CloudParts(object):
                                  / float(SHOWN_POINTS))))
         pick = np.arange(0, len(xyz), k)
         v, w = ground.corners(xyz[pick])
+        self.mode, self.least = ground.mode, ground.least
+        high = (ground.high(xyz[pick], v, w)
+                if self.mode >= STAY else None)
         v = m.inv[v]
         first = v[np.arange(len(v)), w.argmax(1)]
         s, c = m.vc
@@ -111,6 +138,7 @@ class CloudParts(object):
         o = np.argsort(ch, kind="stable")
         self.at = np.searchsorted(ch[o], np.arange(m.nc + 1))
         self.xyz, self.v, self.w = xyz[pick[o]], v[o], w[o]
+        self.high = None if high is None else high[o]
         self.col = [None] * m.nc
         if colors is not None and len(colors):
             for i in range(m.nc):
@@ -124,5 +152,16 @@ class CloudParts(object):
         p = self.xyz[s].copy()
         dz = m.P[:, 2]
         v = self.v[s]
-        p[:, 2] += ((dz[v] - m.z0[v]) * self.w[s]).sum(1)
+        d = ((dz[v] - m.z0[v]) * self.w[s]).sum(1)
+        if self.high is not None:
+            h = self.high[s]
+            if self.mode == GONE:
+                # put away: all at one point under the ground
+                away = h & (np.abs(d) > self.least)
+                if away.any() and not away.all():
+                    p[away] = p[np.argmin(away)]
+                    d[away] = d[np.argmin(away)]
+                    h = h & ~away
+            d = np.where(h, 0.0, d)
+        p[:, 2] += d
         return p
