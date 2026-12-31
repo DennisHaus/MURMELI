@@ -859,6 +859,9 @@ def main():
     H1 = int(round(W1 / ratio))
     # the scene is seen smaller; the strokes are drawn in full
     area = 1600000.0 if i == 0 and len(P) == 1 else 700000.0
+    if things.P and get_opt("view", 0, int) != 2:
+        # many small things need a finer picture
+        area = max(area, 1250000.0)
     W = int(min(W1, math.sqrt(area * ratio)))
     H = max(8, int(round(W / ratio)))
     view = min(2, max(0, get_opt("view", 0, int)))
@@ -903,6 +906,10 @@ def main():
         warn("The camera does not see the terrain. Turn the "
              "viewport or set 'eye' and 'look'.")
     show_progress(0.45, "light and shadow")
+    if things.P:
+        v.crowns = crowns(v, g, sun, (W1, H1),
+                          W / 1000.0 * brush, rng)
+    v.houses = small_houses(v, things.meshes, sun)
     cover = line_cover(v, g, (W1, H1), unit)
     want = wanted()
     drawn, said = drawn_lines(v, g, (W1, H1), want, rng)

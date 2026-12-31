@@ -400,7 +400,10 @@ Light and shadow come from the sun (`sun_dir`, `sun_alt`; low sun = long
 shadows). For mountains behind, connect a coarse terrain of the
 surroundings to `around`; without it the edge fades into mist. In a
 point cloud everything above the ground is painted as trees; houses as
-meshes have sharper edges than houses as points. Try with `width` 1000,
+meshes have sharper edges than houses as points. From afar a forest is
+painted crown by crown, and houses from meshes (e.g.
+swissBUILDINGS3D) get roofs, walls and fine edges; the classes 3 and
+6 of swissSURFACE3D go to `trees` and `houses`. Try with `width` 1000,
 then paint large; the strokes keep their size in the picture.
 
 ### Web Simulation

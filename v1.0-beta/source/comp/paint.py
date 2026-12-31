@@ -66,6 +66,14 @@ MANNERS = [
          tree=("b4b1a8", "4c4a47"), house=("f4f1e8", "8c8882"),
          water=("e9eaea", "a4a6a8"), cloud=("fbf9f2", "b9b8b4")),
 ]
+# roofs: light and shade
+ROOFS = dict(zip([m["name"] for m in MANNERS], (
+    ("c48a72", "644c52"), ("c06a48", "52345c"),
+    ("dc4a34", "6a1746"), ("bf9c84", "566080"),
+    ("cc8464", "6c4a70"), ("6c7880", "3c4854"),
+    ("c46c54", "684460"), ("cbc6ba", "66625c"))))
+for _m in MANNERS:
+    _m["roof"] = ROOFS[_m["name"]]
 # the pigment for maps and lines of water
 INKS = dict(zip([m["name"] for m in MANNERS], (
     "4f88b4", "2a6cac", "2846b0", "2460c4", "2f78c4", "2a5a8c",
@@ -332,7 +340,8 @@ class View(object):
         self.far = np.zeros(n, bool)
         self.gone = np.zeros(n)
         self.cell, self.unit = 1.0, 1.0
-        self.map = self.wash = None
+        self.map = self.wash = self.crowns = self.houses = None
+        self.cast, self.air = np.ones(n), np.zeros(n)
         self.relief = 1.0
         self.tint = np.array([90.0, 110.0, 150.0])
         self.tone = np.zeros(n)
@@ -688,6 +697,12 @@ def light_scene(v, g, m, sun, haze, keep, snow, clouds, rng,
                     order=3, mode="nearest")
         v.tone = np.zeros(v.what.size)
         v.tone[k] = to
+        i = np.flatnonzero((w == TREE) & ~v.far[k])
+        if i.size:
+            f = smooth01(v.depth[k[i]] / v.px
+                         * v.unit, 0.05, 0.3)
+            to[i] = 0.8 * f * g.at(g.modelling(sun), p[i, 0],
+                                   p[i, 1])
         s = np.clip(s + (0.09 if m["name"].startswith(
             "Turner") else 0.17) * v.relief * to * (
             0.35 + 0.65 * sh), 0, 1)
@@ -707,6 +722,12 @@ def light_scene(v, g, m, sun, haze, keep, snow, clouds, rng,
             q = w == i
             if q.any():
                 L[q], A[q] = hexa(*m[key])
+        # small houses need their roof to be seen as houses
+        q = smooth01(n[:, 2], 0.25, 0.45) * (w == HOUSE)
+        q = (q * smooth01(v.depth[k] / v.px * v.unit, 0.06,
+                          0.35))[:, None]
+        a, b = hexa(*m["roof"])
+        L, A = mix(L, a, q), mix(A, b, q)
         q = w == GROUND
         a, b = hexa(*m["steep"])
         L[q] = mix(a, L[q], flat[q][:, None])
@@ -808,6 +829,8 @@ def light_scene(v, g, m, sun, haze, keep, snow, clouds, rng,
         if v.map is not None:
             q = q * (1 - v.map[k])
         v.meadow[k] = q * (1 - far) * (0.35 + 0.65 * flat)
+        v.air = np.zeros(v.what.size)
+        v.air[k] = far
         v.cast = np.ones(v.what.size)
         v.cast[k] = sh
         mist = mix(hexa(m["mist"])[0], hexa(m["glow"])[0],
@@ -1069,15 +1092,258 @@ def outlines(v, wide):
         q1 = (N * np.roll(N, 1, axis=b)).sum(2)
         q2 = h & np.roll(h, 1, axis=b)
         c = np.maximum(c, q2 * smooth01(1 - q1, 0.03, 0.12))
-    fold = 0.7 * c
+    # what is far away is drawn with a finer line
+    f = np.where(np.isfinite(v.depth), v.depth, 0.0).reshape(
+        H, W) / v.px * v.unit
+    f = np.clip(0.22 / np.maximum(f, 1e-6), 0.25, 1.0)
+    fold = 0.7 * c * f
     e = np.where(same, m * smooth01(e - 2.5 * q, 0.30, 0.55),
                  np.where(crown, e,
                           smooth01(e - 2.5 * q, 0.03, 0.12)))
     e = np.maximum(e, fold)
     e = e * (1 - smooth01(ndimage.maximum_filter(
         v.gone.reshape(H, W), size=5), 0.3, 0.8))
-    e = ndimage.maximum_filter(e, size=max(1, int(wide)))
-    return ndimage.gaussian_filter(e, 0.35 * wide)
+    a = ndimage.maximum_filter(e, size=max(1, int(wide)))
+    a = ndimage.gaussian_filter(a, 0.35 * wide)
+    near = ndimage.maximum_filter(np.where(h, f, 0.0), size=3)
+    if (near > 0).any() and near[near > 0].min() < 0.9:
+        b = ndimage.gaussian_filter(e * near ** 0.5, 0.4)
+        q = np.where(h, 1.0, 0.0)
+        q = ndimage.maximum_filter(q, size=max(3, int(
+            2 * wide) | 1)) * (ndimage.maximum_filter(np.where(
+                h, 1 - f, 0.0), size=max(3, int(2 * wide) | 1)))
+        a = mix(a, b, q)
+    return a
+
+
+def crowns(v, g, sun, size, u, rng):
+    """The crowns of a forest seen from afar, each one round
+    with a lit and a dark side: (light -1 to 1, edges 0-1) in
+    the size of the picture, or None."""
+    from PIL import Image, ImageDraw
+    tall = g.top - g.full
+    if not (v.what == TREE).any() or tall.max() <= 0:
+        return None
+    c = ndimage.gaussian_filter(np.where(
+        tall * v.unit > 2.0, g.top, g.full), 0.6)
+    s = size[0] / float(v.W)
+    r0 = 3.4 * u                 # the smallest crown, pixels
+    X, R_, T = [], [], []
+    ny, nx = c.shape
+    cell = g.cell * v.unit
+    w = max(3, int(round(5.0 / cell)) | 1)
+    while w * g.cell < 0.1 * g.cell * max(ny, nx):
+        top = (c == ndimage.maximum_filter(c, size=w)) & (
+            tall * v.unit > 2.5)
+        j, i = np.nonzero(top)
+        P = np.column_stack([
+            g.x0 + (i + 0.5 + rng.uniform(-0.3, 0.3, i.size))
+            * g.cell, g.y0 + (j + 0.5 + rng.uniform(
+                -0.3, 0.3, i.size)) * g.cell, c[j, i]])
+        x, y, z = v.project(P)
+        r = 0.62 * w * g.cell * v.px / np.maximum(z, 1e-6)
+        ok = (z > 0) & (x > -9) & (y > -9) & (x < v.W + 9) & (
+            y < v.H + 9) & (r >= r0)
+        # each distance has its own size of crowns
+        ok &= (r < 1.75 * r0) | (len(X) == 0)
+        q = np.clip(y, 0, v.H - 1).astype(int) * v.W + np.clip(
+            x, 0, v.W - 1).astype(int)
+        # hidden behind a hill or a house
+        ok &= z < v.depth[q] + 0.02 * z + 3.0 * w * g.cell
+        if ok.any():
+            X.append(np.column_stack([x, y, z])[ok])
+            R_.append(np.minimum(r[ok], 16 * r0)
+                      * rng.uniform(0.72, 1.22, int(ok.sum())))
+            T.append(rng.uniform(0.75, 1.15, int(ok.sum())))
+        w = int(round(w * 1.6)) | 1
+    if not X:
+        return None
+    X, r, t = np.concatenate(X), np.concatenate(R_), \
+        np.concatenate(T)
+    # near ones are painted leaf by leaf already
+    t = t * (1 - smooth01(r / u, 16.0, 34.0))
+    o = np.argsort(-X[:, 2])
+    X, r, t = X[o] * [s, s, 1.0], r[o] * s, t[o]
+    side = np.array([sun @ v.r, -(sun @ v.u)])
+    side = side / max(np.hypot(*side), 0.35)
+    f = 2 if size[0] <= 3000 else 1
+    im = Image.new("L", (size[0] * f, size[1] * f), 128)
+    ed = Image.new("L", im.size, 0)
+    d, e = ImageDraw.Draw(im), ImageDraw.Draw(ed)
+    a0 = np.degrees(np.arctan2(-side[1], -side[0]))
+    lw = max(1, int(round(0.9 * u * s * f)))
+    for (x, y, _), b, h in zip((X * [f, f, 1.0]).tolist(), (
+            r * f).tolist(), t.tolist()):
+        if h <= 0.02:
+            continue
+        q = 0.86 * b
+        d.ellipse([x - b, y - q, x + b, y + q],
+                  fill=int(128 - 92 * h))
+        x1, y1 = x + 0.20 * b * side[0], y + 0.20 * b * side[1]
+        d.ellipse([x1 - 0.80 * b, y1 - 0.8 * q, x1 + 0.80 * b,
+                   y1 + 0.8 * q], fill=int(128 + 22 * h))
+        x1, y1 = x + 0.38 * b * side[0], y + 0.38 * b * side[1]
+        d.ellipse([x1 - 0.46 * b, y1 - 0.46 * q, x1 + 0.46 * b,
+                   y1 + 0.46 * q], fill=int(128 + 78 * h))
+        e.ellipse([x - b, y - q, x + b, y + q], fill=0)
+        e.arc([x - b, y - q, x + b, y + q], a0 - 105, a0 + 105,
+              fill=int(min(255, 215 * h)), width=lw)
+    K = np.asarray(im.resize(size, Image.LANCZOS), float) / 128
+    E = np.asarray(ed.resize(size, Image.LANCZOS), float) / 255
+    m = to_size((v.what == TREE).reshape(v.H, v.W) * 1.0, size)
+    m = smooth01(m, 0.35, 0.75) * (1 - np.clip(to_size(
+        v.gone.reshape(v.H, v.W), size), 0, 1))
+    # the haze takes the contrast of far ones
+    return (K - 1) * m, E * m
+
+
+def plant(a, v, m, u, rng):
+    """Lays the crowns into a painting, each manner its way."""
+    if v.crowns is None:
+        return a
+    K, E = v.crowns
+    name = m["name"]
+    if name == "pencil":
+        return a * (1 - 0.62 * E - 0.16 * np.clip(-K, 0, 1))[
+            ..., None]
+    wet = name.startswith("Turner")
+    if wet:
+        K = ndimage.gaussian_filter(K, 0.9 * u)
+    lit, dark = np.clip(K, 0, 1), np.clip(-K, 0, 1)
+    f = dict(light=0.8, Segantini=0.6, Kirchner=1.15,
+             Hodler=0.9, woodblock=0.8).get(name, 0.6)
+    hi, lo = hexa(*m["tree"])
+    hi = np.clip(1.12 * hi + (hexa("ffe9a0")[0] - hi) * 0.22, 0,
+                 255)
+    a = mix(a, a * (0.45 + 0.55 * lo / max(lo.max(), 1.0)),
+            np.clip(1.15 * f * dark, 0, 1)[..., None])
+    a = mix(a, mix(np.maximum(a, 0.5 * hi), hi, 0.55),
+            np.clip(1.1 * f * lit, 0, 1)[..., None])
+    if name in ("woodblock", "Kirchner"):
+        a = mix(a, 0.35 * lo, (0.55 * E)[..., None])
+    return a
+
+
+def small_houses(v, meshes, sun):
+    """Houses seen from afar: faces and edges in the picture,
+    to be drawn at the end. meshes: [(V, F, what, colours)]"""
+    out = []
+    for V, F, what, _ in meshes:
+        if what != HOUSE or not len(F):
+            continue
+        V, F = np.asarray(V, float), np.asarray(F)[:, :3]
+        A, B, C = V[F[:, 0]], V[F[:, 1]], V[F[:, 2]]
+        n = np.cross(B - A, C - A)
+        a = np.linalg.norm(n, axis=1)
+        ok = a > 1e-9
+        F, A, B, C, n = F[ok], A[ok], B[ok], C[ok], n[ok]
+        n /= a[ok][:, None]
+        c = (A + B + C) / 3.0
+        n *= np.where(((v.o - c) * n).sum(1) < 0, -1, 1)[:, None]
+        x, y, z = v.project(c)
+        j = np.clip(y, 0, v.H - 1).astype(int) * v.W + np.clip(
+            x, 0, v.W - 1).astype(int)
+        far = z / v.px * v.unit > 0.09
+        t = 2.5 / v.unit + 0.012 * z
+        ok = far & (z > 0) & (x > -20) & (y > -20) & (
+            x < v.W + 20) & (y < v.H + 20) & (
+                z < v.depth[j] + t)
+        # both faces of a thin wall: the one behind is hidden
+        x, y, z0 = v.project(V)
+        P = np.column_stack([x, y])
+        # edges between planes, each once
+        E = np.sort(np.vstack([F[:, [0, 1]], F[:, [1, 2]],
+                               F[:, [2, 0]]]), axis=1)
+        k = np.tile(np.arange(len(F)), 3)
+        o = np.lexsort((E[:, 1], E[:, 0]))
+        E, k = E[o], k[o]
+        same = np.r_[(E[1:] == E[:-1]).all(1), False]
+        flat = np.zeros(len(E), bool)
+        i = np.flatnonzero(same)
+        q = np.abs((n[k[i]] * n[k[i + 1]]).sum(1)) > 0.94
+        flat[i[q]] = True
+        flat[i[q] + 1] = True
+        e = np.flatnonzero(~flat & ok[k])
+        out.append(dict(
+            P=P[F[ok]], z=z[ok], roof=n[ok, 2] > 0.3,
+            sun=np.clip(n[ok] @ sun, 0, 1), at=j[ok],
+            E=P[E[e]], ez=z[k[e]]))
+    return out
+
+
+def settle(a, v, m, u, rng):
+    """Draws the small houses into a painting: roofs, walls and
+    fine edges, softer in the watercolour."""
+    from PIL import Image, ImageDraw
+    if not v.houses:
+        return a
+    name = m["name"]
+    H, W = a.shape[:2]
+    f = 2 if W <= 3000 else 1
+    s = W * f / float(v.W)
+    im = Image.new("RGB", (W * f, H * f), (0, 0, 0))
+    ma = Image.new("L", im.size, 0)
+    d, e = ImageDraw.Draw(im), ImageDraw.Draw(ma)
+    wall, roof = hexa(*m["house"]), hexa(*m["roof"])
+    if name == "pencil":
+        wall = roof = hexa("fbf8ee", "8f8c86")
+    ink = dict(Kirchner="1a1638", Hodler="3a4c86", pencil="2e2d2e",
+               Segantini="4a3f6a", woodblock="2b3440").get(
+                   name, "6b6470")
+    ink = tuple(int(q) for q in hexa(ink)[0])
+    much = dict(Segantini=0.55, light=0.9, Hodler=0.9, pencil=1.0,
+                Kirchner=0.92, woodblock=0.92).get(name, 0.95)
+    wide = max(1, int(round(0.55 * u * f)))
+    todo = []
+    for q in v.houses:
+        t = smooth01(q["sun"], 0.05, 0.6) * (
+            0.25 + 0.75 * v.cast[q["at"]])
+        c = np.where(q["roof"][:, None], mix(
+            roof[1], roof[0], t[:, None]), mix(
+                wall[1], wall[0], t[:, None]))
+        w = 255 * much * (1 - 0.6 * v.air[q["at"]])
+        # far ones first, an edge right after its face
+        for z, P, b, g in zip(q["z"].tolist(), (
+                q["P"] * s).reshape(-1, 6).tolist(),
+                np.rint(c).astype(int).tolist(),
+                np.rint(w).astype(int).tolist()):
+            todo.append((-z, 0, P, tuple(b), g))
+        i = 255 * much
+        for z, P in zip(q["ez"].tolist(), (
+                q["E"] * s).reshape(-1, 4).tolist()):
+            todo.append((-z * 0.9985, 1, P, ink, int(i)))
+    todo.sort(key=lambda q: q[0])
+    line = not name.startswith("Turner")
+    for _, k, P, c, g in todo:
+        if k == 0:
+            d.polygon(P, fill=c, outline=c)
+            e.polygon(P, fill=g, outline=g)
+        elif line:
+            d.line(P, fill=c, width=wide)
+            # never where there is no house
+    b = np.asarray(im.resize((W, H), Image.LANCZOS), float)
+    t = np.asarray(ma.resize((W, H), Image.LANCZOS), float) / 255
+    # what stands in front, trees and hills, covers them
+    q = (v.what == HOUSE).reshape(v.H, v.W) * 1.0
+    q = ndimage.maximum_filter(q, size=3)
+    t = t * smooth01(to_size(q, (W, H)), 0.25, 0.7)
+    if name.startswith("Turner"):
+        t = ndimage.gaussian_filter(t, 0.8 * u)
+        b = ndimage.gaussian_filter(b, (0.8 * u, 0.8 * u, 0))
+        b = b / np.maximum(ndimage.gaussian_filter(np.asarray(
+            ma.resize((W, H), Image.LANCZOS), float) > 8.0,
+            0.8 * u, output=float), 0.2)[..., None]
+        # transparent colour on the paper
+        t = t * (1 + 0.10 * soft_noise((H, W), 6 * u, rng))
+        return mix(a, np.clip(b, 0, 255), np.clip(t, 0, 0.9)[
+            ..., None])
+    # the grain of the painting stays
+    y = grey(a)
+    g = np.clip(y / np.maximum(ndimage.gaussian_filter(
+        y, 2.5 * u), 1.0), 0.8, 1.25)
+    if name == "Segantini":
+        b = b * g[..., None]
+    return mix(a, np.clip(b, 0, 255), np.clip(t, 0, 1)[..., None])
 
 
 def zones(v):
@@ -1646,6 +1912,8 @@ def paint(v, pic, lit, m, sun, size, stroke, rng, say=None):
     if style == "light":
         a = to_size(pic, size)
         a = a + 0.16 * (a - 128) * (1 - np.abs(a - 128) / 128)
+        a = settle(plant(a, v, m, u * size[0] / W, rng), v, m,
+                   u * size[0] / W, rng)
         return np.clip(a + 2.2 * paper[..., None], 0, 255)
     F = flow_field(v, sun, style, rng)
     Z = zones(v)
@@ -1700,11 +1968,15 @@ def paint(v, pic, lit, m, sun, size, stroke, rng, say=None):
         a = c.picture(size, 0.55)
     elif style == "pencil":
         a = pencil(v, pic, F, Z, slack, size, u, rng, m)
+        a = settle(plant(a, v, m, u * size[0] / W, rng), v, m,
+                   u * size[0] / W, rng)
         return np.clip(a, 0, 255)
     elif style == "Kirchner":
         a = facets(v, pic, Z, lit, size, u, rng)
     elif style.startswith("Turner"):
         a = watercolour(v, pic, F, size, u, rng)
+        a = settle(plant(a, v, m, u * size[0] / W, rng), v, m,
+                   u * size[0] / W, rng)
         return np.clip(a, 0, 255)
     elif style == "Hodler":
         a = planes(v, pic, lit, size, u, rng)
@@ -1724,5 +1996,7 @@ def paint(v, pic, lit, m, sun, size, stroke, rng, say=None):
         r = ndimage.gaussian_filter1d(r, 14, axis=1)
         a = a * (1 + 0.10 * r / max(r.std(), 1e-9) * 0.35)[
             ..., None]
+    a = settle(plant(a, v, m, u * size[0] / W, rng), v, m,
+               u * size[0] / W, rng)
     return np.clip(a + 1.6 * paper[..., None], 0, 255)
 
