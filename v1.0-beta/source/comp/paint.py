@@ -1161,7 +1161,11 @@ def crowns(v, g, sun, size, u, rng):
     X, r, t = np.concatenate(X), np.concatenate(R_), \
         np.concatenate(T)
     # near ones are painted leaf by leaf already
-    t = t * (1 - smooth01(r / u, 16.0, 34.0))
+    t = t * smooth01(X[:, 2] / v.px * v.unit, 0.2, 0.45)
+    q = t > 0.02
+    if not q.any():
+        return None
+    X, r, t = X[q], r[q], t[q]
     o = np.argsort(-X[:, 2])
     X, r, t = X[o] * [s, s, 1.0], r[o] * s, t[o]
     side = np.array([sun @ v.r, -(sun @ v.u)])
